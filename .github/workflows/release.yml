@@ -31,27 +31,26 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Install Velopack CLI (vpk)
-        run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
+        run: dotnet tool install -g vpk --version $env:VPK_VERSION
 
       - name: Determine Version
         id: get_version
         shell: pwsh
+        # Eingaben nur als Umgebungsvariablen: Mit ${{ … }} im Skript würde ihr Inhalt als PowerShell-Code ausgeführt
+        env:
+          INPUT_VERSION: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version || github.ref_name }}
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $ver = "${{ github.event.inputs.version }}".TrimStart('v')
-          } else {
-            $ver = "${{ github.ref_name }}".TrimStart('v')
-          }
+          $ver = $env:INPUT_VERSION.TrimStart('v')
           $tag = "v$ver"
 
           # SemVer 2: 1.2.0 oder 1.3.0-beta.1
@@ -83,11 +82,12 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.get_version.outputs.tag }}
         run: |
           # Die Fehlermeldung erscheint als Annotation in der Run-Übersicht – Umlaute dafür als UTF-8 ausgeben
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-          $tag = "${{ steps.get_version.outputs.tag }}"
-          $list = gh release list --repo "${{ github.repository }}" --limit 1000 --json tagName,name,isDraft
+          $tag = $env:TAG
+          $list = gh release list --repo $env:GITHUB_REPOSITORY --limit 1000 --json tagName,name,isDraft
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::Die vorhandenen Releases ließen sich nicht abfragen."
             exit 1
@@ -103,31 +103,46 @@ jobs:
       - name: Run Tests
         run: dotnet test tests/EchoBrowser.Tests -c Release
 
+      # --self-contained: .NET wird mitgeliefert. Eine fehlende Runtime würde stille Updates verhindern:
+      # Velopacks Update.exe bricht sie ab, statt etwas zu installieren ("Cancelling pre-requisite installation
+      # because silent flag is true"). Dafür braucht jedes .NET-Sicherheitsupdate ein neues Echo-Release.
       - name: Publish App
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.get_version.outputs.version }}
         run: |
-          dotnet publish EchoBrowser.csproj -c Release -r win-x64 --self-contained false -o ./publish -p:Version=${{ steps.get_version.outputs.version }}
+          dotnet publish EchoBrowser.csproj -c Release -r win-x64 --self-contained true -o ./publish "-p:Version=$env:VERSION"
 
       - name: Download Previous Releases (for Delta Patches)
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           New-Item -ItemType Directory -Force -Path $env:RELEASE_DIR | Out-Null
           # Beim allerersten Release gibt es nichts zu laden – das ist kein Fehler
-          vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --outputDir $env:RELEASE_DIR
+          vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --outputDir $env:RELEASE_DIR
           if ($LASTEXITCODE -ne 0) { Write-Host "Kein vorheriges Release gefunden – es wird nur ein Vollpaket erstellt." }
           exit 0
 
       - name: Build Velopack Release Package
         shell: pwsh
+        env:
+          VERSION: ${{ steps.get_version.outputs.version }}
         run: |
-          # --framework: Setup installiert die .NET 8 Desktop Runtime, falls sie fehlt
-          vpk pack --packId EchoBrowser --packVersion ${{ steps.get_version.outputs.version }} --packDir ./publish --mainExe EchoBrowser.exe --outputDir $env:RELEASE_DIR --packTitle "Echo" --icon app.ico --framework net8.0-x64-desktop
+          # --framework: Setup installiert die WebView2 Runtime, falls sie fehlt (Windows 10 ohne Edge)
+          vpk pack --packId EchoBrowser --packVersion $env:VERSION --packDir ./publish --mainExe EchoBrowser.exe --outputDir $env:RELEASE_DIR --packTitle "Echo" --icon app.ico --framework webview2
 
       - name: Upload Velopack Assets to GitHub Release
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.get_version.outputs.tag }}
+          VERSION: ${{ steps.get_version.outputs.version }}
+          PRERELEASE: ${{ steps.get_version.outputs.prerelease }}
         run: |
           # Als Array, das leer bleiben darf: Ein leerer String käme bei vpk als eigenes Argument an
           # und bräche mit "Unrecognized command or argument ''" ab.
           $extra = @()
-          if ("${{ steps.get_version.outputs.prerelease }}" -eq "true") { $extra += "--pre" }
+          if ($env:PRERELEASE -eq "true") { $extra += "--pre" }
           # --targetCommitish: Startet man per workflow_dispatch ohne Tag, legt GitHub ihn auf genau dem gebauten Commit an
-          vpk upload github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --publish --outputDir $env:RELEASE_DIR --tag ${{ steps.get_version.outputs.tag }} --targetCommitish ${{ github.sha }} --releaseName "Echo ${{ steps.get_version.outputs.version }}" @extra
+          vpk upload github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --publish --outputDir $env:RELEASE_DIR --tag $env:TAG --targetCommitish $env:GITHUB_SHA --releaseName "Echo $env:VERSION" @extra

@@ -5,26 +5,40 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Build
         run: dotnet build EchoBrowser.csproj -c Release
+
+      # Bekannte Schwachstellen (auch in indirekten Paketen) lassen den Build scheitern
+      - name: Pakete auf Schwachstellen prüfen
+        shell: pwsh
+        run: |
+          foreach ($project in 'EchoBrowser.csproj', 'tests/EchoBrowser.Tests/EchoBrowser.Tests.csproj') {
+            dotnet restore $project
+            $report = dotnet list $project package --vulnerable --include-transitive --format json | Out-String
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            if ($report -match '"severity"') { Write-Host $report; Write-Host "::error::Paket mit bekannter Schwachstelle in $project"; exit 1 }
+          }
 
       - name: Test
         run: dotnet test tests/EchoBrowser.Tests -c Release --logger "trx;LogFileName=results.trx"
 
       - name: Testergebnisse hochladen
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: test-results
           path: tests/EchoBrowser.Tests/TestResults/*.trx

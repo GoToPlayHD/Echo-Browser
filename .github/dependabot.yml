@@ -1,0 +1,11 @@
+# Wöchentliche Aktualisierungen: NuGet-Pakete (WebView2, Velopack, Tests) und die auf Commits gepinnten Actions
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories: ["/", "/tests/EchoBrowser.Tests"]
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
