@@ -54,7 +54,7 @@
 | | |
 |---|---|
 | Betriebssystem | Windows 10 oder 11 (x64 / ARM64) |
-| .NET | [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (zum Bauen) bzw. .NET 8 Desktop Runtime (zum Ausführen) |
+| .NET | [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (zum Bauen). Das fertige Setup bringt .NET mit |
 | WebView2 | [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) – unter Windows 11 bereits vorinstalliert |
 
 ## Bauen & Starten
@@ -65,7 +65,7 @@ cd Echo-Browser
 dotnet run
 ```
 
-Nur bauen (die EXE liegt danach unter `bin/Debug/net8.0-windows/EchoBrowser.exe`):
+Nur bauen (die EXE liegt danach unter `bin/Debug/net10.0-windows/EchoBrowser.exe`):
 
 ```bash
 dotnet build
