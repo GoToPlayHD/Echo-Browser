@@ -123,6 +123,13 @@ namespace EchoBrowser
                     break;
             }
 
+            if (tab.StartFailed)
+            {
+                tab.Url = target.Url;
+                RetryTabStart(tab);
+                return;
+            }
+
             var core = tab.WebView?.CoreWebView2;
             if (core == null)
             {
@@ -215,20 +222,23 @@ namespace EchoBrowser
 
         private void BtnReload_Click(object sender, RoutedEventArgs e)
         {
-            if (ActiveTab?.WebView == null) return;
+            if (ActiveTab is not { } tab) return;
+            if (tab.IsLoading) tab.WebView?.CoreWebView2?.Stop();
+            else ReloadTab(tab);
+        }
 
-            if (ActiveTab.IsLoading)
+        /// <summary>»Neu laden« in jedem Zustand: auch auf der Absturzseite und wenn die WebView gar nicht erst startete.</summary>
+        private void ReloadTab(BrowserTab tab)
+        {
+            if (tab.StartFailed)
             {
-                ActiveTab.WebView.Stop();
+                RetryTabStart(tab);
             }
-            else if (InternalPages.Is(ActiveTab.WebView.CoreWebView2?.Source, InternalPages.Crashed))
+            else if (tab.WebView?.CoreWebView2 is { } core) // sonst startet sie noch – oder der Tab lädt beim Aktivieren ohnehin neu
             {
-                // Auf der Absturzseite heißt "Neu laden": die ursprüngliche Seite erneut öffnen
-                NavigateToInput(ActiveTab.Url);
-            }
-            else
-            {
-                ActiveTab.WebView.Reload();
+                // Auf der Absturzseite: die ursprüngliche Seite erneut öffnen
+                if (InternalPages.Is(core.Source, InternalPages.Crashed)) NavigateToInput(tab.Url, tab);
+                else core.Reload();
             }
         }
 

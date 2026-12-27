@@ -114,6 +114,8 @@ namespace EchoBrowser.Services
                     catch (Exception ex)
                     {
                         Log.Warn("Fehler beim Empfangen einer Nachricht einer weiteren Echo-Instanz", ex);
+                        // Bleibt der Fehler bestehen (Pipe-Name belegt), nicht ohne Pause weiterversuchen
+                        try { await Task.Delay(1000, _cts.Token); } catch (OperationCanceledException) { break; }
                     }
                 }
             });

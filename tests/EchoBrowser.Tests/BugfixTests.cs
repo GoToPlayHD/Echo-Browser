@@ -97,6 +97,7 @@ public class BugfixTests
             service.Add(new DownloadItem { FileName = "normal.zip", IsCompleted = true });
             service.Add(new DownloadItem { FileName = "geheim.zip", IsCompleted = true, IsIncognito = true });
 
+            BackgroundFileWriter.Flush(); // wie beim Beenden: Gespeichert wird im Hintergrund
             string json = File.ReadAllText(file);
             Assert.Contains("normal.zip", json);
             Assert.DoesNotContain("geheim.zip", json);

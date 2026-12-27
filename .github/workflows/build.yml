@@ -14,20 +14,25 @@ jobs:
 
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 10.0.x
 
+      # Nur genau die Pakete aus packages.lock.json (mit Prüfsumme)
+      - name: Pakete laden
+        run: dotnet restore tests/EchoBrowser.Tests --locked-mode
+
       - name: Build
-        run: dotnet build EchoBrowser.csproj -c Release
+        run: dotnet build EchoBrowser.csproj -c Release --no-restore
 
       # Bekannte Schwachstellen (auch in indirekten Paketen) lassen den Build scheitern
       - name: Pakete auf Schwachstellen prüfen
         shell: pwsh
         run: |
           foreach ($project in 'EchoBrowser.csproj', 'tests/EchoBrowser.Tests/EchoBrowser.Tests.csproj') {
-            dotnet restore $project
             $report = dotnet list $project package --vulnerable --include-transitive --format json | Out-String
             if ($LASTEXITCODE -ne 0) { exit 1 }
             if ($report -match '"severity"') { Write-Host $report; Write-Host "::error::Paket mit bekannter Schwachstelle in $project"; exit 1 }

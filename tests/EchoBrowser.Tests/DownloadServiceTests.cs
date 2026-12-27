@@ -22,6 +22,7 @@ public class DownloadServiceTests : IDisposable
         service.Add(new DownloadItem { FileName = "fertig.zip", FilePath = @"C:\x\fertig.zip", IsCompleted = true, TotalBytes = 10, BytesReceived = 10 });
         service.Add(new DownloadItem { FileName = "laeuft.iso", TotalBytes = 100, BytesReceived = 40 });
 
+        BackgroundFileWriter.Flush(); // wie beim Beenden: Gespeichert wird im Hintergrund
         var reloaded = new DownloadService(_file);
 
         Assert.Equal(2, reloaded.Items.Count);

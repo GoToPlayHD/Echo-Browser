@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Windows.Threading;
 using EchoBrowser.Models;
 
 namespace EchoBrowser.Services
@@ -36,20 +35,30 @@ namespace EchoBrowser.Services
             }
 
             var result = JsonSerializer.Deserialize<SessionSnapshot>(json) ?? new SessionSnapshot();
+            // Beschädigte oder von Hand geänderte Dateien: Unbrauchbares weglassen, statt die ganze Sitzung zu verlieren
+            result.Windows ??= new();
+            result.Windows.RemoveAll(w => w == null);
             foreach (var window in result.Windows)
             {
-                window.Tabs.RemoveAll(t => !IsRestorableUrl(t.Url));
+                window.Tabs ??= new();
+                window.Tabs.RemoveAll(t => t == null || !IsRestorableUrl(t.Url));
+                window.Groups = (window.Groups ?? new())
+                    .Where(g => !string.IsNullOrEmpty(g?.Id))
+                    .DistinctBy(g => g.Id)
+                    .ToList();
                 window.ActiveIndex = Math.Clamp(window.ActiveIndex, 0, Math.Max(0, window.Tabs.Count - 1));
             }
             result.Windows.RemoveAll(w => w.Tabs.Count == 0);
             return result;
         }
 
+        private const int MaxUrlLength = 64 * 1024;
+
         /// <summary>Nur echte Webadressen werden gespeichert – keine internen Seiten (echo://), about: oder data:.</summary>
         public static bool IsRestorableUrl(string? url)
         {
             if (string.IsNullOrWhiteSpace(url) || InternalPages.IsInternalUrl(url)) return false;
-            return !url.StartsWith("about:", StringComparison.OrdinalIgnoreCase) &&
+            return url.Length <= MaxUrlLength && !url.StartsWith("about:", StringComparison.OrdinalIgnoreCase) &&
                    !url.StartsWith("data:", StringComparison.OrdinalIgnoreCase);
         }
     }
@@ -64,9 +73,9 @@ namespace EchoBrowser.Services
         private static SessionService? _instance;
         public static SessionService Instance => _instance ??= new SessionService();
 
-        private readonly string _sessionFile = AppPaths.File("session.json");
+        private readonly DataFile _sessionFile = new(AppPaths.File("session.json"));
         private readonly string _runningMarker = AppPaths.File("running.lock");
-        private readonly DispatcherTimer _saveTimer;
+        private readonly SaveScheduler _saver;
         private Func<IEnumerable<SessionWindow>>? _collector;
         private bool _frozen;
 
@@ -80,8 +89,7 @@ namespace EchoBrowser.Services
         {
             PreviousRunCrashed = File.Exists(_runningMarker);
 
-            _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-            _saveTimer.Tick += (s, e) => SaveNow();
+            _saver = new SaveScheduler(TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(15), SaveNow);
         }
 
         public void SetCollector(Func<IEnumerable<SessionWindow>> collector) => _collector = collector;
@@ -89,21 +97,19 @@ namespace EchoBrowser.Services
         /// <summary>Speichern kurz nach der letzten Änderung (Debounce).</summary>
         public void ScheduleSave()
         {
-            if (_frozen) return;
-            _saveTimer.Stop();
-            _saveTimer.Start();
+            if (!_frozen) _saver.Schedule();
         }
 
         public void SaveNow()
         {
-            _saveTimer.Stop();
+            _saver.Cancel();
             if (_frozen || _collector == null) return;
 
             try
             {
                 // Erfassen auf dem UI-Thread, schreiben im Hintergrund (Titel- und Adresswechsel lösen das oft aus)
                 var snapshot = new SessionSnapshot { Windows = _collector().Where(w => w.Tabs.Count > 0).ToList() };
-                BackgroundFileWriter.Enqueue(_sessionFile, SessionSerializer.Serialize(snapshot));
+                _sessionFile.Save(SessionSerializer.Serialize(snapshot));
             }
             catch (Exception ex)
             {
@@ -117,28 +123,17 @@ namespace EchoBrowser.Services
         /// </summary>
         public void Freeze()
         {
-            _saveTimer.Stop();
+            _saver.Cancel();
             _frozen = true;
         }
 
         /// <summary>Ein neues normales Fenster wurde geöffnet (z.B. aus einem Inkognito-Fenster) – wieder mitschreiben.</summary>
         public void Resume() => _frozen = false;
 
-        public SessionSnapshot Load()
-        {
-            try
-            {
-                if (File.Exists(_sessionFile))
-                {
-                    return SessionSerializer.Deserialize(File.ReadAllText(_sessionFile));
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("Sitzung konnte nicht gelesen werden", ex);
-            }
-            return new SessionSnapshot();
-        }
+        public SessionSnapshot Load() => _sessionFile.Load(SessionSerializer.Deserialize) ?? new SessionSnapshot();
+
+        /// <summary>Gespeicherte Sitzung löschen (Browserdaten löschen).</summary>
+        public void DeleteSaved() => _sessionFile.SaveNow(SessionSerializer.Serialize(new SessionSnapshot()));
 
         public void MarkRunning()
         {

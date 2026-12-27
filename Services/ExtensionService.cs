@@ -267,36 +267,18 @@ namespace EchoBrowser.Services
             get
             {
                 if (_folderIndex != null) return _folderIndex;
-                _folderIndex = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                try
-                {
-                    if (File.Exists(IndexFilePath))
-                    {
-                        var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(IndexFilePath));
-                        if (loaded != null)
-                        {
-                            _folderIndex = new Dictionary<string, string>(loaded, StringComparer.OrdinalIgnoreCase);
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Log.Warn("Erweiterungs-Index konnte nicht gelesen werden", ex);
-                }
+                _indexFile = new DataFile(IndexFilePath, keepBackup: true);
+                _folderIndex = new Dictionary<string, string>(_indexFile.LoadJson<Dictionary<string, string>>() ?? new(), StringComparer.OrdinalIgnoreCase);
                 return _folderIndex;
             }
         }
 
+        private DataFile? _indexFile;
+
         private void SaveFolderIndex()
         {
-            try
-            {
-                AtomicFile.WriteAllText(IndexFilePath, JsonSerializer.Serialize(FolderIndex, new JsonSerializerOptions { WriteIndented = true }));
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("Erweiterungs-Index konnte nicht gespeichert werden", ex);
-            }
+            string json = JsonSerializer.Serialize(FolderIndex, new JsonSerializerOptions { WriteIndented = true });
+            _indexFile?.SaveNow(json);
         }
 
         private void RememberExtensionFolder(CoreWebView2BrowserExtension? ext, string manifestFolder)

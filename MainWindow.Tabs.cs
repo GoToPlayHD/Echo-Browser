@@ -127,6 +127,8 @@ namespace EchoBrowser
 
                 var core = webView.CoreWebView2;
                 tab.Environment = env;
+                // Beim letzten Beenden nicht fertig gelöschte Browserdaten: vor der ersten Seite nachholen
+                if (core != null && !_isIncognito) await BrowsingDataService.FinishPendingAsync(core.Profile);
                 if (core != null && (!_isIncognito || _incognitoWithExtensions))
                 {
                     // Temporäres Inkognito-Profil: startet leer, die installierten Erweiterungen hineinladen – vor der
@@ -178,11 +180,47 @@ namespace EchoBrowser
             catch (Exception ex)
             {
                 Log.Error($"WebView eines Tabs konnte nicht initialisiert werden ({SiteForLog(initialUrl)})", ex);
+                (tab.Host as MainWindow ?? this).ShowTabStartFailure(tab, webView, initialUrl);
             }
             finally
             {
                 openerDeferral?.Complete();
             }
+        }
+
+        /// <summary>
+        /// Die WebView ließ sich nicht anlegen (Browser-Prozess gerade abgestürzt, zu wenig Speicher): Hinweis mit
+        /// »Erneut versuchen« statt eines leeren Tabs, der auf nichts reagiert.
+        /// </summary>
+        private void ShowTabStartFailure(BrowserTab tab, WebView2 webView, string initialUrl)
+        {
+            tab.Url = tab.PendingNavigationUrl ?? initialUrl;
+            tab.PendingNavigationUrl = null;
+            WebViewContainer.Children.Remove(webView);
+            tab.ReleaseWebView();
+            tab.StartFailed = true;
+            if (tab == ActiveTab)
+            {
+                ShowAddress(tab);
+                UpdateNavigationControls();
+            }
+            UpdateTabStartFailure();
+        }
+
+        private void UpdateTabStartFailure() =>
+            panelTabStartFailed.Visibility = ActiveTab?.StartFailed == true ? Visibility.Visible : Visibility.Collapsed;
+
+        private void RetryTabStart(BrowserTab tab)
+        {
+            tab.StartFailed = false;
+            UpdateTabStartFailure();
+            CreateTabWebView(tab, tab.Url);
+            ApplySplitLayout();
+        }
+
+        private void BtnRetryTabStart_Click(object sender, RoutedEventArgs e)
+        {
+            if (ActiveTab is { StartFailed: true } tab) RetryTabStart(tab);
         }
 
         /// <summary>Die WebView gehört nicht mehr zum Tab (geschlossen, verworfen oder nach einem Absturz ersetzt).</summary>
@@ -443,7 +481,7 @@ namespace EchoBrowser
                 tab.Title = core.DocumentTitle;
                 // Während des Ladens trägt NavigationCompleted den Besuch ein (und weiß, ob er gelungen ist);
                 // danach halten Titeländerungen den Eintrag aktuell (auch Seitenwechsel per pushState)
-                if (!tab.IsLoading) RecordHistory(tab, titleChangeOnly: true);
+                if (!tab.IsLoading) RecordHistory(tab, byScript: true);
             }));
 
             Bind(tab, h => core.HistoryChanged += h, h => core.HistoryChanged -= h, new EventHandler<object>((s, args) =>
@@ -606,7 +644,12 @@ namespace EchoBrowser
         }
 
         /// <summary>Verlaufseintrag anlegen – nicht im Inkognito-Modus und nicht für interne Seiten.</summary>
-        private void RecordHistory(BrowserTab tab, bool titleChangeOnly = false)
+        /// <param name="byScript">
+        /// Titeländerung nach dem Laden: bei gleicher Adresse nur den Titel aktualisieren; hat die Seite ihre Adresse selbst
+        /// geändert (pushState), ist das ein neuer Besuch – aber höchstens alle paar Sekunden. Sonst könnte eine Seite in
+        /// einer Schleife den ganzen echten Verlauf verdrängen.
+        /// </param>
+        private void RecordHistory(BrowserTab tab, bool byScript = false)
         {
             // Die tatsächlich geladene Seite – tab.Url zeigt während einer Navigation schon auf das neue Ziel,
             // der Titel gehört dann aber noch zur alten Seite
@@ -616,8 +659,28 @@ namespace EchoBrowser
                 url.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return;
             // Absturzseite (zeigt die alte Adresse) – kein Verlaufseintrag "Seite abgestürzt"; interne Seiten: s.o.
 
-            _historyService.AddEntry(tab.Title, AddressDisplay.WithoutCredentials(url), titleChangeOnly);
+            url = AddressDisplay.WithoutCredentials(url);
+            if (!byScript)
+            {
+                tab.HistoryEntry = _historyService.AddEntry(tab.Title, url);
+                tab.ScriptedHistoryEntryAt = DateTime.MinValue;
+            }
+            else if (tab.HistoryEntry?.Url == url)
+            {
+                _historyService.UpdateTitle(url, tab.Title);
+            }
+            else if (tab.HistoryEntry is { } previous && DateTime.UtcNow - tab.ScriptedHistoryEntryAt < ScriptedHistoryInterval)
+            {
+                _historyService.ReplaceEntry(previous, tab.Title, url);
+            }
+            else
+            {
+                tab.HistoryEntry = _historyService.AddEntry(tab.Title, url);
+                tab.ScriptedHistoryEntryAt = DateTime.UtcNow;
+            }
         }
+
+        private static readonly TimeSpan ScriptedHistoryInterval = TimeSpan.FromSeconds(5);
 
         private static async Task RegisterWebStoreHelperAsync(CoreWebView2 core)
         {
@@ -749,6 +812,7 @@ namespace EchoBrowser
                 // Laufende Downloads hängen an der WebView: unsichtbar weiterleben lassen, bis sie fertig sind
                 tab.WebView.Visibility = Visibility.Collapsed;
                 _tabsKeptForDownloads.Add(tab);
+                StopPageKeptForDownload(tab);
             }
             else
             {
@@ -795,6 +859,7 @@ namespace EchoBrowser
             UpdateZoomIndicator();
             CloseFindBar();
             HideUnresponsiveNotice();
+            UpdateTabStartFailure();
             OnActiveTabChangedForPermissions();
 
             // Bei vielen Tabs zum aktiven Tab scrollen
@@ -816,7 +881,7 @@ namespace EchoBrowser
             if (sender is Button btn && btn.Tag is BrowserTab tab)
             {
                 FreezeTabStripWidths();
-                CloseTab(tab);
+                RequestCloseTab(tab);
             }
         }
 

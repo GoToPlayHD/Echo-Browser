@@ -138,6 +138,7 @@ namespace EchoBrowser
             PreviewMouseUp += MainWindow_PreviewMouseUp;
             InitializeNetworkRecovery();
             Closing += MainWindow_Closing;
+            BrowsingDataService.HistoryCleared += _closedTabs.Clear;
             Activated += (s, e) => LastActive = this;
             RegisterWebMessageHandlers();
             LocalizationService.Instance.LanguageChanged += ApplyLocalizationToUi;
@@ -477,8 +478,7 @@ private void BtnMenu_Click(object sender, RoutedEventArgs e)
 
                 if (confirmed)
                 {
-                    SaveSessionForRestart();
-                    UpdateService.Instance.RestartAndApplyUpdate();
+                    await RestartForUpdateAsync();
                 }
                 return;
             }
@@ -520,8 +520,7 @@ private void BtnMenu_Click(object sender, RoutedEventArgs e)
 
                 if (confirmed)
                 {
-                    SaveSessionForRestart();
-                    UpdateService.Instance.RestartAndApplyUpdate();
+                    await RestartForUpdateAsync();
                 }
             }
             else if (result.Status == UpdateStatus.UpToDate)
@@ -649,6 +648,7 @@ private void BtnMenu_Click(object sender, RoutedEventArgs e)
             LocalizationService.Instance.LanguageChanged -= ApplyLocalizationToUi;
             UpdateService.Instance.StatusChanged -= OnUpdateStatusChanged;
             _bookmarkService.Changed -= CheckBookmarkStatus;
+            BrowsingDataService.HistoryCleared -= _closedTabs.Clear;
 
             // Ausstehende (verzögerte) Verlaufsänderungen sofort schreiben
             if (!_isIncognito)

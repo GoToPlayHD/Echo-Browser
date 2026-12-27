@@ -45,8 +45,6 @@ namespace EchoBrowser.Services
         private bool _isCheckingUpdates;
 
         internal string UpdateStagingDirectory => Path.Combine(AppPaths.DataFolder, "ExtensionUpdates");
-        private string StoreIdsFilePath => Path.Combine(_extensionsDirectory, "extension-sources.json");
-        private string PendingUpdatesFilePath => Path.Combine(_extensionsDirectory, "extension-updates.json");
 
         public ExtensionUpdateStatus UpdateStatus
         {
@@ -61,43 +59,26 @@ namespace EchoBrowser.Services
 
         #region Store-IDs und vorgemerkte Updates (JSON neben extensions-index.json)
 
-        private Dictionary<string, string> StoreIds => _storeIds ??= LoadJson<Dictionary<string, string>>(StoreIdsFilePath) is { } loaded
-            ? new Dictionary<string, string>(loaded, StringComparer.OrdinalIgnoreCase)
-            : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private DataFile? _storeIdsFile;
+        private DataFile? _pendingUpdatesFile;
 
-        private List<PendingExtensionUpdate> PendingUpdates => _pendingUpdates ??= LoadJson<List<PendingExtensionUpdate>>(PendingUpdatesFilePath) ?? new();
+        private DataFile StoreIdsFile => _storeIdsFile ??= new DataFile(Path.Combine(_extensionsDirectory, "extension-sources.json"), keepBackup: true);
+        private DataFile PendingUpdatesFile => _pendingUpdatesFile ??= new DataFile(Path.Combine(_extensionsDirectory, "extension-updates.json"));
 
-        private static T? LoadJson<T>(string path) where T : class
-        {
-            try
-            {
-                return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) : null;
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"{Path.GetFileName(path)} konnte nicht gelesen werden", ex);
-                return null;
-            }
-        }
+        private Dictionary<string, string> StoreIds => _storeIds ??=
+            new Dictionary<string, string>(StoreIdsFile.LoadJson<Dictionary<string, string>>() ?? new(), StringComparer.OrdinalIgnoreCase);
 
-        private static void SaveJson(string path, object value)
-        {
-            try
-            {
-                AtomicFile.WriteAllText(path, JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true }));
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"{Path.GetFileName(path)} konnte nicht gespeichert werden", ex);
-            }
-        }
+        private List<PendingExtensionUpdate> PendingUpdates => _pendingUpdates ??= PendingUpdatesFile.LoadJson<List<PendingExtensionUpdate>>() ?? new();
+
+        private static void SaveJson(DataFile file, object value) =>
+            file.SaveNow(JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true }));
 
         private void RememberStoreId(string manifestFolder, string storeId)
         {
             lock (_updateLock)
             {
                 StoreIds[Path.GetFullPath(manifestFolder)] = storeId;
-                SaveJson(StoreIdsFilePath, StoreIds);
+                SaveJson(StoreIdsFile, StoreIds);
             }
         }
 
@@ -121,7 +102,7 @@ namespace EchoBrowser.Services
             string full = Path.GetFullPath(manifestFolder);
             lock (_updateLock)
             {
-                if (StoreIds.Remove(full)) SaveJson(StoreIdsFilePath, StoreIds);
+                if (StoreIds.Remove(full)) SaveJson(StoreIdsFile, StoreIds);
 
                 var obsolete = PendingUpdates.Where(p => p.TargetFolder.Equals(full, StringComparison.OrdinalIgnoreCase)).ToList();
                 foreach (var update in obsolete)
@@ -129,7 +110,7 @@ namespace EchoBrowser.Services
                     PendingUpdates.Remove(update);
                     DeleteExtractedFolder(update.StagedRoot);
                 }
-                if (obsolete.Count > 0) SaveJson(PendingUpdatesFilePath, PendingUpdates);
+                if (obsolete.Count > 0) SaveJson(PendingUpdatesFile, PendingUpdates);
             }
         }
 
@@ -144,7 +125,7 @@ namespace EchoBrowser.Services
                     DeleteExtractedFolder(older.StagedRoot);
                 }
                 PendingUpdates.Add(update);
-                SaveJson(PendingUpdatesFilePath, PendingUpdates);
+                SaveJson(PendingUpdatesFile, PendingUpdates);
             }
         }
 
@@ -208,7 +189,7 @@ namespace EchoBrowser.Services
             lock (_updateLock)
             {
                 _pendingUpdates = remaining;
-                if (pending.Count > 0) SaveJson(PendingUpdatesFilePath, remaining);
+                if (pending.Count > 0) SaveJson(PendingUpdatesFile, remaining);
             }
             DeleteUpdateLeftovers(remaining);
         }

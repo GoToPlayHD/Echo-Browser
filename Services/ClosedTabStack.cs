@@ -39,6 +39,8 @@ namespace EchoBrowser.Services
             return true;
         }
 
+        public void Clear() => _items.Clear();
+
         /// <summary>Leere Startseiten lohnen das Wiederherstellen nicht.</summary>
         public static bool IsReopenable(string? url)
         {

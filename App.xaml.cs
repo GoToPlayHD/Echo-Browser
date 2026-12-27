@@ -65,6 +65,7 @@ public partial class App : Application
             .Where(w => w.IsPartOfSession)
             .Select(w => w.CaptureSession()));
         SessionService.Instance.MarkRunning();
+        app.SessionEnding += (s, e) => global::EchoBrowser.MainWindow.OnSessionEnding();
         app.Exit += (s, e) =>
         {
             // Sitzung und Einstellungen werden im Hintergrund geschrieben – vor dem Beenden abwarten
@@ -84,9 +85,9 @@ public partial class App : Application
     /// </summary>
     private void OpenFromOtherInstance(List<string> urls)
     {
-        var target = global::EchoBrowser.MainWindow.LastActive is { IsIncognito: false, IsLoaded: true } last
+        var target = global::EchoBrowser.MainWindow.LastActive is { AcceptsExternalUrls: true } last
             ? last
-            : Windows.OfType<MainWindow>().LastOrDefault(w => !w.IsIncognito && w.IsLoaded);
+            : Windows.OfType<MainWindow>().LastOrDefault(w => w.AcceptsExternalUrls);
 
         if (urls.Count == 0 || target == null)
         {
@@ -96,10 +97,7 @@ public partial class App : Application
             return;
         }
 
-        foreach (string url in urls)
-        {
-            target.AddNewTab(url);
-        }
+        target.OpenExternalUrls(urls);
         target.BringToFront();
     }
 

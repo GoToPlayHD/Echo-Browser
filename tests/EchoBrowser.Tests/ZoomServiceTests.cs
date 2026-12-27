@@ -42,6 +42,7 @@ public class ZoomServiceTests : IDisposable
         var zoom = new ZoomService(_file);
         zoom.Set("https://example.com/a", 1.25, defaultFactor: 1.0);
 
+        BackgroundFileWriter.Flush(); // wie beim Beenden: Gespeichert wird im Hintergrund
         var reloaded = new ZoomService(_file);
         Assert.Equal(1.25, reloaded.Get("https://EXAMPLE.com/other/page"));
         Assert.Null(reloaded.Get("https://example.org/"));
@@ -54,6 +55,7 @@ public class ZoomServiceTests : IDisposable
         zoom.Set("https://example.com/", 1.5, defaultFactor: 1.0);
         zoom.Set("https://example.com/", 1.0, defaultFactor: 1.0);
 
+        BackgroundFileWriter.Flush(); // wie beim Beenden: Gespeichert wird im Hintergrund
         Assert.Null(new ZoomService(_file).Get("https://example.com/"));
     }
 

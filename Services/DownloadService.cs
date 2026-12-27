@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using EchoBrowser.Models;
@@ -19,7 +18,7 @@ namespace EchoBrowser.Services
         private static DownloadService? _instance;
         public static DownloadService Instance => _instance ??= new DownloadService(AppPaths.File("downloads.json"));
 
-        private readonly string _filePath;
+        private readonly DataFile _file;
 
         public ObservableCollection<DownloadItem> Items { get; } = new();
 
@@ -28,7 +27,7 @@ namespace EchoBrowser.Services
 
         public DownloadService(string filePath)
         {
-            _filePath = filePath;
+            _file = new DataFile(filePath);
             Load();
         }
 
@@ -101,34 +100,23 @@ namespace EchoBrowser.Services
 
         private void Load()
         {
-            try
+            foreach (var item in (_file.LoadJson<List<DownloadItem?>>() ?? new()).OfType<DownloadItem>().Take(MaxEntries))
             {
-                if (!File.Exists(_filePath)) return;
-                var stored = JsonSerializer.Deserialize<List<DownloadItem>>(File.ReadAllText(_filePath));
-                if (stored == null) return;
-
-                foreach (var item in stored.Take(MaxEntries))
-                {
-                    if (!item.IsCompleted) item.IsCancelled = true; // beim letzten Beenden unterbrochen
-                    Items.Add(item);
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("downloads.json konnte nicht gelesen werden", ex);
+                if (!item.IsCompleted) item.IsCancelled = true; // beim letzten Beenden unterbrochen
+                Items.Add(item);
             }
         }
 
-        public void Save()
+        public void Save() => _file.Save(JsonSerializer.Serialize(Items.Where(i => !i.IsIncognito).ToList()));
+
+        /// <summary>Einträge fertiger und abgebrochener Downloads seit einem Zeitpunkt löschen (null: alle). Dateien bleiben.</summary>
+        public void ClearHistory(DateTime? since)
         {
-            try
+            foreach (var item in Items.Where(i => !i.IsInProgress && (since == null || i.StartTime >= since)).ToList())
             {
-                AtomicFile.WriteAllText(_filePath, JsonSerializer.Serialize(Items.Where(i => !i.IsIncognito).ToList()));
+                Items.Remove(item);
             }
-            catch (Exception ex)
-            {
-                Log.Warn("downloads.json konnte nicht gespeichert werden", ex);
-            }
+            _file.SaveNow(JsonSerializer.Serialize(Items.Where(i => !i.IsIncognito).ToList()));
         }
     }
 }

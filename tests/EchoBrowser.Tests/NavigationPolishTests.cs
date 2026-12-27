@@ -63,15 +63,16 @@ public class NavigationPolishTests
         history.Entries.Clear();
 
         history.AddEntry("Posteingang", "https://mail.example/inbox");
-        // Ältere Einträge (> 15 s) würden ohne titleChangeOnly als neuer Besuch zählen
+        // Ältere Einträge (> 15 s) würden mit AddEntry als neuer Besuch zählen
         history.Entries[0].VisitedAt = DateTime.Now.AddMinutes(-5);
-        history.AddEntry("(3) Posteingang", "https://mail.example/inbox", titleChangeOnly: true);
+        history.UpdateTitle("https://mail.example/inbox", "(3) Posteingang");
 
         Assert.Single(history.Entries);
         Assert.Equal("(3) Posteingang", history.Entries[0].Title);
 
-        history.AddEntry("Andere Seite", "https://mail.example/other", titleChangeOnly: true);
-        Assert.Equal(2, history.Entries.Count);
+        // Eine Titeländerung allein legt nie einen Eintrag an
+        history.UpdateTitle("https://mail.example/other", "Andere Seite");
+        Assert.Single(history.Entries);
         history.Entries.Clear();
     }
 }

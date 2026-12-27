@@ -1372,6 +1372,16 @@
                             </div>
                             <button id="btnOpenClearData" class="btn btn-danger">{{t:Settings_ClearDataButton}}</button>
                         </div>
+                        <div class="card-row">
+                            <div class="row-info">
+                                <div class="row-title">{{t:Settings_ClearOnExit}}</div>
+                                <div class="row-desc">{{t:Settings_ClearOnExitDesc}}</div>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="chkClearDataOnExit">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
                     </div>
                 </section>
 
@@ -1533,6 +1543,17 @@
             <div class="modal-title">{{t:Settings_ClearData}}</div>
             <div class="modal-desc">{{t:Settings_ClearDataModalDesc}}</div>
 
+            <label class="modal-cb-row" style="justify-content: space-between; margin-bottom: 16px;">
+                <span>{{t:Settings_ClearRange}}</span>
+                <select id="selClearRange" class="select-input">
+                    <option value="hour">{{t:Settings_ClearRangeHour}}</option>
+                    <option value="day">{{t:Settings_ClearRangeDay}}</option>
+                    <option value="week">{{t:Settings_ClearRangeWeek}}</option>
+                    <option value="month">{{t:Settings_ClearRangeMonth}}</option>
+                    <option value="all" selected>{{t:Settings_ClearRangeAll}}</option>
+                </select>
+            </label>
+
             <div class="modal-checkboxes">
                 <label class="modal-cb-row">
                     <input type="checkbox" id="cbClearHistory" checked>
@@ -1545,6 +1566,18 @@
                 <label class="modal-cb-row">
                     <input type="checkbox" id="cbClearCache" checked>
                     <span>{{t:Settings_ClearCacheOption}}</span>
+                </label>
+                <label class="modal-cb-row">
+                    <input type="checkbox" id="cbClearPasswords">
+                    <span>{{t:Settings_ClearPasswordsOption}}</span>
+                </label>
+                <label class="modal-cb-row">
+                    <input type="checkbox" id="cbClearFormData">
+                    <span>{{t:Settings_ClearFormDataOption}}</span>
+                </label>
+                <label class="modal-cb-row">
+                    <input type="checkbox" id="cbClearPermissions">
+                    <span>{{t:Settings_ClearPermissionsOption}}</span>
                 </label>
             </div>
 
@@ -1666,6 +1699,7 @@
             document.getElementById('chkExtensionsInIncognito').checked = s.AllowExtensionsInIncognito === true;
             document.getElementById('chkSavePasswords').checked = s.SavePasswords !== false;
             document.getElementById('chkAutofillForms').checked = s.AutofillForms !== false;
+            document.getElementById('chkClearDataOnExit').checked = s.ClearDataOnExit === true;
 
             // 5. Downloads
             document.getElementById('txtDownloadPath').value = s.DownloadPath || '';
@@ -1940,6 +1974,11 @@
             showToast({{js:Settings_Saved}});
         });
 
+        document.getElementById('chkClearDataOnExit').addEventListener('change', (e) => {
+            sendMessage({ type: 'updateSetting', key: 'ClearDataOnExit', value: e.target.checked });
+            showToast({{js:Settings_Saved}});
+        });
+
         document.getElementById('chkAutofillForms').addEventListener('change', (e) => {
             sendMessage({ type: 'updateSetting', key: 'AutofillForms', value: e.target.checked });
             showToast({{js:Settings_Saved}});
@@ -1968,14 +2007,16 @@
             modalClear.classList.remove('open');
         });
         document.getElementById('btnConfirmClearData').addEventListener('click', () => {
-            const clearHistory = document.getElementById('cbClearHistory').checked;
-            const clearCookies = document.getElementById('cbClearCookies').checked;
-            const clearCache = document.getElementById('cbClearCache').checked;
+            const isChecked = id => document.getElementById(id).checked;
             sendMessage({
                 type: 'clearBrowsingData',
-                clearHistory: clearHistory,
-                clearCookies: clearCookies,
-                clearCache: clearCache
+                range: document.getElementById('selClearRange').value,
+                clearHistory: isChecked('cbClearHistory'),
+                clearCookies: isChecked('cbClearCookies'),
+                clearCache: isChecked('cbClearCache'),
+                clearPasswords: isChecked('cbClearPasswords'),
+                clearFormData: isChecked('cbClearFormData'),
+                clearPermissions: isChecked('cbClearPermissions')
             });
             modalClear.classList.remove('open');
             showToast({{js:Settings_ToastClearing}});
@@ -2112,8 +2153,8 @@
             showToast({{js:Settings_ToastSynced}});
         };
 
-        window.onBrowsingDataCleared = function() {
-            showToast({{js:Settings_ToastDataCleared}});
+        window.onBrowsingDataCleared = function(complete) {
+            showToast(complete ? {{js:Settings_ToastDataCleared}} : {{js:Settings_ToastClearFailed}});
         };
 
         window.onStartBackgroundChanged = function(status) {

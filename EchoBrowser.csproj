@@ -16,6 +16,12 @@
     <Product>Echo</Product>
     <AssemblyTitle>Echo</AssemblyTitle>
     <Company>Echo</Company>
+    <!-- Keine Pfade des Entwicklungsrechners (mit Benutzernamen) in den ausgelieferten Dateien -->
+    <PathMap Condition="'$(Configuration)' == 'Release'">$(MSBuildProjectDirectory)=/_/</PathMap>
+    <Deterministic>true</Deterministic>
+    <!-- packages.lock.json hält auch indirekte Pakete samt Prüfsumme fest; die CI baut nur mit genau diesen -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
 
   <!-- App.xaml als Page deklarieren, damit Main() den VelopackApp-Bootstrap vor WPF ausführen kann -->

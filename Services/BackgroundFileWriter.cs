@@ -1,20 +1,31 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace EchoBrowser.Services
 {
     /// <summary>
     /// Schreibt Dateien atomar im Hintergrund statt auf dem UI-Thread. Mehrere Aufträge für dieselbe Datei werden
-    /// zusammengefasst (nur der neueste Inhalt wird geschrieben). Der Inhalt wird vom Aufrufer auf dem UI-Thread
-    /// erzeugt – so sieht der Hintergrund nie halb geänderte Daten.
+    /// zusammengefasst (nur der neueste Inhalt wird geschrieben). Ein älterer Stand überschreibt nie einen neueren,
+    /// und ein fehlgeschlagener Versuch (Datei kurz gesperrt) wird wiederholt.
+    /// Der Inhalt wird vom Aufrufer auf dem UI-Thread erzeugt – so sieht der Hintergrund nie halb geänderte Daten.
     /// Beim Beenden wartet <see cref="Flush"/>, bis alles auf der Platte ist.
     /// </summary>
     public static class BackgroundFileWriter
     {
+        private sealed record Job(string Path, string Contents, long Version, int Attempt);
+
+        private const int MaxAttempts = 6;
+
         private static readonly object Sync = new();
-        private static readonly Dictionary<string, string> Pending = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Immer nur ein Schreibvorgang – auch zwischen Hintergrund und <see cref="WriteNow"/>.</summary>
+        private static readonly object WriteLock = new();
+        private static readonly Dictionary<string, Job> Pending = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Neueste Version je Datei; ältere Aufträge werden verworfen.</summary>
+        private static readonly Dictionary<string, long> Latest = new(StringComparer.OrdinalIgnoreCase);
         private static Task _worker = Task.CompletedTask;
         private static bool _running;
 
@@ -22,16 +33,42 @@ namespace EchoBrowser.Services
         {
             lock (Sync)
             {
-                Pending[path] = contents;
+                Pending[path] = NewJob(path, contents);
                 if (_running) return;
                 _running = true;
-                _worker = Task.Run(Drain);
+                _worker = Task.Run(DrainAsync);
             }
+        }
+
+        /// <summary>Sofort und synchron schreiben. Noch wartende ältere Stände derselben Datei entfallen.</summary>
+        public static void WriteNow(string path, string contents)
+        {
+            Job job;
+            lock (Sync)
+            {
+                job = NewJob(path, contents);
+                Pending.Remove(path);
+            }
+            // Gerade gesperrt: im Hintergrund weiter versuchen
+            if (TryWrite(job)) return;
+            Retry(job);
         }
 
         /// <summary>Wartet, bis alle ausstehenden Dateien geschrieben sind (beim Beenden der App).</summary>
         public static void Flush(TimeSpan? timeout = null)
         {
+            // Erst selbst schreiben, was noch wartet (der Hintergrund macht zwischen Versuchen Pausen)
+            Job[] jobs;
+            lock (Sync)
+            {
+                jobs = Pending.Values.ToArray();
+                Pending.Clear();
+            }
+            foreach (var job in jobs)
+            {
+                for (int attempt = 0; attempt < 5 && !TryWrite(job); attempt++) Thread.Sleep(100);
+            }
+
             Task worker;
             lock (Sync) worker = _worker;
             try
@@ -42,16 +79,20 @@ namespace EchoBrowser.Services
             {
                 // Fehler wurden bereits protokolliert
             }
-
-            // Hängt der Hintergrund (z.B. Datei gesperrt), den Rest direkt schreiben
-            WriteAll(TakePending());
         }
 
-        private static void Drain()
+        private static Job NewJob(string path, string contents)
+        {
+            long version = Latest.GetValueOrDefault(path) + 1;
+            Latest[path] = version;
+            return new Job(path, contents, version, 0);
+        }
+
+        private static async Task DrainAsync()
         {
             while (true)
             {
-                KeyValuePair<string, string>[] items;
+                Job[] jobs;
                 lock (Sync)
                 {
                     if (Pending.Count == 0)
@@ -59,34 +100,56 @@ namespace EchoBrowser.Services
                         _running = false;
                         return;
                     }
-                    items = Pending.ToArray();
+                    jobs = Pending.Values.ToArray();
                     Pending.Clear();
                 }
-                WriteAll(items);
+
+                bool failed = false;
+                foreach (var job in jobs)
+                {
+                    if (TryWrite(job)) continue;
+                    failed = true;
+                    Retry(job);
+                }
+                if (failed) await Task.Delay(300);
             }
         }
 
-        private static KeyValuePair<string, string>[] TakePending()
+        private static void Retry(Job job)
         {
             lock (Sync)
             {
-                var items = Pending.ToArray();
-                Pending.Clear();
-                return items;
+                if (job.Attempt + 1 >= MaxAttempts)
+                {
+                    Log.Error($"{Path.GetFileName(job.Path)} konnte nach mehreren Versuchen nicht gespeichert werden");
+                    return;
+                }
+                if (Latest[job.Path] != job.Version || Pending.ContainsKey(job.Path)) return; // es gibt Neueres
+                Pending[job.Path] = job with { Attempt = job.Attempt + 1 };
+                if (_running) return;
+                _running = true;
+                _worker = Task.Run(DrainAsync);
             }
         }
 
-        private static void WriteAll(IEnumerable<KeyValuePair<string, string>> items)
+        /// <summary>true: geschrieben oder von einem neueren Stand überholt.</summary>
+        private static bool TryWrite(Job job)
         {
-            foreach (var (path, contents) in items)
+            lock (WriteLock)
             {
+                lock (Sync)
+                {
+                    if (Latest[job.Path] != job.Version) return true;
+                }
                 try
                 {
-                    AtomicFile.WriteAllText(path, contents);
+                    AtomicFile.WriteAllText(job.Path, job.Contents);
+                    return true;
                 }
                 catch (Exception ex)
                 {
-                    Log.Warn($"{System.IO.Path.GetFileName(path)} konnte nicht gespeichert werden", ex);
+                    if (job.Attempt == 0) Log.Warn($"{Path.GetFileName(job.Path)} konnte nicht gespeichert werden – neuer Versuch", ex);
+                    return false;
                 }
             }
         }

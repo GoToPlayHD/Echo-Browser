@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Text.Json;
 using EchoBrowser.Models;
 
@@ -11,7 +10,7 @@ namespace EchoBrowser.Services
         private static AppSettingsService? _instance;
         public static AppSettingsService Instance => _instance ??= new AppSettingsService();
 
-        private readonly string _filePath;
+        private readonly DataFile _file;
         public AppSettings Settings { get; private set; } = new();
 
         public event Action? SettingsChanged;
@@ -31,7 +30,7 @@ namespace EchoBrowser.Services
 
         private AppSettingsService()
         {
-            _filePath = AppPaths.File("settings.json");
+            _file = new DataFile(AppPaths.File("settings.json"), keepBackup: true);
             Load();
         }
 
@@ -40,36 +39,16 @@ namespace EchoBrowser.Services
             // Standard-Verknüpfungen nur beim ersten Start (bzw. wenn die Datei sie nie enthielt) –
             // hat der Nutzer alle gelöscht, bleibt die Liste leer
             bool hasStoredShortcuts = false;
-            try
+            Settings = _file.Load(json =>
             {
-                if (File.Exists(_filePath))
-                {
-                    string json = File.ReadAllText(_filePath);
-                    var settings = JsonSerializer.Deserialize<AppSettings>(json);
-                    hasStoredShortcuts = json.Contains("\"StartpageShortcuts\"", StringComparison.Ordinal);
-                    if (settings != null)
-                    {
-                        Settings = settings;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                AtomicFile.Quarantine(_filePath, ex);
-                Settings = new AppSettings();
-            }
+                hasStoredShortcuts = json.Contains("\"StartpageShortcuts\"", StringComparison.Ordinal);
+                return JsonSerializer.Deserialize<AppSettings>(json);
+            }) ?? new AppSettings();
+            Settings.RepairMissingValues();
 
-            if (Settings.StartpageShortcuts == null || (!hasStoredShortcuts && Settings.StartpageShortcuts.Count == 0))
+            if (!hasStoredShortcuts && Settings.StartpageShortcuts.Count == 0)
             {
-                Settings.StartpageShortcuts = new List<StartpageShortcut>
-                {
-                    new StartpageShortcut("Google", "https://www.google.com", "google"),
-                    new StartpageShortcut("YouTube", "https://www.youtube.com", "youtube"),
-                    new StartpageShortcut("GitHub", "https://github.com", "github"),
-                    new StartpageShortcut("ChatGPT", "https://chatgpt.com", "chatgpt"),
-                    new StartpageShortcut("Wikipedia", "https://de.wikipedia.org", "wikipedia"),
-                    new StartpageShortcut("Reddit", "https://reddit.com", "reddit")
-                };
+                Settings.StartpageShortcuts = DefaultShortcuts();
                 Save();
             }
 
@@ -80,17 +59,32 @@ namespace EchoBrowser.Services
             }
         }
 
+        private static List<StartpageShortcut> DefaultShortcuts() => new()
+        {
+            new StartpageShortcut("Google", "https://www.google.com", "google"),
+            new StartpageShortcut("YouTube", "https://www.youtube.com", "youtube"),
+            new StartpageShortcut("GitHub", "https://github.com", "github"),
+            new StartpageShortcut("ChatGPT", "https://chatgpt.com", "chatgpt"),
+            new StartpageShortcut("Wikipedia", "https://de.wikipedia.org", "wikipedia"),
+            new StartpageShortcut("Reddit", "https://reddit.com", "reddit")
+        };
+
+        /// <summary>
+        /// Einstellungen zurücksetzen. Was der Nutzer selbst angelegt hat, bleibt: Verknüpfungen, angeheftete
+        /// Erweiterungen, Ausnahmen pro Website – und die Sprache, sonst käme die Einrichtung vom ersten Start wieder.
+        /// </summary>
         public void ResetToDefaults()
         {
-            Settings = new AppSettings();
-            Settings.StartpageShortcuts = new List<StartpageShortcut>
+            var old = Settings;
+            Settings = new AppSettings
             {
-                new StartpageShortcut("Google", "https://www.google.com", "google"),
-                new StartpageShortcut("YouTube", "https://www.youtube.com", "youtube"),
-                new StartpageShortcut("GitHub", "https://github.com", "github"),
-                new StartpageShortcut("ChatGPT", "https://chatgpt.com", "chatgpt"),
-                new StartpageShortcut("Wikipedia", "https://de.wikipedia.org", "wikipedia"),
-                new StartpageShortcut("Reddit", "https://reddit.com", "reddit")
+                Language = old.Language,
+                HasCompletedFirstRunLanguageSetup = old.HasCompletedFirstRunLanguageSetup,
+                StartpageShortcuts = old.StartpageShortcuts.Count > 0 ? old.StartpageShortcuts : DefaultShortcuts(),
+                PinnedExtensionIds = old.PinnedExtensionIds,
+                KeepOpenExtensionPopupIds = old.KeepOpenExtensionPopupIds,
+                WhitelistedShieldDomains = old.WhitelistedShieldDomains,
+                PopupAllowedDomains = old.PopupAllowedDomains
             };
             Save();
         }
@@ -105,7 +99,7 @@ namespace EchoBrowser.Services
         {
             try
             {
-                BackgroundFileWriter.Enqueue(_filePath, JsonSerializer.Serialize(Settings, SaveOptions));
+                _file.Save(JsonSerializer.Serialize(Settings, SaveOptions));
                 SettingsChanged?.Invoke();
             }
             catch (Exception ex)

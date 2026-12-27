@@ -293,7 +293,7 @@ namespace EchoBrowser.Services
                 string detail = ex.Message;
                 if (detail.Contains("404") || (ex.InnerException?.Message.Contains("404") ?? false))
                 {
-                    detail = "Keine kompatiblen Release-Dateien auf GitHub gefunden (404).";
+                    detail = Tr.Get("Update_NoPackage");
                 }
                 StatusMessage = Tr.Format("Update_Error", detail);
                 NotifyStatusChanged();
@@ -307,8 +307,8 @@ namespace EchoBrowser.Services
 
         /// <summary>
         /// Wendet das heruntergeladene Update an und startet den Browser sofort neu.
-        /// Sichert vor dem Beenden die Sitzung und markiert einen sauberen Exit,
-        /// damit der Browser nach dem Neustart nahtlos ohne Absturzwarnung fortfährt.
+        /// Sitzung sichern und sauberen Exit markieren ist Sache des Aufrufers (MainWindow.Closing.cs RestartForUpdateAsync).
+        /// Kehrt nur zurück, wenn der Neustart nicht möglich war.
         /// </summary>
         public void RestartAndApplyUpdate()
         {
@@ -316,11 +316,6 @@ namespace EchoBrowser.Services
 
             try
             {
-                // Sitzung sofort synchron sichern und sauberen Exit markieren
-                SessionService.Instance.SaveNow();
-                BackgroundFileWriter.Flush(); // ApplyUpdatesAndRestart beendet den Prozess sofort
-                SessionService.Instance.MarkCleanExit();
-
                 var source = CreateUpdateSource();
                 var mgr = new UpdateManager(source);
                 mgr.ApplyUpdatesAndRestart(_pendingUpdate.TargetFullRelease, new[] { "--restored-after-update" });

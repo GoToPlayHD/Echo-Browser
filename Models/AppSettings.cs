@@ -94,15 +94,41 @@ namespace EchoBrowser.Models
         public bool AutoCheckForUpdates { get; set; } = true;
         public bool CheckPrereleaseUpdates { get; set; } = false;
 
+        /// <summary>
+        /// Fehlende oder auf null stehende Werte (alte oder von Hand geänderte settings.json) durch die Standardwerte
+        /// ersetzen – der Rest von Echo verlässt sich darauf, dass sie da sind.
+        /// </summary>
+        public void RepairMissingValues()
+        {
+            var defaults = new AppSettings();
+            foreach (var property in typeof(AppSettings).GetProperties())
+            {
+                if (property.CanWrite && !property.PropertyType.IsValueType && property.GetValue(this) == null)
+                {
+                    property.SetValue(this, property.GetValue(defaults));
+                }
+            }
+            StartpageShortcuts.RemoveAll(s => s == null);
+            // Beim Lesen von JSON geht der Vergleich ohne Groß-/Kleinschreibung verloren
+            WhitelistedShieldDomains = new(WhitelistedShieldDomains, StringComparer.OrdinalIgnoreCase);
+            PopupAllowedDomains = new(PopupAllowedDomains, StringComparer.OrdinalIgnoreCase);
+        }
+
+        [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, PreserveSig = false)]
+        private static extern string SHGetKnownFolderPath([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPStruct)] Guid folder, uint flags, IntPtr token);
+
+        /// <summary>Der Downloads-Ordner von Windows – auch wenn der Nutzer ihn verschoben hat (z.B. auf ein anderes Laufwerk).</summary>
         public static string GetDefaultDownloadPath()
         {
             try
             {
-                string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                string downloads = Path.Combine(userProfile, "Downloads");
+                string downloads = SHGetKnownFolderPath(new Guid("374DE290-123F-4565-9164-39C4925E467B"), 0, IntPtr.Zero);
                 if (Directory.Exists(downloads)) return downloads;
             }
-            catch { }
+            catch (Exception ex) when (ex is IOException or System.Runtime.InteropServices.COMException or ArgumentException)
+            {
+                // Ordner nicht (mehr) vorhanden
+            }
 
             return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         }

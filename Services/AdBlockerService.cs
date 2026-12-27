@@ -182,9 +182,18 @@ namespace EchoBrowser.Services
                 newSet.Add(d);
             }
 
+            int bundled = newSet.Count;
             foreach (var domain in ParseHostsList(content))
             {
                 newSet.Add(domain);
+            }
+            // Fehlerseite eines Hotel-WLANs, leere Antwort …: die bisherige Liste behalten statt den Schutz still abzuschalten
+            if (newSet.Count == bundled || content.TrimStart().StartsWith('<'))
+            {
+                var invalid = new InvalidDataException(Tr.Get("Shield_ListInvalid"));
+                Log.Warn($"Antwort von {Log.Site(url, false)} ist keine Filterliste", invalid);
+                if (forceDownload) throw invalid;
+                return BlockedDomainCount;
             }
 
             // Save to cache file

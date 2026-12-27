@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -134,6 +135,23 @@ namespace EchoBrowser.Services
 
             Updated?.Invoke(key);
             return image;
+        }
+
+        /// <summary>Alle Symbole löschen (sie verraten besuchte Websites), außer denen zu diesen Adressen.</summary>
+        public void ClearExcept(IEnumerable<string> urls)
+        {
+            var keep = urls.Select(HostKey).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (string key in _memory.Keys.Where(k => !keep.Contains(k)).ToList()) _memory.Remove(key);
+            try
+            {
+                if (!Directory.Exists(_folder)) return;
+                var keepFiles = keep.Select(FileFor).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (string file in Directory.GetFiles(_folder, "*.png").Where(f => !keepFiles.Contains(f))) File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Warn("Website-Symbole konnten nicht gelöscht werden", ex);
+            }
         }
 
         /// <summary>PNG-Bytes in ein (eingefrorenes) Bild umwandeln; null bei leeren oder kaputten Daten.</summary>

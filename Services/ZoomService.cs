@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 
@@ -38,13 +37,13 @@ namespace EchoBrowser.Services
         private static ZoomService? _instance;
         public static ZoomService Instance => _instance ??= new ZoomService(AppPaths.File("zoom.json"));
 
-        private readonly string _filePath;
+        private readonly DataFile _file;
         private readonly Dictionary<string, double> _levels;
 
         public ZoomService(string filePath)
         {
-            _filePath = filePath;
-            _levels = Load(filePath);
+            _file = new DataFile(filePath);
+            _levels = new Dictionary<string, double>(_file.LoadJson<Dictionary<string, double>>() ?? new(), StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>Standard-Zoom aus den Einstellungen (100 % = 1.0).</summary>
@@ -87,36 +86,13 @@ namespace EchoBrowser.Services
             return string.IsNullOrEmpty(uri.Host) ? null : uri.Host.ToLowerInvariant();
         }
 
-        private static Dictionary<string, double> Load(string filePath)
+        /// <summary>Alle Websites vergessen (Browserdaten löschen).</summary>
+        public void Clear()
         {
-            try
-            {
-                if (File.Exists(filePath))
-                {
-                    var stored = JsonSerializer.Deserialize<Dictionary<string, double>>(File.ReadAllText(filePath));
-                    if (stored != null)
-                    {
-                        return new Dictionary<string, double>(stored, StringComparer.OrdinalIgnoreCase);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("zoom.json konnte nicht gelesen werden", ex);
-            }
-            return new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            _levels.Clear();
+            _file.SaveNow(JsonSerializer.Serialize(_levels));
         }
 
-        private void Save()
-        {
-            try
-            {
-                AtomicFile.WriteAllText(_filePath, JsonSerializer.Serialize(_levels));
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("zoom.json konnte nicht gespeichert werden", ex);
-            }
-        }
+        private void Save() => _file.Save(JsonSerializer.Serialize(_levels));
     }
 }

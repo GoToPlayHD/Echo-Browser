@@ -66,6 +66,25 @@ namespace EchoBrowser
             }
         }
 
+        private bool _initialTabsOpened;
+        private readonly List<string> _urlsBeforeStart = new();
+
+        /// <summary>Kann dieses Fenster Links von außen annehmen (kein Inkognito, nicht im Schließen)?</summary>
+        public bool AcceptsExternalUrls => !_isIncognito && IsLoaded && !_isClosingForGood;
+
+        /// <summary>
+        /// Links aus anderen Apps öffnen. Startet das Fenster noch (WebView2 braucht beim ersten Mal Sekunden, oder die
+        /// Sprachauswahl ist offen), warten sie – sonst gingen sie verloren.
+        /// </summary>
+        public void OpenExternalUrls(IEnumerable<string> urls)
+        {
+            foreach (string url in urls)
+            {
+                if (_initialTabsOpened) AddNewTab(url);
+                else _urlsBeforeStart.Add(url);
+            }
+        }
+
         /// <summary>
         /// Die ersten Tabs eines Fensters: wiederhergestellte Sitzung, Startverhalten aus den Einstellungen
         /// (nur im ersten Fenster der App) und Adressen aus der Kommandozeile.
@@ -73,7 +92,11 @@ namespace EchoBrowser
         private void OpenInitialTabs()
         {
             // Herausgezogener Tab (MainWindow.TabTransfer.cs): nur er, keine Startseite
-            if (TryAdoptInitialTab()) return;
+            if (TryAdoptInitialTab())
+            {
+                _initialTabsOpened = true;
+                return;
+            }
 
             if (WindowToRestore != null)
             {
@@ -84,10 +107,12 @@ namespace EchoBrowser
                 RunStartupBehavior();
             }
 
-            foreach (string url in StartupUrls)
+            _initialTabsOpened = true;
+            foreach (string url in StartupUrls.Concat(_urlsBeforeStart).ToList())
             {
                 AddNewTab(url);
             }
+            _urlsBeforeStart.Clear();
 
             if (Tabs.Count == 0)
             {
@@ -192,13 +217,6 @@ namespace EchoBrowser
             }
         }
 
-        /// <summary>Vor einem Neustart (Update): Sitzung sofort sichern, damit die Tabs danach wieder da sind.</summary>
-        private static void SaveSessionForRestart()
-        {
-            SessionService.Instance.SaveNow();
-            SessionService.Instance.Freeze();
-        }
-
         private void ApplyTrackingPrevention(string level)
         {
             var preventionLevel = ToTrackingPreventionLevel(level);
@@ -248,67 +266,6 @@ namespace EchoBrowser
             catch (Exception ex)
             {
                 Log.Warn("Temporäres Inkognito-Profil konnte nicht gelöscht werden", ex);
-            }
-        }
-
-        private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
-        {
-            // Downloads hängen an den WebViews dieses Fensters und würden mit ihm abbrechen
-            if (ActiveDownloadCount is int downloads and > 0 &&
-                !ThemedDialogWindow.ShowConfirm(this, Tr.Get("Dialog_CloseBrowserTitle"),
-                    Tr.Format("Dialog_DownloadsRunningMessage", downloads),
-                    Tr.Get("Dialog_CloseAnyway"), Tr.Get("Dialog_Cancel")))
-            {
-                e.Cancel = true;
-                // Schließen kam vom Herausziehen des letzten Tabs: kein leeres Fenster ohne Tab zurücklassen
-                if (Tabs.Count == 0) AddNewTab(StartPageService.StartPageUrl);
-                return;
-            }
-
-            if (!_isIncognito && Tabs.Count > 1 && AppSettingsService.Instance.Settings.WarnOnClosingMultipleTabs)
-            {
-                string title = LocalizationService.Instance.GetString("Dialog_CloseBrowserTitle", "Echo beenden");
-                string msg = string.Format(LocalizationService.Instance.GetString("Dialog_CloseMultipleTabsMessage", "Möchtest du wirklich alle {0} geöffneten Tabs schließen?"), Tabs.Count);
-                string confirm = LocalizationService.Instance.GetString("Dialog_CloseAllTabs", "Alle Tabs schließen");
-                string cancel = LocalizationService.Instance.GetString("Dialog_Cancel", "Abbrechen");
-
-                bool confirmed = ThemedDialogWindow.ShowConfirm(this, title, msg, confirm, cancel);
-                if (!confirmed)
-                {
-                    e.Cancel = true;
-                    return;
-                }
-            }
-
-            // Konnte der Browser gar nicht starten (keine WebView2-Umgebung), gibt es nichts zu sichern –
-            // die gespeicherte Sitzung darf dann nicht mit einer leeren überschrieben werden
-            if (_isIncognito || _webViewEnvironment == null)
-            {
-                _isClosingForGood = true;
-                DeleteIncognitoProfileIfLastWindow();
-                return;
-            }
-
-            // Wie bei Chrome: Schließt man das letzte Fenster, bleibt es in der Sitzung (Neustart stellt es wieder her).
-            // Schließt man eines von mehreren Fenstern, verschwindet es aus der Sitzung.
-            bool isLastNormalWindow = !Application.Current.Windows.OfType<MainWindow>()
-                .Any(w => w != this && w.IsPartOfSession);
-
-            if (isLastNormalWindow)
-            {
-                SessionService.Instance.SaveNow();
-                SessionService.Instance.Freeze();
-                _isClosingForGood = true;
-
-                if (AppSettingsService.Instance.Settings.ClearDataOnExit)
-                {
-                    _historyService.ClearHistory();
-                }
-            }
-            else
-            {
-                _isClosingForGood = true;
-                SessionService.Instance.SaveNow();
             }
         }
 

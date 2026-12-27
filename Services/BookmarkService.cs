@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -15,7 +14,7 @@ namespace EchoBrowser.Services
         private static BookmarkService? _instance;
         public static BookmarkService Instance => _instance ??= new BookmarkService();
 
-        private readonly string _filePath;
+        private readonly DataFile _file;
 
         public ObservableCollection<Bookmark> Bookmarks { get; } = new();
 
@@ -27,7 +26,7 @@ namespace EchoBrowser.Services
 
         private BookmarkService()
         {
-            _filePath = AppPaths.File("bookmarks.json");
+            _file = new DataFile(AppPaths.File("bookmarks.json"), keepBackup: true);
             LoadBookmarks();
             // Frühere Favoriten der Seitenleiste einmalig übernehmen (seitdem eine gemeinsame Liste)
             SidebarService.MigrateInto(this);
@@ -36,30 +35,13 @@ namespace EchoBrowser.Services
         public void LoadBookmarks()
         {
             Bookmarks.Clear();
-            bool fileExisted = File.Exists(_filePath);
-            try
+            foreach (var item in _file.LoadJson<List<Bookmark?>>()?.OfType<Bookmark>() ?? Array.Empty<Bookmark>())
             {
-                if (fileExisted)
-                {
-                    string json = File.ReadAllText(_filePath);
-                    var items = JsonSerializer.Deserialize<ObservableCollection<Bookmark>>(json);
-                    if (items != null)
-                    {
-                        foreach (var item in items)
-                        {
-                            Bookmarks.Add(item);
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                AtomicFile.Quarantine(_filePath, ex);
-                fileExisted = false;
+                Bookmarks.Add(item);
             }
 
-            // Only add initial defaults if the file was never created before
-            if (!fileExisted)
+            // Vorgaben nur, wenn es noch keine Lesezeichen gab (oder sie nicht zu retten waren) – nicht nach dem Löschen aller
+            if (!_file.WasLoaded)
             {
                 Bookmarks.Add(new Bookmark("DuckDuckGo", "https://duckduckgo.com"));
                 Bookmarks.Add(new Bookmark("GitHub", "https://github.com"));
@@ -69,67 +51,50 @@ namespace EchoBrowser.Services
             }
         }
 
+        private static readonly JsonSerializerOptions SaveOptions = new() { WriteIndented = true };
+
         public void SaveBookmarks()
         {
-            try
-            {
-                var options = new JsonSerializerOptions { WriteIndented = true };
-                string json = JsonSerializer.Serialize(Bookmarks, options);
-                AtomicFile.WriteAllText(_filePath, json);
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("bookmarks.json konnte nicht gespeichert werden", ex);
-            }
+            _file.Save(JsonSerializer.Serialize(Bookmarks, SaveOptions));
             Changed?.Invoke();
         }
 
         public bool IsBookmarked(string? url)
         {
-            if (string.IsNullOrWhiteSpace(url)) return false;
-            string clean = url.TrimEnd('/');
-            return IsUrlInList(Bookmarks, clean);
+            return Find(url).Bookmark != null;
         }
 
-        private bool IsUrlInList(System.Collections.Generic.IEnumerable<Bookmark> list, string cleanUrl)
+        /// <summary>
+        /// Lesezeichen zu einer Adresse, mit seiner Gruppe. Groß- und Kleinschreibung zählt im Pfad: youtu.be/AbC und
+        /// youtu.be/abc sind verschiedene Videos.
+        /// </summary>
+        public (Bookmark? Bookmark, Bookmark? Group) Find(string? url)
         {
-            foreach (var b in list)
+            if (string.IsNullOrWhiteSpace(url)) return (null, null);
+            string key = UrlHelper.NormalizeForComparison(url);
+            foreach (var bookmark in Bookmarks)
             {
-                if (!b.IsGroup && b.Url.TrimEnd('/').Equals(cleanUrl, StringComparison.OrdinalIgnoreCase))
-                    return true;
-                if (b.IsGroup && b.Children != null && IsUrlInList(b.Children, cleanUrl))
-                    return true;
+                if (!bookmark.IsGroup)
+                {
+                    if (UrlHelper.NormalizeForComparison(bookmark.Url) == key) return (bookmark, null);
+                    continue;
+                }
+                var child = bookmark.Children.FirstOrDefault(c => UrlHelper.NormalizeForComparison(c.Url) == key);
+                if (child != null) return (child, bookmark);
             }
-            return false;
+            return (null, null);
         }
 
         public bool ToggleBookmark(string title, string url)
         {
             if (string.IsNullOrWhiteSpace(url)) return false;
-            string clean = url.TrimEnd('/');
-            
-            // Check top level
-            var existing = Bookmarks.FirstOrDefault(b => !b.IsGroup && b.Url.TrimEnd('/').Equals(clean, StringComparison.OrdinalIgnoreCase));
+            var (existing, group) = Find(url);
             if (existing != null)
             {
-                Bookmarks.Remove(existing);
-                SaveBookmarks();
+                RemoveBookmark(existing, group);
                 return false;
             }
 
-            // Check children
-            foreach (var grp in Bookmarks.Where(b => b.IsGroup))
-            {
-                var child = grp.Children.FirstOrDefault(c => c.Url.TrimEnd('/').Equals(clean, StringComparison.OrdinalIgnoreCase));
-                if (child != null)
-                {
-                    grp.Children.Remove(child);
-                    SaveBookmarks();
-                    return false;
-                }
-            }
-
-            // Add new bookmark to root
             Bookmarks.Add(new Bookmark(title, url));
             SaveBookmarks();
             return true;

@@ -17,6 +17,7 @@ namespace EchoBrowser
         #region Tab-Schlaf & Speicher
 
         private DispatcherTimer? _sleepTimer;
+        private DateTime _lastSleepCheck = DateTime.Now;
 
         // Alle Fenster teilen sich eine WebView2-Umgebung: eine Messung gilt für alle
         private static Task<PerformanceSnapshot?>? _memoryMeasurement;
@@ -56,13 +57,22 @@ namespace EchoBrowser
             IsLoading: tab.IsLoading,
             SleepRefused: tab.SleepRefused,
             LastActiveAt: tab.LastActiveAt,
-            HasActiveDownload: tab.ActiveDownloads > 0);
+            HasActiveDownload: tab.ActiveDownloads > 0,
+            HasUnsavedInput: tab.UnsavedBeforeSleep is { HasInput: true } or { AsksBeforeLeaving: true });
 
         /// <summary>Jede Minute: lange inaktive Tabs einfrieren bzw. verwerfen.</summary>
         private async Task CheckSleepingTabsAsync()
         {
             int minutes = AppSettingsService.Instance.Settings.TabSleepMinutes;
             var now = DateTime.Now;
+
+            // War der Rechner im Standby, zählt diese Zeit nicht: Sonst würden nach dem Aufwachen alle Tabs auf einmal verworfen
+            var gap = now - _lastSleepCheck - _sleepTimer!.Interval;
+            _lastSleepCheck = now;
+            if (gap > TimeSpan.FromMinutes(1))
+            {
+                foreach (var tab in Tabs) tab.LastActiveAt = tab.LastActiveAt + gap is var shifted && shifted < now ? shifted : now;
+            }
 
             foreach (var tab in Tabs.ToList())
             {
@@ -72,6 +82,12 @@ namespace EchoBrowser
                         await SleepTabAsync(tab);
                         break;
                     case TabSleepAction.Discard:
+                        // Noch wach (z.B. gerade aufgeweckt): erst fragen, ob Eingaben verloren gingen
+                        if (!tab.IsSleeping)
+                        {
+                            tab.UnsavedBeforeSleep = await UnsavedChanges.ProbeAsync(tab.WebView?.CoreWebView2);
+                            if (SleepStateOf(tab).HasUnsavedInput) { await SleepTabAsync(tab); break; }
+                        }
                         DiscardTab(tab);
                         break;
                 }
@@ -91,6 +107,10 @@ namespace EchoBrowser
 
             try
             {
+                // Eine eingefrorene Seite kann nicht mehr antworten: vorher merken, ob sie ungespeicherte Eingaben hat
+                tab.UnsavedBeforeSleep = await UnsavedChanges.ProbeAsync(core);
+                if (tab.IsActive || tab.WebView?.CoreWebView2 != core) return;
+
                 core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
                 bool suspended = await core.TrySuspendAsync();
 
@@ -130,6 +150,7 @@ namespace EchoBrowser
         private void WakeTab(BrowserTab tab)
         {
             tab.SleepRefused = false;
+            tab.UnsavedBeforeSleep = default;
 
             if (tab.IsDiscarded)
             {

@@ -1336,6 +1336,29 @@
                               Visibility="Collapsed"
                               AutomationProperties.Name="{loc:Loc Split_Button}"/>
 
+                <!-- Tab ließ sich nicht starten (MainWindow.Tabs.cs ShowTabStartFailure) -->
+                <StackPanel x:Name="panelTabStartFailed"
+                            Grid.ColumnSpan="3"
+                            Panel.ZIndex="1"
+                            Visibility="Collapsed"
+                            MaxWidth="420"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="{loc:Loc TabStart_FailedTitle}"
+                               FontSize="{DynamicResource FontSizeTitle}" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               TextWrapping="Wrap" TextAlignment="Center"/>
+                    <TextBlock Text="{loc:Loc TabStart_FailedMessage}"
+                               FontSize="{DynamicResource FontSizeBody}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,16"/>
+                    <Button x:Name="btnRetryTabStart"
+                            Style="{StaticResource FlyoutActionButtonStyle}"
+                            HorizontalAlignment="Center"
+                            Content="{loc:Loc TabStart_Retry}"
+                            Click="BtnRetryTabStart_Click"/>
+                </StackPanel>
+
                 <!-- Splash / Blank State -->
                 <Border x:Name="borderSplash"
                         Grid.ColumnSpan="3"

@@ -146,7 +146,7 @@ namespace EchoBrowser
             if (e.ChangedButton == MouseButton.Middle)
             {
                 FreezeTabStripWidths();
-                CloseTab(tab);
+                RequestCloseTab(tab);
                 e.Handled = true;
             }
             else if (e.ChangedButton == MouseButton.Right)
@@ -163,7 +163,7 @@ namespace EchoBrowser
 
             menu.Items.Add(MenuEntry(Tr.Get("Tab_NewTabRight"), () => AddNewTabAt(index + 1, StartPageService.StartPageUrl)));
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry(Tr.Get("Tab_Reload"), () => tab.WebView?.CoreWebView2?.Reload(), "Ctrl+R"));
+            menu.Items.Add(MenuEntry(Tr.Get("Tab_Reload"), () => ReloadTab(tab), "Ctrl+R"));
             menu.Items.Add(MenuEntry(Tr.Get("Tab_Duplicate"), () => DuplicateTab(tab)));
             menu.Items.Add(MenuEntry(Tr.Get(tab.IsMuted ? "Tab_Unmute" : "Tab_Mute"), () => ToggleMute(tab)));
             menu.Items.Add(new Separator());
@@ -172,7 +172,7 @@ namespace EchoBrowser
             AddSplitMenuItems(menu, tab);
             menu.Items.Add(MenuEntry(Tr.Get("Tab_MoveToNewWindow"), () => MoveTabToNewWindow(tab), enabled: Tabs.Count > 1));
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry(Tr.Get("Tab_Close"), () => CloseTab(tab), "Ctrl+W"));
+            menu.Items.Add(MenuEntry(Tr.Get("Tab_Close"), () => RequestCloseTab(tab), "Ctrl+W"));
             menu.Items.Add(MenuEntry(Tr.Get("Tab_CloseOthers"), () => CloseOtherTabs(tab), enabled: Tabs.Count > 1));
             menu.Items.Add(MenuEntry(Tr.Get("Tab_CloseRight"), () => CloseTabsToRight(tab), enabled: index < Tabs.Count - 1));
             menu.Items.Add(new Separator());
@@ -198,7 +198,6 @@ namespace EchoBrowser
 
         #region Tab-Aktionen
 
-        /// <summary>Neuer Tab an einer bestimmten Position (z.B. "Neuer Tab rechts").</summary>
         /// <summary>Neuer Tab an einer Stelle; direkt hinter einem Tab einer Gruppe gehört er zu dieser Gruppe (wie Chrome).</summary>
         private void AddNewTabAt(int index, string url, string? title = null)
         {
@@ -222,25 +221,12 @@ namespace EchoBrowser
             AddNewTabAt(Tabs.IndexOf(tab) + 1, tab.Url, tab.Title);
         }
 
-        // Beim Schließen mehrerer Tabs zuerst den bleibenden Tab aktivieren: sonst würde jeder geschlossene aktive Tab
-        // seinen schlafenden Nachbarn aufwecken (neue WebView), der gleich danach selbst geschlossen wird.
-        private void CloseOtherTabs(BrowserTab keep)
-        {
-            SelectTab(keep);
-            foreach (var tab in Tabs.Where(t => t != keep).ToList())
-            {
-                CloseTab(tab);
-            }
-        }
+        private void CloseOtherTabs(BrowserTab keep) => RequestCloseTabs(Tabs.Where(t => t != keep).ToList(), keep);
 
         private void CloseTabsToRight(BrowserTab tab)
         {
             int index = Tabs.IndexOf(tab);
-            if (ActiveTab != null && Tabs.IndexOf(ActiveTab) > index) SelectTab(tab);
-            foreach (var right in Tabs.Skip(index + 1).ToList())
-            {
-                CloseTab(right);
-            }
+            RequestCloseTabs(Tabs.Skip(index + 1).ToList(), keep: ActiveTab != null && Tabs.IndexOf(ActiveTab) > index ? tab : null);
         }
 
         /// <summary>

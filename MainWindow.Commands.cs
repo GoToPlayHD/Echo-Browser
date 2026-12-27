@@ -29,7 +29,7 @@ namespace EchoBrowser
             ["newTab"] = () => AddNewTab(StartPageService.StartPageUrl),
             ["newWindow"] = () => new MainWindow().Show(),
             ["newIncognitoWindow"] = OpenNewIncognitoWindow,
-            ["closeTab"] = () => { if (ActiveTab != null) CloseTab(ActiveTab); },
+            ["closeTab"] = () => { if (ActiveTab != null) RequestCloseTab(ActiveTab); },
             ["reopenClosedTab"] = ReopenClosedTab,
             ["duplicateTab"] = () => { if (ActiveTab != null) DuplicateTab(ActiveTab); },
             ["muteTab"] = () => { if (ActiveTab != null) ToggleMute(ActiveTab); },

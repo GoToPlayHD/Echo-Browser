@@ -419,6 +419,29 @@ namespace EchoBrowser.Models
             return true;
         }
 
+        /// <summary>Der Nutzer will den Tab schließen, die Seite wird gerade nach ungespeicherten Änderungen gefragt.</summary>
+        public bool IsCloseRequested { get; set; }
+
+        /// <summary>»Seite verlassen?« ist beantwortet – beim Schließen des Fensters nicht noch einmal fragen.</summary>
+        public bool IsLeavingConfirmed { get; set; }
+
+        /// <summary>Stand kurz vor dem Einfrieren – danach kann die Seite nicht mehr antworten.</summary>
+        public UnsavedChanges UnsavedBeforeSleep { get; set; }
+
+        private bool _startFailed;
+        /// <summary>Die WebView ließ sich nicht starten; statt der Seite steht ein Hinweis mit »Erneut versuchen«.</summary>
+        public bool StartFailed
+        {
+            get => _startFailed;
+            set { _startFailed = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>Verlaufseintrag der aktuellen Seite (Titel- und Adressänderungen der Seite gehören zu ihm).</summary>
+        public HistoryItem? HistoryEntry { get; set; }
+
+        /// <summary>Wann die Seite zuletzt selbst einen Verlaufseintrag ausgelöst hat (pushState), in UTC.</summary>
+        public DateTime ScriptedHistoryEntryAt { get; set; }
+
         /// <summary>Abstürze des Renderers dieses Tabs (erkennt Seiten, die sofort wieder abstürzen).</summary>
         public CrashLoopGuard RendererCrashes { get; } = new();
 

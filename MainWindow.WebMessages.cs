@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
@@ -213,6 +214,7 @@ namespace EchoBrowser
                 case "AllowExtensionsInIncognito": settings.AllowExtensionsInIncognito = value.GetBoolean(); break;
                 case "SendDoNotTrack": settings.SendDoNotTrack = value.GetBoolean(); break;
                 case "SavePasswords": settings.SavePasswords = value.GetBoolean(); break;
+                case "ClearDataOnExit": settings.ClearDataOnExit = value.GetBoolean(); break;
                 case "AutofillForms": settings.AutofillForms = value.GetBoolean(); break;
 
                 // Downloads & Tabs
@@ -279,28 +281,21 @@ namespace EchoBrowser
 
         private async Task OnClearBrowsingDataMessage(WebMessageContext ctx)
         {
-            if (ctx.GetBool("clearHistory"))
-            {
-                _historyService.ClearHistory();
-                UpdateFilteredHistory();
-            }
+            var what = BrowsingData.None;
+            if (ctx.GetBool("clearHistory")) what |= BrowsingData.History;
+            if (ctx.GetBool("clearCookies")) what |= BrowsingData.SiteData;
+            if (ctx.GetBool("clearCache")) what |= BrowsingData.Cache;
+            if (ctx.GetBool("clearPasswords")) what |= BrowsingData.Passwords;
+            if (ctx.GetBool("clearFormData")) what |= BrowsingData.FormData;
+            if (ctx.GetBool("clearPermissions")) what |= BrowsingData.Permissions;
 
-            CoreWebView2BrowsingDataKinds kinds = 0;
-            if (ctx.GetBool("clearCookies")) kinds |= CoreWebView2BrowsingDataKinds.Cookies;
-            if (ctx.GetBool("clearCache")) kinds |= CoreWebView2BrowsingDataKinds.DiskCache;
-            if (kinds != 0)
-            {
-                try
-                {
-                    await ctx.Core.Profile.ClearBrowsingDataAsync(kinds);
-                }
-                catch (Exception ex)
-                {
-                    Log.Warn("Browserdaten konnten nicht gelöscht werden", ex);
-                }
-            }
+            // In einem Inkognito-Fenster das normale Profil suchen; ist kein Tab davon offen, öffnet der Dienst es selbst
+            var profile = Application.Current.Windows.OfType<MainWindow>().Where(w => !w.IsIncognito)
+                .SelectMany(w => w.Tabs).Select(t => t.WebView?.CoreWebView2).FirstOrDefault(c => c != null)?.Profile;
+            bool complete = await BrowsingDataService.ClearAsync(what, BrowsingDataService.RangeStart(ctx.GetString("range"), DateTime.Now), profile);
+            UpdateFilteredHistory();
 
-            await ctx.CallPageAsync("onBrowsingDataCleared");
+            await ctx.CallPageAsync("onBrowsingDataCleared", complete);
         }
 
         private async Task OnResetSettingsMessage(WebMessageContext ctx)
@@ -331,11 +326,7 @@ namespace EchoBrowser
             await UpdateService.Instance.CheckForUpdatesAsync(isManualCheck: true);
         }
 
-        private void OnRestartToApplyUpdateMessage(WebMessageContext ctx)
-        {
-            SaveSessionForRestart();
-            UpdateService.Instance.RestartAndApplyUpdate();
-        }
+        private Task OnRestartToApplyUpdateMessage(WebMessageContext ctx) => RestartForUpdateAsync();
 
         #endregion
     }

@@ -10,8 +10,9 @@ on:
         description: 'Version (z.B. 1.2.0) – muss zu <Version> in EchoBrowser.csproj passen'
         required: true
 
+# Schreibrechte bekommt nur der letzte Schritt (Job "publish"): Dort läuft kein Code aus dem Projekt oder seinen Paketen
 permissions:
-  contents: write
+  contents: read
 
 # Nie zwei Releases gleichzeitig bauen (Delta-Pakete hängen vom vorherigen Release ab)
 concurrency:
@@ -26,14 +27,18 @@ env:
   RELEASE_DIR: ci-releases
 
 jobs:
-  release:
+  build:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.get_version.outputs.version }}
+      tag: ${{ steps.get_version.outputs.tag }}
+      prerelease: ${{ steps.get_version.outputs.prerelease }}
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
@@ -100,8 +105,11 @@ jobs:
           }
           Write-Host "Noch kein Release zu $tag – der Workflow erstellt es."
 
+      - name: Restore Locked Packages
+        run: dotnet restore tests/EchoBrowser.Tests --locked-mode
+
       - name: Run Tests
-        run: dotnet test tests/EchoBrowser.Tests -c Release
+        run: dotnet test tests/EchoBrowser.Tests -c Release --no-restore
 
       # --self-contained: .NET wird mitgeliefert. Eine fehlende Runtime würde stille Updates verhindern:
       # Velopacks Update.exe bricht sie ab, statt etwas zu installieren ("Cancelling pre-requisite installation
@@ -132,13 +140,44 @@ jobs:
           # --framework: Setup installiert die WebView2 Runtime, falls sie fehlt (Windows 10 ohne Edge)
           vpk pack --packId EchoBrowser --packVersion $env:VERSION --packDir ./publish --mainExe EchoBrowser.exe --outputDir $env:RELEASE_DIR --packTitle "Echo" --icon app.ico --framework webview2
 
+      - name: Store Package for Publishing
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: velopack
+          path: ${{ env.RELEASE_DIR }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      actions: read
+
+    steps:
+      - name: Setup .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Velopack CLI (vpk)
+        run: dotnet tool install -g vpk --version $env:VPK_VERSION
+
+      # Das gh-CLI ist auf dem Runner vorhanden – so braucht es keine weitere fremde Action
+      - name: Load Package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh run download $env:GITHUB_RUN_ID --repo $env:GITHUB_REPOSITORY --name velopack --dir $env:RELEASE_DIR
+
       - name: Upload Velopack Assets to GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.get_version.outputs.tag }}
-          VERSION: ${{ steps.get_version.outputs.version }}
-          PRERELEASE: ${{ steps.get_version.outputs.prerelease }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
         run: |
           # Als Array, das leer bleiben darf: Ein leerer String käme bei vpk als eigenes Argument an
           # und bräche mit "Unrecognized command or argument ''" ab.
