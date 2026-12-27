@@ -77,7 +77,7 @@
   "Ext_Empty": "Keine Erweiterungen installiert",
   "Ext_ErrorCrxNotFound": "CRX-Datei nicht gefunden.",
   "Ext_ErrorFolderNotFound": "Ordner nicht gefunden: {0}",
-  "Ext_ErrorInvalidCrx": "Ungültiges CRX-Format: Kein ZIP-Archiv gefunden.",
+  "Ext_ErrorInvalidCrx": "Das Erweiterungspaket ist beschädigt oder seine digitale Signatur ist ungültig.",
   "Ext_ErrorInvalidId": "Ungültige Erweiterungs-ID.",
   "Ext_ErrorManifestMissingFolder": "manifest.json wurde im ausgewählten Ordner nicht gefunden.",
   "Ext_ErrorManifestMissingUnpacked": "manifest.json wurde in der entpackten Erweiterung nicht gefunden.",
@@ -115,9 +115,9 @@
   "Ext_Perm_Identity": "Deine E-Mail-Adresse kennen",
   "Ext_Perm_Other": "Weitere Berechtigungen: {0}",
   "Ext_VersionLabel": "Version {0}",
-  "Ext_ErrorCrxTooLarge": "Die Erweiterung ist zu groß (über 100 MB).",
+  "Ext_ErrorCrxTooLarge": "Die Erweiterung ist zu groß.",
   "Ext_ErrorChecksum": "Die heruntergeladene Datei ist beschädigt (Prüfsumme stimmt nicht).",
-  "Ext_ErrorIdMismatch": "Das Paket gehört zu einer anderen Erweiterung als angefordert.",
+  "Ext_ErrorIdMismatch": "Das Paket gehört zu einer anderen Erweiterung als angefordert oder stammt nicht aus dem Chrome Web Store.",
   "Ext_UpdateCheckButton": "Nach Updates suchen",
   "Ext_UpdateAuto": "Erweiterungen aus dem Chrome Web Store werden automatisch aktualisiert.",
   "Ext_UpdateChecking": "Suche nach Updates …",
@@ -194,7 +194,7 @@
   "Security_Secure": "Sichere Verbindung (TLS/HTTPS)",
   "Security_SpecialUrl": "Spezielle URL",
   "Security_Unchecked": "Nicht überprüft",
-  "Settings_AboutPlatform": "Plattform: .NET 8.0 Windows WPF Framework",
+  "Settings_AboutPlatform": "Plattform: .NET 10, WPF und Microsoft Edge WebView2",
   "Settings_AboutTitle": "Über Echo",
   "Settings_AboutUpToDate": "Echo ist auf dem neuesten Stand",
   "Settings_AccentColor": "Akzentfarbe",
@@ -674,5 +674,7 @@
   "NetError_ConnectionMessage": "Die Verbindung zu {0} wurde unterbrochen oder abgelehnt.",
   "NetError_Retry": "Erneut versuchen",
   "Dialog_DownloadsRunningMessage": "In diesem Fenster laufen noch {0} Download(s). Beim Schließen werden sie abgebrochen.",
-  "Dialog_CloseAnyway": "Trotzdem schließen"
+  "Dialog_CloseAnyway": "Trotzdem schließen",
+  "Ext_WarningUnsigned": "Dieses Paket ist nicht signiert. Echo kann nicht prüfen, von wem es stammt und ob es verändert wurde. Installiere es nur, wenn du es selbst erstellt hast oder der Quelle vertraust.",
+  "Ext_WarningNotFromStore": "Diese Erweiterung stammt nicht aus dem Chrome Web Store und wurde dort nicht geprüft. Installiere sie nur, wenn du der Quelle vertraust."
 }

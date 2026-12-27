@@ -77,7 +77,7 @@
   "Ext_Empty": "No hay extensiones instaladas",
   "Ext_ErrorCrxNotFound": "No se encontró el archivo CRX.",
   "Ext_ErrorFolderNotFound": "No se encontró la carpeta: {0}",
-  "Ext_ErrorInvalidCrx": "Formato CRX no válido: no se encontró ningún archivo ZIP.",
+  "Ext_ErrorInvalidCrx": "El paquete de la extensión está dañado o su firma digital no es válida.",
   "Ext_ErrorInvalidId": "ID de extensión no válido.",
   "Ext_ErrorManifestMissingFolder": "No se encontró manifest.json en la carpeta seleccionada.",
   "Ext_ErrorManifestMissingUnpacked": "No se encontró manifest.json en la extensión descomprimida.",
@@ -115,9 +115,9 @@
   "Ext_Perm_Identity": "Conocer tu dirección de correo electrónico",
   "Ext_Perm_Other": "Otros permisos: {0}",
   "Ext_VersionLabel": "Versión {0}",
-  "Ext_ErrorCrxTooLarge": "La extensión es demasiado grande (más de 100 MB).",
+  "Ext_ErrorCrxTooLarge": "La extensión es demasiado grande.",
   "Ext_ErrorChecksum": "El archivo descargado está dañado (la suma de comprobación no coincide).",
-  "Ext_ErrorIdMismatch": "El paquete pertenece a una extensión distinta de la solicitada.",
+  "Ext_ErrorIdMismatch": "El paquete pertenece a otra extensión o no procede de Chrome Web Store.",
   "Ext_UpdateCheckButton": "Buscar actualizaciones",
   "Ext_UpdateAuto": "Las extensiones de Chrome Web Store se actualizan automáticamente.",
   "Ext_UpdateChecking": "Buscando actualizaciones …",
@@ -194,7 +194,7 @@
   "Security_Secure": "Conexión segura (TLS/HTTPS)",
   "Security_SpecialUrl": "URL especial",
   "Security_Unchecked": "Sin comprobar",
-  "Settings_AboutPlatform": "Plataforma: .NET 8.0 Windows WPF Framework",
+  "Settings_AboutPlatform": "Plataforma: .NET 10, WPF y Microsoft Edge WebView2",
   "Settings_AboutTitle": "Acerca de Echo",
   "Settings_AboutUpToDate": "Echo está actualizado",
   "Settings_AccentColor": "Color de acento",
@@ -674,5 +674,7 @@
   "NetError_ConnectionMessage": "La conexión con {0} se ha interrumpido o ha sido rechazada.",
   "NetError_Retry": "Reintentar",
   "Dialog_DownloadsRunningMessage": "Todavía hay {0} descarga(s) en curso en esta ventana. Si la cierras, se cancelarán.",
-  "Dialog_CloseAnyway": "Cerrar de todos modos"
+  "Dialog_CloseAnyway": "Cerrar de todos modos",
+  "Ext_WarningUnsigned": "Este paquete no está firmado. Echo no puede comprobar quién lo creó ni si se modificó. Instálalo solo si lo creaste tú o confías en la fuente.",
+  "Ext_WarningNotFromStore": "Esta extensión no procede de Chrome Web Store ni se ha revisado allí. Instálala solo si confías en la fuente."
 }

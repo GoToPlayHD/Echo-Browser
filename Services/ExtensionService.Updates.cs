@@ -20,7 +20,7 @@ namespace EchoBrowser.Services
 
     /// <summary>
     /// Updates für Erweiterungen aus dem Chrome Web Store (Audit S1). Ablauf: beim Update-Server nach neuen Versionen
-    /// fragen, laden (Prüfsumme, Größengrenze, ID im CRX-Kopf), in einen Zwischenordner entpacken und beim nächsten
+    /// fragen, laden (Prüfsumme, Größengrenze, Signatur und ID), in einen Zwischenordner entpacken und beim nächsten
     /// Start – bevor der Browser-Prozess die Dateien sperrt – in den Ordner der alten Version tauschen. Der Ordner
     /// bleibt derselbe: WebView2 berechnet die ID entpackter Erweiterungen aus dem Pfad, und an der ID hängen ihre
     /// gespeicherten Daten (Anmeldungen, Einstellungen).
@@ -366,9 +366,9 @@ namespace EchoBrowser.Services
                 try { File.Delete(crxPath); } catch { /* Rest räumt der nächste Start auf */ }
             }
 
-            if (prepared.StoreId != offer.Id)
+            if (prepared.StoreId != offer.Id || prepared.Origin != CrxOrigin.WebStore)
             {
-                // Ohne passende ID im CRX3-Kopf nie eine installierte Erweiterung ersetzen
+                // Nur ein vom Web Store unterschriebenes Paket mit passender ID darf eine installierte Erweiterung ersetzen
                 DiscardPrepared(prepared);
                 throw new InvalidDataException(Tr.Get("Ext_ErrorIdMismatch"));
             }

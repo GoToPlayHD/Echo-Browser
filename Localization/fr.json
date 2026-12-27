@@ -77,7 +77,7 @@
   "Ext_Empty": "Aucune extension installée",
   "Ext_ErrorCrxNotFound": "Fichier CRX introuvable.",
   "Ext_ErrorFolderNotFound": "Dossier introuvable : {0}",
-  "Ext_ErrorInvalidCrx": "Format CRX invalide : aucune archive ZIP trouvée.",
+  "Ext_ErrorInvalidCrx": "Le paquet de l'extension est endommagé ou sa signature numérique n'est pas valide.",
   "Ext_ErrorInvalidId": "ID d'extension invalide.",
   "Ext_ErrorManifestMissingFolder": "manifest.json est introuvable dans le dossier sélectionné.",
   "Ext_ErrorManifestMissingUnpacked": "manifest.json est introuvable dans l'extension décompressée.",
@@ -115,9 +115,9 @@
   "Ext_Perm_Identity": "Connaître votre adresse e-mail",
   "Ext_Perm_Other": "Autres autorisations : {0}",
   "Ext_VersionLabel": "Version {0}",
-  "Ext_ErrorCrxTooLarge": "L'extension est trop volumineuse (plus de 100 Mo).",
+  "Ext_ErrorCrxTooLarge": "L'extension est trop volumineuse.",
   "Ext_ErrorChecksum": "Le fichier téléchargé est endommagé (somme de contrôle incorrecte).",
-  "Ext_ErrorIdMismatch": "Le paquet appartient à une autre extension que celle demandée.",
+  "Ext_ErrorIdMismatch": "Le paquet correspond à une autre extension que celle demandée ou ne provient pas du Chrome Web Store.",
   "Ext_UpdateCheckButton": "Rechercher des mises à jour",
   "Ext_UpdateAuto": "Les extensions du Chrome Web Store sont mises à jour automatiquement.",
   "Ext_UpdateChecking": "Recherche de mises à jour …",
@@ -194,7 +194,7 @@
   "Security_Secure": "Connexion sécurisée (TLS/HTTPS)",
   "Security_SpecialUrl": "URL spéciale",
   "Security_Unchecked": "Non vérifié",
-  "Settings_AboutPlatform": "Plateforme : .NET 8.0 Windows WPF Framework",
+  "Settings_AboutPlatform": "Plateforme : .NET 10, WPF et Microsoft Edge WebView2",
   "Settings_AboutTitle": "À propos d'Echo",
   "Settings_AboutUpToDate": "Echo est à jour",
   "Settings_AccentColor": "Couleur d'accent",
@@ -674,5 +674,7 @@
   "NetError_ConnectionMessage": "La connexion à {0} a été interrompue ou refusée.",
   "NetError_Retry": "Réessayer",
   "Dialog_DownloadsRunningMessage": "{0} téléchargement(s) sont encore en cours dans cette fenêtre. La fermer les annulera.",
-  "Dialog_CloseAnyway": "Fermer quand même"
+  "Dialog_CloseAnyway": "Fermer quand même",
+  "Ext_WarningUnsigned": "Ce paquet n'est pas signé. Echo ne peut pas vérifier son auteur ni s'il a été modifié. Ne l'installe que si tu l'as créé toi-même ou si tu fais confiance à la source.",
+  "Ext_WarningNotFromStore": "Cette extension ne provient pas du Chrome Web Store et n'y a pas été vérifiée. Ne l'installe que si tu fais confiance à la source."
 }

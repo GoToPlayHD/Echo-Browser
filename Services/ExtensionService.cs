@@ -15,14 +15,16 @@ namespace EchoBrowser.Services
     /// <summary>Entpackte, noch nicht installierte Erweiterung (siehe <see cref="ExtensionService.PrepareFromCrx"/>).</summary>
     /// <param name="RootFolder">Von Echo angelegter Ordner unter Extensions\ (wird bei Abbruch gelöscht).</param>
     /// <param name="ManifestFolder">Ordner mit der manifest.json, darin oder eine Ebene tiefer.</param>
-    /// <param name="StoreId">Chrome-Web-Store-ID aus dem CRX3-Kopf (für Updates), null bei CRX2.</param>
+    /// <param name="StoreId">Durch die Signatur belegte Erweiterungs-ID (für Updates), null bei unsignierten Paketen.</param>
+    /// <param name="Origin">Ergebnis der Signaturprüfung (siehe <see cref="CrxPackage"/>).</param>
     public sealed record PreparedExtension(
         string RootFolder,
         string ManifestFolder,
         string Name,
         string? Version,
         ExtensionPermissionSummary Permissions,
-        string? StoreId = null);
+        string? StoreId = null,
+        CrxOrigin Origin = CrxOrigin.Unsigned);
 
     public partial class ExtensionService
     {
@@ -51,7 +53,7 @@ namespace EchoBrowser.Services
             string targetFolder = Path.Combine(parentDirectory ?? _extensionsDirectory, $"{extName}_{Guid.NewGuid():N}");
             try
             {
-                string? storeId = ExtractCrx(crxPath, targetFolder);
+                var package = ExtractCrx(crxPath, targetFolder);
 
                 string manifestFolder = FindManifestDirectory(targetFolder)
                     ?? throw new InvalidOperationException(Tr.Get("Ext_ErrorManifestMissingUnpacked"));
@@ -68,7 +70,8 @@ namespace EchoBrowser.Services
                     ResolveDisplayName(manifestFolder, root) ?? extName,
                     root.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.String ? version.GetString() : null,
                     ExtensionPermissions.Describe(root),
-                    storeId);
+                    package.ExtensionId,
+                    package.Origin);
 
                 // Ändert nur den Service Worker, nicht die Berechtigungen
                 ExtensionCompat.Apply(manifestFolder);
@@ -185,13 +188,13 @@ namespace EchoBrowser.Services
                 await DownloadCrxAsync(BuildWebStoreDownloadUrl(extensionId, browserVersion), tempCrxPath, browserVersion, expectedSha256: null);
                 var prepared = PrepareFromCrx(tempCrxPath);
 
-                // Das Paket muss die angeforderte Erweiterung sein (die ID steht im CRX3-Kopf)
-                if (prepared.StoreId != null && prepared.StoreId != extensionId)
+                // Das Paket muss die angeforderte Erweiterung sein und vom Web Store unterschrieben
+                if (prepared.StoreId != extensionId || prepared.Origin != CrxOrigin.WebStore)
                 {
                     DiscardPrepared(prepared);
                     throw new InvalidDataException(Tr.Get("Ext_ErrorIdMismatch"));
                 }
-                return prepared with { StoreId = extensionId };
+                return prepared;
             }
             finally
             {
@@ -534,32 +537,26 @@ namespace EchoBrowser.Services
         private static string? ResolveIconFile(string folder, string? relativePath)
         {
             if (string.IsNullOrWhiteSpace(relativePath)) return null;
-            string full = Path.Combine(folder, relativePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+            // Der Pfad stammt aus dem Manifest der Erweiterung: nur Dateien in ihrem eigenen Ordner
+            string full = Path.GetFullPath(Path.Combine(folder, relativePath.TrimStart('/', '\\').Replace('/', Path.DirectorySeparatorChar)));
+            if (!IsInside(folder, full)) return null;
             // SVG kann WPF nicht direkt als Bild laden
             return File.Exists(full) && !full.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? full : null;
         }
 
         #endregion
 
-        /// <summary>Entpacken; gibt die Store-ID aus dem CRX3-Kopf zurück (null bei CRX2 oder reinem ZIP).</summary>
-        private static string? ExtractCrx(string crxPath, string destinationDirectory)
+        /// <summary>Signatur prüfen, dann entpacken. Pakete mit ungültiger Signatur werden abgelehnt.</summary>
+        private static CrxInfo ExtractCrx(string crxPath, string destinationDirectory)
         {
-            Directory.CreateDirectory(destinationDirectory);
+            if (new FileInfo(crxPath).Length > MaxCrxBytes) throw new InvalidDataException(Tr.Get("Ext_ErrorCrxTooLarge"));
 
             byte[] fileBytes = File.ReadAllBytes(crxPath);
-            int zipOffset = FindZipSignatureOffset(fileBytes);
-
-            if (zipOffset < 0)
-            {
-                throw new InvalidDataException(Tr.Get("Ext_ErrorInvalidCrx"));
-            }
-
-            using var ms = new MemoryStream(fileBytes, zipOffset, fileBytes.Length - zipOffset);
-            using var archive = new ZipArchive(ms, ZipArchiveMode.Read);
-            archive.ExtractToDirectory(destinationDirectory, overwriteFiles: true);
+            var package = CrxPackage.Verify(fileBytes);
+            CrxPackage.Extract(fileBytes, package.ArchiveOffset, destinationDirectory);
 
             SanitizeUnpackedExtension(destinationDirectory);
-            return ExtensionUpdates.ReadCrxId(fileBytes);
+            return package;
         }
 
         private readonly Dictionary<string, Task> _profileSetups = new(StringComparer.OrdinalIgnoreCase);

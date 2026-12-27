@@ -8,7 +8,7 @@ namespace EchoBrowser.Tests;
 
 /// <summary>
 /// Erweiterungs-Updates (Audit S1): Abfrage beim Web Store, Versionsvergleich, neue Rechte,
-/// Store-ID aus dem CRX3-Kopf und das Einspielen in denselben Ordner beim Start.
+/// Store-ID aus dem signierten CRX3-Kopf und das Einspielen in denselben Ordner beim Start.
 /// </summary>
 public class ExtensionUpdatesTests
 {
@@ -96,25 +96,6 @@ public class ExtensionUpdatesTests
         Assert.Equal("aaabacadaeafagahaiajakalamanaoap", ExtensionUpdates.IdFromBytes(bytes));
     }
 
-    [Fact]
-    public void CrxId_IsReadFromTheCrx3Header()
-    {
-        byte[] crx = BuildCrx3(IdA, ZipWith(new Dictionary<string, string> { ["manifest.json"] = "{}" }));
-        Assert.Equal(IdA, ExtensionUpdates.ReadCrxId(crx));
-    }
-
-    [Fact]
-    public void CrxId_IsNullWithoutCrx3Header()
-    {
-        byte[] zip = ZipWith(new Dictionary<string, string> { ["manifest.json"] = "{}" });
-        byte[] crx2 = "Cr24"u8.ToArray().Concat(BitConverter.GetBytes(2u)).Concat(new byte[8]).Concat(zip).ToArray();
-        byte[] truncated = BuildCrx3(IdA, zip)[..20];
-
-        Assert.Null(ExtensionUpdates.ReadCrxId(zip));
-        Assert.Null(ExtensionUpdates.ReadCrxId(crx2));
-        Assert.Null(ExtensionUpdates.ReadCrxId(truncated));
-    }
-
     [Theory]
     [InlineData("download_" + IdA + "_0123abcd_4567ef", IdA)]
     [InlineData("MyExtension_0123abcd", null)]
@@ -127,11 +108,12 @@ public class ExtensionUpdatesTests
     [Fact]
     public void PrepareFromCrx_ReadsTheStoreId()
     {
-        string crx = WriteTemp(BuildCrx3(IdB, ZipWith(Manifest("1.0"))));
+        string crx = WriteTemp(CrxBuilder.Signed(ZipWith(Manifest("1.0")), out string id));
         var prepared = ExtensionService.Instance.PrepareFromCrx(crx);
         try
         {
-            Assert.Equal(IdB, prepared.StoreId);
+            Assert.Equal(id, prepared.StoreId);
+            Assert.Equal(CrxOrigin.Developer, prepared.Origin);
         }
         finally
         {
@@ -178,7 +160,7 @@ public class ExtensionUpdatesTests
         File.WriteAllText(Path.Combine(target, "old-only.js"), "// alte Version");
 
         Directory.CreateDirectory(service.UpdateStagingDirectory);
-        string crx = WriteTemp(BuildCrx3(IdA, ZipWith(Manifest("2.0"))));
+        string crx = WriteTemp(CrxBuilder.Signed(ZipWith(Manifest("2.0")), out _));
         var staged = service.PrepareFromCrx(crx, service.UpdateStagingDirectory);
         File.Delete(crx);
         try
@@ -220,36 +202,6 @@ public class ExtensionUpdatesTests
             }
         }
         return zip.ToArray();
-    }
-
-    /// <summary>CRX3: "Cr24", Version 3, Kopf (Protobuf) mit einem Schlüsselfeld und signed_header_data.crx_id.</summary>
-    private static byte[] BuildCrx3(string id, byte[] zip)
-    {
-        byte[] crxId = Enumerable.Range(0, 16).Select(i => (byte)(((id[2 * i] - 'a') << 4) | (id[2 * i + 1] - 'a'))).ToArray();
-        byte[] signedData = new byte[] { 0x0A, 16 }.Concat(crxId).ToArray();                       // SignedData.crx_id = 1
-
-        var header = new List<byte> { 0x12, 3, 0xAA, 0xBB, 0xCC };                                    // sha256_with_rsa = 2 (Dummy)
-        header.AddRange(Varint((10000 << 3) | 2));                                                    // signed_header_data = 10000
-        header.AddRange(Varint(signedData.Length));
-        header.AddRange(signedData);
-
-        return "Cr24"u8.ToArray()
-            .Concat(BitConverter.GetBytes(3u))
-            .Concat(BitConverter.GetBytes((uint)header.Count))
-            .Concat(header)
-            .Concat(zip)
-            .ToArray();
-    }
-
-    private static IEnumerable<byte> Varint(int value)
-    {
-        uint v = (uint)value;
-        while (v >= 0x80)
-        {
-            yield return (byte)(v | 0x80);
-            v >>= 7;
-        }
-        yield return (byte)v;
     }
 
     private static string WriteTemp(byte[] data)

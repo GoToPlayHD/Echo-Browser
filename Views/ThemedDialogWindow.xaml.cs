@@ -55,14 +55,19 @@ namespace EchoBrowser.Views
                 Owner = owner ?? Application.Current.MainWindow,
                 txtDialogTitle = { Text = Tr.Get("Ext_InstallTitle") },
                 txtHeadline = { Text = Tr.Format("Ext_InstallHeadline", extension.Name) },
-                txtMessage = { Text = Tr.Get("Ext_InstallWarning") },
+                txtMessage = { Text = Tr.Get(extension.Origin switch
+                {
+                    CrxOrigin.WebStore => "Ext_InstallWarning",
+                    CrxOrigin.Developer => "Ext_WarningNotFromStore",
+                    _ => "Ext_WarningUnsigned"
+                }) },
                 btnPrimary = { Content = Tr.Get("Ext_AddButton") },
                 btnSecondary = { Content = Tr.Get("Dialog_Cancel"), Visibility = Visibility.Visible }
             };
 
-            // Icon: Puzzle / Extension – gelb, wenn die Erweiterung alle Websites lesen und ändern darf
+            // Icon: Puzzle / Extension – gelb, wenn die Erweiterung alle Websites lesen und ändern darf oder nicht aus dem Web Store kommt
             dlg.pathStatusIcon.Data = Geometry.Parse("M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5s-1.12-2.5-2.5-2.5z");
-            dlg.pathStatusIcon.Fill = (Brush)dlg.FindResource(extension.Permissions.AllSites ? "StatusWarningBrush" : "ShieldActiveBrush");
+            dlg.pathStatusIcon.Fill = (Brush)dlg.FindResource(extension.Permissions.AllSites || extension.Origin != CrxOrigin.WebStore ? "StatusWarningBrush" : "ShieldActiveBrush");
 
             dlg.ShowPermissionDetails(extension, source);
             return dlg.ShowDialog() == true;

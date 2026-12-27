@@ -100,26 +100,6 @@ namespace EchoBrowser.Services
                 || update.OtherPermissions.Except(installed.OtherPermissions).Any();
         }
 
-        /// <summary>
-        /// Store-ID aus dem Kopf einer CRX3-Datei (signed_header_data.crx_id), oder null bei CRX2 bzw.
-        /// unlesbarem Kopf. Die Signatur selbst wird nicht geprüft – die ID dient dem Abgleich mit der erwarteten.
-        /// </summary>
-        public static string? ReadCrxId(ReadOnlySpan<byte> crx)
-        {
-            if (crx.Length < 12 || crx[0] != 'C' || crx[1] != 'r' || crx[2] != '2' || crx[3] != '4') return null;
-            if (BitConverter.ToUInt32(crx[4..8]) != 3) return null;
-
-            long headerSize = BitConverter.ToUInt32(crx[8..12]);
-            if (12 + headerSize > crx.Length) return null;
-            var header = crx.Slice(12, (int)headerSize);
-
-            // CrxFileHeader.signed_header_data = 10000, darin SignedData.crx_id = 1 (16 Bytes)
-            if (FindLengthDelimited(header, 10000) is not { } signedData) return null;
-            if (FindLengthDelimited(header.Slice(signedData.Start, signedData.Length), 1) is not { Length: 16 } crxId) return null;
-
-            return IdFromBytes(header.Slice(signedData.Start + crxId.Start, 16));
-        }
-
         /// <summary>Erweiterungs-ID aus 16 Bytes: jede Hex-Ziffer 0–f wird zu a–p (wie Chrome).</summary>
         public static string IdFromBytes(ReadOnlySpan<byte> bytes)
         {
@@ -136,51 +116,6 @@ namespace EchoBrowser.Services
         {
             var match = Regex.Match(folderName, "^download_([a-p]{32})_");
             return match.Success ? match.Groups[1].Value : null;
-        }
-
-        /// <summary>Erstes Feld mit dieser Nummer und Typ »length-delimited« in einer Protobuf-Nachricht.</summary>
-        private static (int Start, int Length)? FindLengthDelimited(ReadOnlySpan<byte> message, int field)
-        {
-            int pos = 0;
-            while (pos < message.Length)
-            {
-                if (!TryReadVarint(message, ref pos, out ulong tag)) return null;
-                int wireType = (int)(tag & 7);
-                ulong number = tag >> 3;
-
-                switch (wireType)
-                {
-                    case 0:
-                        if (!TryReadVarint(message, ref pos, out _)) return null;
-                        break;
-                    case 1:
-                        pos += 8;
-                        break;
-                    case 2:
-                        if (!TryReadVarint(message, ref pos, out ulong length) || length > (ulong)(message.Length - pos)) return null;
-                        if (number == (ulong)field) return (pos, (int)length);
-                        pos += (int)length;
-                        break;
-                    case 5:
-                        pos += 4;
-                        break;
-                    default:
-                        return null;
-                }
-            }
-            return null;
-        }
-
-        private static bool TryReadVarint(ReadOnlySpan<byte> data, ref int pos, out ulong value)
-        {
-            value = 0;
-            for (int shift = 0; shift < 64 && pos < data.Length; shift += 7)
-            {
-                byte b = data[pos++];
-                value |= (ulong)(b & 0x7F) << shift;
-                if ((b & 0x80) == 0) return true;
-            }
-            return false;
         }
     }
 }

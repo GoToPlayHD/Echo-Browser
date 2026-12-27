@@ -156,7 +156,7 @@ public class ExtensionPermissionsTests
         }
     }
 
-    /// <summary>CRX3 mit leerem Kopf und den Dateien als ZIP.</summary>
+    /// <summary>Gültig signiertes CRX3 mit den Dateien als ZIP.</summary>
     private static string WriteCrx(Dictionary<string, string> files)
     {
         using var zip = new MemoryStream();
@@ -170,12 +170,7 @@ public class ExtensionPermissionsTests
         }
 
         string path = Path.Combine(Path.GetTempPath(), $"echo-test-{Guid.NewGuid():N}.crx");
-        using var file = File.Create(path);
-        file.Write("Cr24"u8);
-        file.Write(BitConverter.GetBytes(3u));   // Version 3
-        file.Write(BitConverter.GetBytes(0u));   // Kopflänge
-        zip.Position = 0;
-        zip.CopyTo(file);
+        File.WriteAllBytes(path, CrxBuilder.Signed(zip.ToArray(), out _));
         return path;
     }
 }
