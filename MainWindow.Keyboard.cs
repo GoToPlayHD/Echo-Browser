@@ -28,6 +28,14 @@ namespace EchoBrowser
                 return;
             }
 
+            // Esc beendet das Vollbild einer Seite immer – auch während sie lädt. Nicht als behandelt markieren: Auch
+            // Chromium soll sein Vollbild verlassen. (Sonst könnte sich eine Seite, die ständig neu lädt, festsetzen.)
+            if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None && IsPageFullscreen)
+            {
+                SetFullscreen(false, fromPage: true);
+                return;
+            }
+
             // Bei gedrückter Alt-Taste meldet WPF Key.System, die eigentliche Taste steht in SystemKey
             Key key = e.Key == Key.System ? e.SystemKey : e.Key;
             ModifierKeys modifiers = Keyboard.Modifiers;

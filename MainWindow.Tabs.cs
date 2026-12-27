@@ -26,6 +26,9 @@ namespace EchoBrowser
     {
         #region Multi-Tab Management & Drag-Drop Reordering
 
+        /// <summary>Leeres Dokument – von Webseiten geöffnete Fenster beginnen damit.</summary>
+        private const string BlankUrl = "about:blank";
+
         /// <param name="deferLoad">
         /// Nur für Tabs im Hintergrund: noch keine WebView anlegen, die Seite lädt erst beim Aktivieren
         /// (schnellere Wiederherstellung der Sitzung).
@@ -40,6 +43,10 @@ namespace EchoBrowser
             if (_webViewEnvironment == null) return null;
 
             string initialUrl = string.IsNullOrWhiteSpace(targetUrl) ? StartPageService.StartPageUrl : targetUrl;
+            // Von einer Seite geöffnetes Fenster: Bis die Zieladresse wirklich geladen ist, steht dort ein leeres
+            // Dokument, in das die öffnende Seite schreiben darf. Deshalb nicht die Zieladresse anzeigen, sonst stünde
+            // z.B. die Adresse einer Bank über dem Inhalt der Angreiferseite.
+            string shownUrl = openerRequest != null ? BlankUrl : initialUrl;
             var settings = AppSettingsService.Instance.Settings;
             var tab = new BrowserTab
             {
@@ -48,15 +55,15 @@ namespace EchoBrowser
                 Title = !string.IsNullOrWhiteSpace(title)
                     ? title
                     : Tr.Get(initialUrl == SettingsPageService.SettingsPageUrl ? "Tab_Settings" : "Tab_NewTab"),
-                Url = initialUrl,
-                JavaScriptEnabled = settings.EnableJavaScript,
-                PopupsBlocked = settings.BlockPopups
+                Url = shownUrl,
+                JavaScriptEnabled = settings.EnableJavaScript
             };
-            if (InternalPages.IsInternalUrl(initialUrl) || initialUrl == "about:blank")
+            ApplySiteExceptions(tab, shownUrl);
+            if (InternalPages.IsInternalUrl(shownUrl))
             {
                 tab.Favicon = AppIcon;
             }
-            else if (!_isIncognito)
+            else if (!_isIncognito && openerRequest == null)
             {
                 // Gespeichertes Symbol im Hintergrund laden (wichtig beim Wiederherstellen vieler Tabs)
                 _ = LoadCachedFaviconAsync(tab, initialUrl);
@@ -160,7 +167,6 @@ namespace EchoBrowser
                     // Während der Initialisierung eingegebene Adresse hat Vorrang (MainWindow.Navigation.cs NavigateToInput)
                     string target = tab.PendingNavigationUrl ?? initialUrl;
                     tab.PendingNavigationUrl = null;
-                    if (target != initialUrl) tab.ExpectBrowserNavigation = true;
                     NavigateInitially(tab, webView, target);
                 }
             }
@@ -171,7 +177,7 @@ namespace EchoBrowser
             }
             catch (Exception ex)
             {
-                Log.Error($"WebView eines Tabs konnte nicht initialisiert werden ({initialUrl})", ex);
+                Log.Error($"WebView eines Tabs konnte nicht initialisiert werden ({SiteForLog(initialUrl)})", ex);
             }
             finally
             {
@@ -279,6 +285,19 @@ namespace EchoBrowser
         }
 
         /// <summary>
+        /// Shield- und Popup-Ausnahmen der Website übernehmen, die im Tab geladen ist (Services/SiteExceptions.cs).
+        /// </summary>
+        private void ApplySiteExceptions(BrowserTab tab, string url)
+        {
+            var exceptions = SiteExceptions.ForProfile(_isIncognito);
+            tab.TrackingProtectionEnabled = !exceptions.IsShieldOff(url);
+            tab.PopupsBlocked = AppSettingsService.Instance.Settings.BlockPopups && !exceptions.ArePopupsAllowed(url);
+        }
+
+        /// <summary>Adresse fürs Protokoll: nur die Website, im Inkognito-Modus nichts davon.</summary>
+        private string SiteForLog(string? url) => Log.Site(url, _isIncognito);
+
+        /// <summary>
         /// Links mit target=_blank und window.open: als Tab öffnen. Popups, die eine Seite ohne Klick des Nutzers
         /// öffnen will, werden blockiert und in der Adressleiste angeboten (MainWindow.Popups.cs).
         /// </summary>
@@ -286,12 +305,18 @@ namespace EchoBrowser
         {
             args.Handled = true;
 
+            if (InternalPages.IsInternalUrl(args.Uri))
+            {
+                // Webseiten dürfen interne Seiten nicht öffnen – sonst könnten sie den Nutzer in den Einstellungen zu
+                // Klicks verleiten. Interne Seiten untereinander schon, dann als eigenständiger Tab ohne window.opener.
+                if (InternalPages.IsInternalUrl(tab.WebView?.CoreWebView2?.Source)) AddNewTab(args.Uri);
+                return;
+            }
+
             if (!args.IsUserInitiated && tab.PopupsBlocked)
             {
                 // Ohne Adresse (window.open() ohne URL) gibt es nichts anzubieten
-                if (string.IsNullOrWhiteSpace(args.Uri)) return;
-                tab.BlockedPopupUrls.Add(args.Uri);
-                if (tab == ActiveTab)
+                if (tab.BlockedPopups.Add(args.Uri) && tab == ActiveTab)
                 {
                     UpdatePopupBlockedIndicator();
                 }
@@ -302,15 +327,19 @@ namespace EchoBrowser
             // wie eingestellt; die Seite behält über window.opener die Verbindung zum neuen Tab
             bool isScriptPopup = args.WindowFeatures?.HasPosition == true || args.WindowFeatures?.HasSize == true;
             bool activate = isScriptPopup || !AppSettingsService.Instance.Settings.OpenNewTabInBackground;
-            string url = string.IsNullOrWhiteSpace(args.Uri) ? "about:blank" : args.Uri;
-            AddNewTab(url, activateTab: activate, title: url == "about:blank" ? "about:blank" : null, openerRequest: args);
+            string url = string.IsNullOrWhiteSpace(args.Uri) ? BlankUrl : args.Uri;
+            // Der Tab-Titel gehört ohnehin der Seite – dort darf das Ziel schon während des Ladens stehen
+            AddNewTab(url, activateTab: activate, title: UrlHelper.ShortHost(url) ?? BlankUrl, openerRequest: args);
         }
 
         private async Task ConfigureCoreWebViewAsync(BrowserTab tab, WebView2 webView, CoreWebView2 core)
         {
             var settings = AppSettingsService.Instance.Settings;
 
-            core.Settings.IsStatusBarEnabled = false;
+            // Zeigt beim Überfahren eines Links unten links sein wirkliches Ziel
+            core.Settings.IsStatusBarEnabled = true;
+            // Echo stellt Webseiten keine eigenen Objekte bereit; der Datenaustausch läuft nur über geprüfte Nachrichten
+            core.Settings.AreHostObjectsAllowed = false;
             core.Settings.AreDefaultContextMenusEnabled = true;
             core.Settings.IsScriptEnabled = tab.JavaScriptEnabled;
             core.Settings.AreDevToolsEnabled = true;
@@ -329,12 +358,12 @@ namespace EchoBrowser
                 SyncShieldStateAsync(tab),
                 RegisterWebStoreHelperAsync(core));
 
-            // Allow extension downloads without prompt interruptions.
-            // Nur für .crx – alle anderen Dateitypen (z.B. .exe/.msi) durchlaufen weiterhin die Chromium-Sicherheitsprüfung.
+            // Erweiterungen aus dem Web Store ohne Rückfrage speichern. Nur .crx und nur von Google – alles andere
+            // durchläuft weiterhin die Chromium-Sicherheitsprüfung.
             core.SaveFileSecurityCheckStarting += (s, args) =>
             {
                 string ext = (args.FileExtension ?? "").TrimStart('.');
-                if (ext.Equals("crx", StringComparison.OrdinalIgnoreCase))
+                if (ext.Equals("crx", StringComparison.OrdinalIgnoreCase) && DownloadService.IsTrustedCrxSource(args.DocumentOriginUri))
                 {
                     args.CancelSave = false;
                     args.SuppressDefaultPolicy = true;
@@ -430,49 +459,69 @@ namespace EchoBrowser
 
         private void AttachNavigationEvents(BrowserTab tab, WebView2 webView)
         {
+            // Neues Dokument übernommen (auch beim Neuladen): Erst jetzt gelten die Ausnahmen der neuen Website. Nach dem
+            // Ziel einer Navigation zu gehen, wäre eine Lücke – eine Seite könnte eine erlaubte Website aufrufen, die nie
+            // lädt, und sich so selbst freischalten.
+            Bind(tab, h => webView.ContentLoading += h, h => webView.ContentLoading -= h,
+                new EventHandler<CoreWebView2ContentLoadingEventArgs>((s, args) =>
+            {
+                ApplySiteExceptions(tab, webView.CoreWebView2?.Source ?? "");
+                tab.BlockedTrackersCount = 0;
+                tab.BlockedPopups.Clear();
+                if (tab == ActiveTab)
+                {
+                    UpdateShieldBadge();
+                    UpdatePopupBlockedIndicator();
+                }
+            }));
+
             Bind(tab, h => webView.NavigationStarting += h, h => webView.NavigationStarting -= h,
                 new EventHandler<CoreWebView2NavigationStartingEventArgs>(async (s, args) =>
             {
-                var settings = AppSettingsService.Instance.Settings;
                 bool isInternal = InternalPages.IsInternalUrl(args.Uri);
+                string committed = webView.CoreWebView2?.Source ?? "";
+
+                // Von Echo gestartet (Adressleiste, Lesezeichen, erste Seite eines Tabs)? Nur dann das Ziel schon jetzt
+                // anzeigen, und auch dann keine Weiterleitungen: Solange nichts geladen ist, steht noch die alte Seite da.
+                bool startedByEcho = !args.IsRedirected && tab.TakeExpectedNavigation(args.Uri);
+
+                if (isInternal && !NavigationPolicy.MayOpenInternalPage(committed, startedByEcho, args.IsRedirected,
+                        isHistoryOrReload: args.NavigationKind != CoreWebView2NavigationKind.NewDocument))
+                {
+                    args.Cancel = true;
+                    Log.Warn("Eine Webseite wollte eine interne Seite öffnen – abgebrochen");
+                    return;
+                }
+
                 tab.MainFrameNavigationUri = args.Uri;
                 tab.CurrentNavigationId = args.NavigationId;
                 tab.LoadFailed = false;
+                if (tab.LastNetError is { } lastError && lastError.Url != args.Uri) tab.LastNetError = null;
 
-                // Website-Ausnahmen für Shield und Popup-Blocker
-                if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var navUri) && !string.IsNullOrEmpty(navUri.Host))
-                {
-                    tab.TrackingProtectionEnabled = !settings.WhitelistedShieldDomains.Contains(navUri.Host);
-                    tab.PopupsBlocked = settings.BlockPopups && !settings.PopupAllowedDomains.Contains(navUri.Host);
-                }
-
-                // Interne Seiten brauchen immer JavaScript – auch wenn es für Webseiten abgeschaltet ist
                 if (webView.CoreWebView2 != null)
                 {
+                    // Interne Seiten brauchen immer JavaScript – auch wenn es für Webseiten abgeschaltet ist
                     webView.CoreWebView2.Settings.IsScriptEnabled = isInternal || tab.JavaScriptEnabled;
+                    // Nachrichten an Echo gar nicht erst annehmen, außer von Seiten, die welche schicken dürfen
+                    webView.CoreWebView2.Settings.IsWebMessageEnabled = NavigationPolicy.MayUseHostBridge(args.Uri);
                 }
-
-                // Von Echo gestartet (oder erste Seite eines Tabs)? Nur dann das Ziel schon jetzt anzeigen
-                if (tab.ExpectBrowserNavigation)
-                {
-                    tab.ExpectBrowserNavigation = false;
-                    tab.BrowserNavigationId = args.NavigationId;
-                }
-                string committed = webView.CoreWebView2?.Source ?? "";
-                bool showTarget = args.NavigationId == tab.BrowserNavigationId ||
-                                  committed.Length == 0 || committed == "about:blank";
 
                 // Die Absturzseite behält die ursprüngliche Adresse (für Adressleiste, Sitzung und "Neu laden").
                 // Von der Seite gestartete Navigationen: Adresse erst nach dem Laden (SourceChanged)
-                if (showTarget && !InternalPages.Is(args.Uri, InternalPages.Crashed))
+                if (startedByEcho && !InternalPages.Is(args.Uri, InternalPages.Crashed))
                 {
                     PrepareFaviconForNavigation(tab, args.Uri);
                     tab.Url = InternalPages.Normalize(args.Uri);
                 }
+                else if (!startedByEcho && committed.Length > 0 && !args.IsRedirected && !InternalPages.Is(committed, InternalPages.Crashed))
+                {
+                    // Die Seite löst eine von Echo gestartete Navigation durch eine eigene ab: Das angekündigte Ziel kommt
+                    // nicht mehr, also wieder die Adresse zeigen, deren Inhalt zu sehen ist
+                    tab.Url = InternalPages.Normalize(committed);
+                }
 
-                tab.BlockedTrackersCount = 0;
-                tab.BlockedPopupUrls.Clear();
                 DiscardPermissionRequests(tab);
+                if (tab == _unresponsiveTab) HideUnresponsiveNotice();
                 tab.IsLoading = true;
                 if (tab == ActiveTab)
                 {
@@ -486,7 +535,8 @@ namespace EchoBrowser
                     }
                 }
 
-                await SyncShieldStateAsync(tab);
+                // Schutz für das Ziel schon jetzt einschalten; Ausnahmen gelten erst, wenn die Seite wirklich da ist
+                await SyncShieldStateAsync(tab, upcomingUrl: args.Uri);
             }));
 
             Bind(tab, h => webView.NavigationCompleted += h, h => webView.NavigationCompleted -= h,
@@ -503,6 +553,7 @@ namespace EchoBrowser
                 {
                     tab.Url = InternalPages.Normalize(currentSource);
                 }
+                _ = SyncShieldStateAsync(tab);
 
                 if (tab == ActiveTab)
                 {
@@ -523,6 +574,7 @@ namespace EchoBrowser
                 tab.LoadFailed = !args.IsSuccess;
                 if (args.IsSuccess)
                 {
+                    tab.LastNetError = null;
                     RecordHistory(tab);
                 }
                 else
@@ -538,8 +590,12 @@ namespace EchoBrowser
                 string currentSrc = webView.CoreWebView2?.Source ?? "";
                 if (currentSrc.Length > 0 && !InternalPages.Is(currentSrc, InternalPages.Crashed))
                 {
+                    if (args.IsNewDocument) PrepareFaviconForNavigation(tab, currentSrc);
                     tab.Url = InternalPages.Normalize(currentSrc);
                 }
+
+                // Sprung innerhalb der Seite (#abschnitt): dafür kommt kein NavigationStarting
+                if (!args.IsNewDocument) tab.ExpectedNavigationUrl = null;
                 if (tab == ActiveTab)
                 {
                     ShowAddress(tab);
@@ -560,7 +616,7 @@ namespace EchoBrowser
                 url.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return;
             // Absturzseite (zeigt die alte Adresse) – kein Verlaufseintrag "Seite abgestürzt"; interne Seiten: s.o.
 
-            _historyService.AddEntry(tab.Title, url, titleChangeOnly);
+            _historyService.AddEntry(tab.Title, AddressDisplay.WithoutCredentials(url), titleChangeOnly);
         }
 
         private static async Task RegisterWebStoreHelperAsync(CoreWebView2 core)
@@ -615,14 +671,14 @@ namespace EchoBrowser
             catch (Exception ex)
             {
                 // Tab inzwischen geschlossen oder weiter navigiert
-                Log.Warn($"Fehlerseite für {url} konnte nicht angezeigt werden", ex);
+                Log.Warn($"Fehlerseite für {SiteForLog(url)} konnte nicht angezeigt werden", ex);
             }
         }
 
         /// <summary>Erste Navigation: Startseite, Einstellungen oder die angeforderte URL.</summary>
         private void NavigateInitially(BrowserTab tab, WebView2 webView, string initialUrl)
         {
-            if (initialUrl == StartPageService.StartPageUrl || initialUrl == "about:blank")
+            if (initialUrl == StartPageService.StartPageUrl || initialUrl == BlankUrl)
             {
                 tab.Title = Tr.Get(_isIncognito ? "Tab_NewTabIncognito" : "Tab_NewTab");
                 initialUrl = StartPageService.StartPageUrl;
@@ -632,15 +688,11 @@ namespace EchoBrowser
                 tab.Title = Tr.Get("Tab_Settings");
             }
 
-            try
-            {
-                webView.CoreWebView2?.Navigate(initialUrl);
-            }
-            catch (ArgumentException ex)
+            if (webView.CoreWebView2 is not { } core) return;
+            if (!NavigateTab(tab, core, initialUrl))
             {
                 // Ungültige Adresse (z.B. aus einer alten Sitzung) – lieber die Startseite als ein leerer Tab
-                Log.Warn($"Ungültige Adresse beim Öffnen eines Tabs: {initialUrl}", ex);
-                webView.CoreWebView2?.Navigate(StartPageService.StartPageUrl);
+                NavigateTab(tab, core, StartPageService.StartPageUrl);
             }
         }
 
@@ -742,6 +794,7 @@ namespace EchoBrowser
             UpdatePopupBlockedIndicator();
             UpdateZoomIndicator();
             CloseFindBar();
+            HideUnresponsiveNotice();
             OnActiveTabChangedForPermissions();
 
             // Bei vielen Tabs zum aktiven Tab scrollen

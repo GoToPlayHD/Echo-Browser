@@ -8,7 +8,7 @@ namespace EchoBrowser.Services
     {
         public const string SettingsPageUrl = "echo://settings";
 
-        public static string GetSettingsPageHtml(AppSettings settings, string webViewVersion = "120.0", string appVersion = "1.2", object? initialUpdateStatus = null)
+        public static string GetSettingsPageHtml(AppSettings settings, string webViewVersion = "120.0", string appVersion = "1.2", object? initialUpdateStatus = null, string nonce = "")
         {
             string settingsJson = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = false });
             string updateStatusJson = initialUpdateStatus != null
@@ -20,7 +20,7 @@ namespace EchoBrowser.Services
             // Theme und Token zuerst einsetzen: danach eingefügte Nutzerdaten (Adressen, Titel) dürfen keine
             // Platzhalter mehr enthalten, die noch ersetzt werden – sonst landet z.B. das Token in einer fremden URL
             html = html.Replace("##THEME_CSS##", ThemeManager.Instance.GetCssVariables());
-            html = InternalPageSecurity.InjectToken(html);
+            html = InternalPageSecurity.InjectToken(html, nonce);
             html = html.Replace("##UPDATE_STATUS_JSON##", updateStatusJson);
             html = html.Replace("##WEBVIEW_VERSION##", webViewVersion);
             html = html.Replace("##APP_VERSION##", appVersion);

@@ -62,7 +62,7 @@ namespace EchoBrowser.Models
         public string? PrivacySignalsScriptId { get; set; }
 
         /// <summary>Popups, die die aktuelle Seite ohne Klick öffnen wollte (werden in der Adressleiste angeboten).</summary>
-        public List<string> BlockedPopupUrls { get; } = new();
+        public BlockedPopupList BlockedPopups { get; } = new();
 
         public string Title
         {
@@ -401,14 +401,29 @@ namespace EchoBrowser.Models
         public ulong CurrentNavigationId { get; set; }
 
         /// <summary>
-        /// Echo selbst startet gleich eine Navigation (Adressleiste, Lesezeichen, Zurück/Vor). Nur dann zeigt die
-        /// Adressleiste das Ziel schon während des Ladens – von der Seite ausgelöste Navigationen erst nach dem Laden
-        /// (sonst könnte eine Seite eine fremde Adresse anzeigen lassen, die nie lädt).
+        /// Adresse, zu der Echo den Tab gerade selbst schickt (Adressleiste, Lesezeichen, erste Seite eines Tabs). Nur
+        /// für sie zeigt die Adressleiste das Ziel schon während des Ladens – von der Seite ausgelöste Navigationen erst
+        /// nach dem Laden (sonst könnte eine Seite eine fremde Adresse anzeigen lassen, die nie lädt).
+        /// Setzen über MainWindow.NavigateTab.
         /// </summary>
-        public bool ExpectBrowserNavigation { get; set; }
+        public string? ExpectedNavigationUrl { get; set; }
 
-        /// <summary>ID der zuletzt von Echo gestarteten Navigation (gilt auch für ihre Weiterleitungen).</summary>
-        public ulong BrowserNavigationId { get; set; }
+        /// <summary>
+        /// Gehört diese Navigation zu der, die Echo gestartet hat? Verbraucht die Erwartung nur bei passendem Ziel
+        /// (<see cref="NavigationPolicy.IsExpectedTarget"/>).
+        /// </summary>
+        public bool TakeExpectedNavigation(string url)
+        {
+            if (!NavigationPolicy.IsExpectedTarget(ExpectedNavigationUrl, url)) return false;
+            ExpectedNavigationUrl = null;
+            return true;
+        }
+
+        /// <summary>Abstürze des Renderers dieses Tabs (erkennt Seiten, die sofort wieder abstürzen).</summary>
+        public CrashLoopGuard RendererCrashes { get; } = new();
+
+        /// <summary>Der Nutzer will auf die hängende Seite warten: bis dahin nicht erneut fragen (UTC).</summary>
+        public DateTime UnresponsiveSnoozedUntil { get; set; }
 
         /// <summary>Die letzte Navigation ist fehlgeschlagen (Fehlerseite) – kein Verlaufseintrag für diese Adresse.</summary>
         public bool LoadFailed { get; set; }
@@ -499,6 +514,7 @@ namespace EchoBrowser.Models
                 Log.Warn("WebView eines Tabs ließ sich nicht freigeben", ex);
             }
 
+            ExpectedNavigationUrl = null;
             CosmeticScriptId = null;
             PrivacySignalsScriptId = null;
             IsAdBlockFilterRegistered = false;
@@ -569,21 +585,11 @@ namespace EchoBrowser.Models
         {
             if (_isDisposed) return;
             _isDisposed = true;
+            Host = null;
+            // Zuerst die Verweise lösen, dann freigeben: Eine noch laufende Initialisierung (MainWindow.Tabs.cs
+            // AttachWebViewEvents) erkennt daran, dass der Tab geschlossen ist. Ohne das liefe die Seite unsichtbar weiter.
+            ReleaseWebView();
             _hostBindings.Clear();
-
-            try
-            {
-                if (WebView != null)
-                {
-                    WebView.Stop();
-                    WebView.Dispose();
-                    WebView = null;
-                }
-            }
-            catch
-            {
-                // Suppress disposal errors on teardown
-            }
         }
     }
 }

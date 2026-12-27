@@ -8,10 +8,23 @@ using Microsoft.Web.WebView2.Core;
 
 namespace EchoBrowser.Views.Popups
 {
+    /// <summary>Art der Verbindung, die das Shield-Popup beschreibt.</summary>
+    public enum ConnectionKind
+    {
+        /// <summary>https mit gültigem Zertifikat.</summary>
+        Encrypted,
+        /// <summary>http.</summary>
+        NotEncrypted,
+        /// <summary>Echos eigene Seiten (echo://).</summary>
+        Internal,
+        /// <summary>about:blank, Dateien, Erweiterungen – keine Verbindung zu einer Website.</summary>
+        NoWebsite
+    }
+
     /// <summary>Was das Shield-Popup für den aktiven Tab anzeigen soll.</summary>
     public sealed record ShieldViewState(
         string Host,
-        bool IsSecure,
+        ConnectionKind Connection,
         bool GlobalOn,
         bool SiteOn,
         bool JavaScriptOn,
@@ -56,8 +69,15 @@ namespace EchoBrowser.Views.Popups
                 }
                 else
                 {
-                    txtShieldStatus.Text = Tr.Get(state.IsSecure ? "Security_Secure" : "Security_NotEncrypted");
-                    txtShieldStatus.Foreground = ThemeBrush(state.IsSecure ? "StatusSuccessBrush" : "StatusWarningBrush");
+                    (string text, string brush) = state.Connection switch
+                    {
+                        ConnectionKind.Encrypted => ("Security_Secure", "StatusSuccessBrush"),
+                        ConnectionKind.NotEncrypted => ("Security_NotEncrypted", "StatusWarningBrush"),
+                        ConnectionKind.Internal => ("Security_InternalPage", "TextMutedBrush"),
+                        _ => ("Security_SpecialUrl", "TextMutedBrush")
+                    };
+                    txtShieldStatus.Text = Tr.Get(text);
+                    txtShieldStatus.Foreground = ThemeBrush(brush);
                 }
 
                 chkGlobalShield.IsChecked = state.GlobalOn;

@@ -17,6 +17,9 @@ namespace EchoBrowser.Services
 
         private static readonly Regex LocalHost = new(@"^localhost(?::\d{1,5})?(?:[/?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+        // Rechnername im eigenen Netz, erkennbar am Port ("nas:8080") oder abschließenden Schrägstrich ("intranet/")
+        private static readonly Regex IntranetHost = new(@"^\p{L}[\p{L}\p{N}\-]*(?::\d{3,5}(?:[/?#].*)?|/)$", RegexOptions.Compiled);
+
         private static readonly Regex Ipv4 = new(@"^(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?:[/?#].*)?$", RegexOptions.Compiled);
 
         /// <summary>
@@ -33,10 +36,26 @@ namespace EchoBrowser.Services
                 if (text.StartsWith(scheme, StringComparison.OrdinalIgnoreCase)) return text;
             }
 
+            // Eingefügter Dateipfad ("C:\Berichte\a.pdf") – öffnen statt an die Suchmaschine schicken
+            if (IsLocalPath(text) && Uri.TryCreate(text, UriKind.Absolute, out var fileUri)) return fileUri.AbsoluteUri;
+
             if (text.Contains(' ')) return null;
-            if (LocalHost.IsMatch(text) || Ipv4.IsMatch(text)) return "http://" + text;
+            if (LocalHost.IsMatch(text) || Ipv4.IsMatch(text) || IntranetHost.IsMatch(text)) return "http://" + text;
             if (HostWithTld.IsMatch(text)) return "https://" + text;
             return null;
+        }
+
+        /// <summary>
+        /// Darf getippter Text für Vorschläge an die Suchmaschine gehen? Adressen, Dateipfade und alles, was nach
+        /// Zugangsdaten aussieht ("name:geheim@host"), bleiben auf dem Rechner.
+        /// </summary>
+        public static bool MaySendToSearchEngine(string query)
+        {
+            string text = query.Trim();
+            if (text.Length is 0 or > 120 || ToNavigableUrl(text) != null) return false;
+            if (IsLocalPath(text) || text.StartsWith('\\') || text.Contains("://", StringComparison.Ordinal)) return false;
+            int at = text.IndexOf('@');
+            return !(at > 0 && text.IndexOf(':') is >= 0 and var colon && colon < at && !text[..at].Contains(' '));
         }
 
         /// <summary>Strg+Enter in der Adressleiste: "example" wird zu "https://www.example.com".</summary>
@@ -65,12 +84,17 @@ namespace EchoBrowser.Services
             return (prefix + host + port + uri.PathAndQuery + uri.Fragment).TrimEnd('/');
         }
 
+        /// <summary>Vollständiger Host einer Adresse oder null.</summary>
+        public static string? HostOf(string? url) =>
+            Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : null;
+
         /// <summary>Host ohne "www." für die Anzeige und die Inline-Vervollständigung ("github.com").</summary>
         public static string? ShortHost(string? url)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || string.IsNullOrEmpty(uri.Host)) return null;
             return uri.Host.StartsWith("www.", StringComparison.Ordinal) ? uri.Host[4..] : uri.Host;
         }
+
         /// <summary>True, wenn die Eingabe leer ist oder nur aus einem Schema-Präfix wie "https://" besteht.</summary>
         public static bool IsEmptyInput(string? url)
         {

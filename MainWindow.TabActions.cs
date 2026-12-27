@@ -112,7 +112,7 @@ namespace EchoBrowser
             }
             catch (Exception ex)
             {
-                Log.Warn($"Favicon für {tab.Url} konnte nicht geladen werden", ex);
+                Log.Warn($"Favicon für {SiteForLog(tab.Url)} konnte nicht geladen werden", ex);
             }
         }
 

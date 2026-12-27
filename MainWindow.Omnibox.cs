@@ -36,6 +36,8 @@ namespace EchoBrowser
             Deactivated += (s, e) => CloseOmniboxPopup();
             LocationChanged += (s, e) => CloseOmniboxPopup();
             SizeChanged += (s, e) => CloseOmniboxPopup();
+            // Die Kürzung des Hosts hängt von der verfügbaren Breite ab
+            gridAddress.SizeChanged += (s, e) => { if (e.WidthChanged) UpdateAddressDisplay(); };
         }
 
         #region Adresse anzeigen
@@ -50,7 +52,7 @@ namespace EchoBrowser
                 return;
             }
 
-            SetAddressText(IsStartPage(tab.Url) ? "" : tab.Url);
+            SetAddressText(IsStartPage(tab.Url) ? "" : AddressDisplay.WithoutCredentials(tab.Url));
             UpdateSecurityChip(tab);
             UpdateAddressDisplay();
         }
@@ -93,30 +95,21 @@ namespace EchoBrowser
         /// </summary>
         private void UpdateAddressDisplay()
         {
-            string text = txtUrl.Text;
-            Uri? uri = null;
-            bool show = !txtUrl.IsKeyboardFocusWithin && Uri.TryCreate(text, UriKind.Absolute, out uri)
-                        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && uri.Host.Length > 0;
+            var parts = txtUrl.IsKeyboardFocusWithin ? null : AddressDisplay.Split(txtUrl.Text);
+            bool show = parts != null;
 
             txtUrlDisplay.Inlines.Clear();
-            if (show && uri != null)
+            if (parts is { } address)
             {
-                int hostStart = text.IndexOf(uri.Host, StringComparison.OrdinalIgnoreCase);
-                if (hostStart < 0)
+                // Platz zuerst für den Host, dann für das Schema; der Pfad wird rechts abgeschnitten
+                double available = gridAddress.ActualWidth - txtUrlDisplay.Margin.Left - txtUrlDisplay.Margin.Right;
+                string host = AddressDisplay.FitHost(address.Host, available, MeasureAddressText);
+                if (host == address.Host && (available <= 0 || MeasureAddressText(address.Prefix + host) <= available))
                 {
-                    show = false;
+                    txtUrlDisplay.Inlines.Add(DimmedRun(address.Prefix));
                 }
-                else
-                {
-                    string before = text[..hostStart];
-                    string host = text.Substring(hostStart, uri.Host.Length);
-                    string after = text[(hostStart + uri.Host.Length)..];
-                    if (after == "/") after = "";
-
-                    txtUrlDisplay.Inlines.Add(DimmedRun(before));
-                    txtUrlDisplay.Inlines.Add(new Run(host));
-                    txtUrlDisplay.Inlines.Add(DimmedRun(after));
-                }
+                txtUrlDisplay.Inlines.Add(new Run(host));
+                if (host == address.Host) txtUrlDisplay.Inlines.Add(DimmedRun(address.Rest));
             }
 
             txtUrlDisplay.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -131,6 +124,12 @@ namespace EchoBrowser
                 txtUrl.ClearValue(ForegroundProperty);
             }
         }
+
+        private double MeasureAddressText(string text) =>
+            new System.Windows.Media.FormattedText(text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                new System.Windows.Media.Typeface(txtUrlDisplay.FontFamily, txtUrlDisplay.FontStyle, txtUrlDisplay.FontWeight, txtUrlDisplay.FontStretch),
+                txtUrlDisplay.FontSize, System.Windows.Media.Brushes.Black, System.Windows.Media.VisualTreeHelper.GetDpi(this).PixelsPerDip)
+            .WidthIncludingTrailingWhitespace;
 
         private Run DimmedRun(string text)
         {
@@ -250,7 +249,7 @@ namespace EchoBrowser
         {
             _remoteSuggestCts?.Cancel();
             if (_isIncognito || !AppSettingsService.Instance.Settings.EnableSearchSuggestions) return;
-            if (UrlHelper.ToNavigableUrl(query) != null || query.Length > 120) return;
+            if (!UrlHelper.MaySendToSearchEngine(query)) return;
 
             _remoteSuggestTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
             _remoteSuggestTimer.Stop();

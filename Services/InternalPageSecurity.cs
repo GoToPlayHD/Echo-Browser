@@ -41,7 +41,12 @@ namespace EchoBrowser.Services
         /// <summary>Darf die Nachricht dieses Typs von der angegebenen (externen) Quelle kommen?</summary>
         public static bool IsAllowedFromWebStore(string? source, string type)
         {
-            if (Array.IndexOf(WebStoreMessageTypes, type) < 0) return false;
+            return Array.IndexOf(WebStoreMessageTypes, type) >= 0 && IsWebStorePage(source);
+        }
+
+        /// <summary>Seite des Chrome Web Store (neue Adresse oder der alte Store unter chrome.google.com/webstore).</summary>
+        public static bool IsWebStorePage(string? source)
+        {
             if (!Uri.TryCreate(source, UriKind.Absolute, out var uri)) return false;
             if (!uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)) return false;
 
@@ -61,7 +66,33 @@ namespace EchoBrowser.Services
             return InternalPages.IsInternalUrl(source);
         }
 
-        /// <summary>Setzt das Token in das HTML-Template einer internen Seite ein.</summary>
-        public static string InjectToken(string html) => html.Replace(TokenPlaceholder, Token);
+        public const string NoncePlaceholder = "##CSP_NONCE##";
+
+        /// <summary>Einmalwert, der die eigenen Skripte einer ausgelieferten Seite kennzeichnet (siehe <see cref="Headers"/>).</summary>
+        public static string NewNonce() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(18));
+
+        /// <summary>
+        /// Setzt Token und Skript-Kennzeichen in das HTML-Template einer internen Seite ein. Vor den Nutzerdaten aufrufen:
+        /// Was danach eingesetzt wird, bekommt weder das eine noch das andere.
+        /// </summary>
+        public static string InjectToken(string html, string nonce = "") =>
+            html.Replace(TokenPlaceholder, Token).Replace(NoncePlaceholder, nonce);
+
+        /// <summary>
+        /// Antwort-Header der internen Seiten. Zweite Verteidigungslinie: Selbst wenn ein Seitentitel oder eine Adresse
+        /// einmal unzureichend maskiert wäre, liefe dadurch kein Skript (nur Skripte mit dem Kennzeichen dieser Antwort),
+        /// und es ließen sich keine Daten nach außen schicken. Außerdem nie in fremden Seiten einbettbar.
+        /// </summary>
+        public static string Headers(string nonce) => string.Join("\r\n",
+            "Content-Type: text/html; charset=utf-8",
+            "Cache-Control: no-store",
+            "Content-Security-Policy: default-src 'none'; " +
+                $"script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; img-src {InternalPages.Scheme}: data:; " +
+                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+            "X-Content-Type-Options: nosniff",
+            "X-Frame-Options: DENY",
+            "Cross-Origin-Opener-Policy: same-origin",
+            "Cross-Origin-Resource-Policy: same-origin",
+            "Referrer-Policy: no-referrer");
     }
 }

@@ -27,14 +27,32 @@ namespace EchoBrowser.Services
             if (_creation is { IsCompletedSuccessfully: true } creation && ReferenceEquals(creation.Result, failed))
             {
                 _creation = null;
+                // Jeder Tab meldet denselben Absturz – hier kommt er genau einmal an
+                Crashes.Record(DateTime.UtcNow);
             }
         }
+
+        private static readonly CrashLoopGuard Crashes = new();
+
+        /// <summary>Der Browser-Prozess ist mehrmals kurz hintereinander abgestürzt.</summary>
+        public static bool IsCrashLooping => Crashes.IsLooping(DateTime.UtcNow);
 
         /// <summary>Präfix der temporären Inkognito-Profile (Ordner "WV2Profile_incognito-…" unter EBWebView).</summary>
         private const string IncognitoProfilePrefix = "Incognito-";
 
-        /// <summary>Temporäres Profil für Inkognito-Fenster mit Erweiterungen – eins pro Programmstart, von allen solchen Fenstern geteilt.</summary>
-        public static readonly string IncognitoProfileName = IncognitoProfilePrefix + Guid.NewGuid().ToString("N")[..12];
+        /// <summary>
+        /// Temporäres Profil für Inkognito-Fenster mit Erweiterungen – von allen gleichzeitig offenen solchen Fenstern
+        /// geteilt, nach dem letzten durch ein neues ersetzt (<see cref="RenewIncognitoProfile"/>).
+        /// </summary>
+        public static string IncognitoProfileName { get; private set; } = NewIncognitoProfileName();
+
+        private static string NewIncognitoProfileName() => IncognitoProfilePrefix + Guid.NewGuid().ToString("N")[..12];
+
+        /// <summary>
+        /// Nach dem Löschen des Inkognito-Profils: Der Name bleibt bis zum Ende des Browser-Prozesses gesperrt
+        /// (ERROR_DELETE_PENDING), das nächste Inkognito-Fenster braucht einen neuen – sonst bliebe es leer.
+        /// </summary>
+        public static void RenewIncognitoProfile() => IncognitoProfileName = NewIncognitoProfileName();
 
         /// <summary>
         /// Optionen pro WebView: für Inkognito ein InPrivate-Profil (Daten nur im Speicher). Mit Erweiterungen ein
@@ -69,6 +87,8 @@ namespace EchoBrowser.Services
                 if (!Directory.Exists(root)) return;
                 foreach (var dir in Directory.GetDirectories(root, "WV2Profile_" + IncognitoProfilePrefix.ToLowerInvariant() + "*"))
                 {
+                    // Nach einem Absturz des Browser-Prozesses können noch Inkognito-Fenster offen sein – deren Profil behalten
+                    if (dir.EndsWith(IncognitoProfileName, StringComparison.OrdinalIgnoreCase)) continue;
                     try { Directory.Delete(dir, recursive: true); }
                     catch (Exception ex) { Log.Warn($"Altes Inkognito-Profil konnte nicht gelöscht werden: {Path.GetFileName(dir)}", ex); }
                 }

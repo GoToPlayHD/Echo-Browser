@@ -35,6 +35,16 @@ namespace EchoBrowser
                 }));
         }
 
+        /// <summary>
+        /// Hinweis beim Vollbild einer Seite – mit ihrem Namen, denn sie kann jetzt einen ganzen Desktop samt Browser mit
+        /// falscher Adressleiste zeichnen.
+        /// </summary>
+        private string PageFullscreenHint() =>
+            Tr.Format("Fullscreen_HintPage", ActiveTab != null ? UrlHelper.ShortHost(CommittedUrl(ActiveTab)) ?? ActiveTab.Title : "");
+
+        private bool IsPageFullscreen =>
+            (_isFullscreen && _fullscreenFromPage) || ActiveTab?.WebView?.CoreWebView2?.ContainsFullScreenElement == true;
+
         private void ToggleFullscreen() => SetFullscreen(!_isFullscreen, fromPage: false);
 
         private void MenuFullscreen_Click(object sender, RoutedEventArgs e)
@@ -45,6 +55,12 @@ namespace EchoBrowser
 
         private void SetFullscreen(bool enable, bool fromPage)
         {
+            if (enable && fromPage && _isFullscreen)
+            {
+                // Schon im F11-Vollbild: Der Browser ändert sich nicht, der Nutzer soll trotzdem wissen, wer das Bild füllt
+                ShowToast(PageFullscreenHint(), seconds: 6);
+                return;
+            }
             if (enable == _isFullscreen) return;
             // Endet das Video-Vollbild, während F11 aktiv war, bleibt der Browser im Vollbild
             if (!enable && fromPage && !_fullscreenFromPage) return;
@@ -82,7 +98,8 @@ namespace EchoBrowser
 
                 UpdateMaximizedMargin();
                 ApplyWindowEffects();
-                ShowToast(Tr.Get(fromPage ? "Fullscreen_HintPage" : "Fullscreen_Hint"));
+                if (fromPage) ShowToast(PageFullscreenHint(), seconds: 6);
+                else ShowToast(Tr.Get("Fullscreen_Hint"));
             }
             else
             {

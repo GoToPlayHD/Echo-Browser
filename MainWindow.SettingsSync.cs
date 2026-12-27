@@ -52,8 +52,7 @@ namespace EchoBrowser
                 case nameof(settings.BlockPopups):
                     foreach (var tab in Tabs)
                     {
-                        string host = Uri.TryCreate(tab.Url, UriKind.Absolute, out var tabUri) ? tabUri.Host : "";
-                        tab.PopupsBlocked = settings.BlockPopups && !settings.PopupAllowedDomains.Contains(host);
+                        ApplySiteExceptions(tab, tab.Url);
                     }
                     break;
                 case nameof(settings.EnableJavaScript):

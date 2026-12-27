@@ -93,12 +93,13 @@ namespace EchoBrowser
                 if (tab.WebView?.CoreWebView2 is not { } core) continue;
                 try
                 {
-                    tab.ExpectBrowserNavigation = true;
-                    core.Navigate(error.Url);
+                    // Steht inzwischen etwas anderes im Tab (z.B. ein Formular nach »Stopp«)? Dann nicht wegnavigieren
+                    if (core.Source != error.Url) continue;
+                    NavigateTab(tab, core, error.Url);
                 }
                 catch (Exception ex)
                 {
-                    Log.Warn($"Automatisches Neuladen von {error.Url} fehlgeschlagen", ex);
+                    Log.Warn($"Automatisches Neuladen von {SiteForLog(error.Url)} fehlgeschlagen", ex);
                 }
             }
         }
@@ -140,14 +141,28 @@ namespace EchoBrowser
                 return;
             }
 
+            NavigateTab(tab, core, target.Url);
+        }
+
+        /// <summary>
+        /// Einziger Weg, auf dem Echo selbst einen Tab zu einer Adresse schickt. Merkt sich das Ziel, damit
+        /// NavigationStarting eigene Navigationen von denen der Seite unterscheiden kann: Nur eigene dürfen interne
+        /// Seiten öffnen und ihr Ziel schon vor dem Laden in der Adressleiste zeigen.
+        /// </summary>
+        /// <returns>false, wenn WebView2 die Adresse ablehnt.</returns>
+        private bool NavigateTab(BrowserTab tab, CoreWebView2 core, string url)
+        {
+            tab.ExpectedNavigationUrl = url;
             try
             {
-                tab.ExpectBrowserNavigation = true;
-                core.Navigate(target.Url);
+                core.Navigate(url);
+                return true;
             }
             catch (Exception ex)
             {
-                Log.Warn($"Navigation zu '{target.Url}' fehlgeschlagen", ex);
+                tab.ExpectedNavigationUrl = null;
+                Log.Warn($"Navigation zu {SiteForLog(url)} fehlgeschlagen", ex);
+                return false;
             }
         }
 
@@ -185,7 +200,7 @@ namespace EchoBrowser
         {
             if (ActiveTab?.WebView != null && ActiveTab.WebView.CanGoBack)
             {
-                ActiveTab.ExpectBrowserNavigation = true;
+                // Das Ziel zeigt die Adressleiste erst, wenn die Seite da ist: Zurück kann auch innerhalb der Seite bleiben
                 ActiveTab.WebView.GoBack();
             }
         }
@@ -194,7 +209,6 @@ namespace EchoBrowser
         {
             if (ActiveTab?.WebView != null && ActiveTab.WebView.CanGoForward)
             {
-                ActiveTab.ExpectBrowserNavigation = true;
                 ActiveTab.WebView.GoForward();
             }
         }

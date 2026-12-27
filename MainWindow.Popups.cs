@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using EchoBrowser.Models;
 using EchoBrowser.Services;
 
 namespace EchoBrowser
@@ -13,7 +14,7 @@ namespace EchoBrowser
     {
         private void UpdatePopupBlockedIndicator()
         {
-            int count = ActiveTab?.BlockedPopupUrls.Count ?? 0;
+            int count = ActiveTab?.BlockedPopups.Count ?? 0;
             btnPopupBlocked.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
             btnPopupBlocked.ToolTip = Tr.Format("Popup_BlockedTooltip", count);
         }
@@ -21,7 +22,7 @@ namespace EchoBrowser
         private void BtnPopupBlocked_Click(object sender, RoutedEventArgs e)
         {
             var tab = ActiveTab;
-            if (tab == null || tab.BlockedPopupUrls.Count == 0) return;
+            if (tab == null || tab.BlockedPopups.Count == 0) return;
 
             var menu = new ContextMenu
             {
@@ -34,13 +35,13 @@ namespace EchoBrowser
 
             menu.Items.Add(new MenuItem
             {
-                Header = Tr.Format("Popup_BlockedHeader", tab.BlockedPopupUrls.Count),
+                Header = Tr.Format("Popup_BlockedHeader", tab.BlockedPopups.Count),
                 FontWeight = FontWeights.Bold,
                 IsEnabled = false
             });
             menu.Items.Add(new Separator { Background = (Brush)FindResource("BorderSubtleBrush") });
 
-            foreach (string url in tab.BlockedPopupUrls.ToList())
+            foreach (string url in tab.BlockedPopups.Urls.ToList())
             {
                 // TextBlock statt String: Unterstriche in Adressen wären sonst Zugriffstasten
                 var item = new MenuItem
@@ -50,47 +51,53 @@ namespace EchoBrowser
                 };
                 item.Click += (s, args) =>
                 {
-                    tab.BlockedPopupUrls.Remove(url);
+                    tab.BlockedPopups.Remove(url);
                     AddNewTab(url);
                     UpdatePopupBlockedIndicator();
                 };
                 menu.Items.Add(item);
             }
 
-            if (Uri.TryCreate(tab.Url, UriKind.Absolute, out var siteUri) && siteUri.Host.Length > 0)
+            // Die geladene Seite – tab.Url kann schon das Ziel einer laufenden Navigation sein
+            string pageUrl = CommittedUrl(tab);
+            if (NavigationPolicy.IsWebUrl(pageUrl) && UrlHelper.HostOf(pageUrl) is { } siteHost)
             {
                 menu.Items.Add(new Separator { Background = (Brush)FindResource("BorderSubtleBrush") });
-                var allow = new MenuItem { Header = new TextBlock { Text = Tr.Format("Popup_AlwaysAllow", siteUri.Host) } };
-                allow.Click += (s, args) => AllowPopupsForSite(siteUri.Host);
+                var allow = new MenuItem { Header = new TextBlock { Text = Tr.Format("Popup_AlwaysAllow", siteHost) } };
+                allow.Click += (s, args) => AllowPopupsForSite(tab, pageUrl);
                 menu.Items.Add(allow);
             }
 
             menu.IsOpen = true;
         }
 
-        /// <summary>Website dauerhaft erlauben und die bisher blockierten Popups öffnen.</summary>
-        private void AllowPopupsForSite(string host)
+        /// <summary>
+        /// Website dauerhaft erlauben (im Inkognito-Modus bis zum Ende der Sitzung) und die zuletzt blockierten Popups
+        /// öffnen – nur wenige, damit eine Seite nicht hunderte Tabs auf einmal aufgehen lassen kann.
+        /// </summary>
+        private void AllowPopupsForSite(BrowserTab source, string pageUrl)
         {
-            AppSettingsService.Instance.Settings.PopupAllowedDomains.Add(host);
-            AppSettingsService.Instance.Save();
+            SiteExceptions.ForProfile(_isIncognito).SetPopupsAllowed(pageUrl, true);
 
-            foreach (var tab in Tabs.Where(t => Uri.TryCreate(t.Url, UriKind.Absolute, out var u) && u.Host == host))
+            string? host = UrlHelper.HostOf(pageUrl);
+            foreach (var tab in Tabs.Where(t => UrlHelper.HostOf(CommittedUrl(t)) == host))
             {
                 tab.PopupsBlocked = false;
             }
 
-            var active = ActiveTab;
-            if (active != null)
+            foreach (string url in source.BlockedPopups.TakeForReopen())
             {
-                var blocked = active.BlockedPopupUrls.ToList();
-                active.BlockedPopupUrls.Clear();
-                foreach (string url in blocked)
-                {
-                    AddNewTab(url);
-                }
+                AddNewTab(url);
             }
 
             UpdatePopupBlockedIndicator();
+        }
+
+        /// <summary>Adresse der Seite, die wirklich im Tab steht (nicht das Ziel einer laufenden Navigation).</summary>
+        private static string CommittedUrl(BrowserTab tab)
+        {
+            string source = tab.WebView?.CoreWebView2?.Source ?? "";
+            return source.Length > 0 && !InternalPages.Is(source, InternalPages.Crashed) ? source : tab.Url;
         }
 
         private static string ShortenForMenu(string url) => url.Length <= 80 ? url : url[..77] + "…";

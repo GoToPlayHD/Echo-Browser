@@ -1,0 +1,19 @@
+<UserControl x:Class="EchoBrowser.Views.Popups.PageNotice"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Kurzer, nicht modaler Hinweis zur aktuellen Seite mit zwei Antworten -->
+    <Border Style="{DynamicResource FlyoutCardStyle}" Width="340" Margin="5" AutomationProperties.LiveSetting="Assertive">
+        <StackPanel>
+            <TextBlock x:Name="txtTitle" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+            <TextBlock x:Name="txtMessage" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,14"
+                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="btnSecondary" Style="{DynamicResource FlyoutActionButtonStyle}" MinWidth="96" Margin="0,0,8,0"
+                        Click="BtnSecondary_Click"/>
+                <Button x:Name="btnPrimary" Style="{DynamicResource FlyoutActionButtonStyle}" MinWidth="96"
+                        Click="BtnPrimary_Click"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

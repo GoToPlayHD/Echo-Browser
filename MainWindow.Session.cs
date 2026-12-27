@@ -50,17 +50,15 @@ namespace EchoBrowser
             if (open != null)
             {
                 SelectTab(open);
-                if (section != null && open.WebView?.CoreWebView2 != null)
+                if (section != null && open.WebView?.CoreWebView2 is { } openCore)
                 {
-                    open.ExpectBrowserNavigation = true;
-                    open.WebView.CoreWebView2.Navigate(url);
+                    NavigateTab(open, openCore, url);
                 }
             }
-            else if (ActiveTab?.WebView?.CoreWebView2 != null && (IsStartPage(ActiveTab.Url) || string.IsNullOrWhiteSpace(ActiveTab.Url)))
+            else if (ActiveTab?.WebView?.CoreWebView2 is { } core && IsStartPage(ActiveTab.Url))
             {
                 ActiveTab.Title = Tr.Get("Tab_Settings");
-                ActiveTab.ExpectBrowserNavigation = true;
-                ActiveTab.WebView.CoreWebView2.Navigate(url);
+                NavigateTab(ActiveTab, core, url);
             }
             else
             {
@@ -240,7 +238,12 @@ namespace EchoBrowser
 
             try
             {
-                Tabs.Select(t => t.WebView?.CoreWebView2).FirstOrDefault(c => c != null)?.Profile.Delete();
+                var profile = Tabs.Select(t => t.WebView?.CoreWebView2).FirstOrDefault(c => c != null)?.Profile;
+                if (profile == null) return;
+                // Der Ordner verschwindet erst mit dem Browser-Prozess – Cookies und Websitedaten deshalb sofort leeren
+                _ = profile.ClearBrowsingDataAsync();
+                profile.Delete();
+                BrowserEnvironment.RenewIncognitoProfile();
             }
             catch (Exception ex)
             {

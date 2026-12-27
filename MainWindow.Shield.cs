@@ -111,21 +111,13 @@ namespace EchoBrowser
             if (ActiveTab == null) return;
 
             string url = ActiveTab.Url;
-            string host = Tr.Get("Security_LocalPage");
-
-            if (IsStartPage(url))
-            {
-                host = Tr.Get("Shield_StartPageHost");
-            }
-            else if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host))
-            {
-                host = uri.Host;
-                ActiveTab.TrackingProtectionEnabled = !AppSettingsService.Instance.Settings.WhitelistedShieldDomains.Contains(host);
-            }
+            string host = IsStartPage(url) ? Tr.Get("Shield_StartPageHost")
+                : NavigationPolicy.IsWebUrl(url) && UrlHelper.HostOf(url) is { } siteHost ? siteHost
+                : Tr.Get("Security_LocalPage");
 
             shieldPanel.ShowState(new ShieldViewState(
                 Host: host,
-                IsSecure: ActiveTab.IsSecure || IsStartPage(url),
+                Connection: ConnectionKindOf(ActiveTab),
                 GlobalOn: AppSettingsService.Instance.Settings.IsAdBlockerEnabled,
                 SiteOn: ActiveTab.TrackingProtectionEnabled,
                 JavaScriptOn: ActiveTab.JavaScriptEnabled,
@@ -140,10 +132,14 @@ namespace EchoBrowser
             UpdateShieldBadge();
         }
 
-        /// <summary>
-        /// Bringt Cosmetic-Script und Netzwerkfilter eines Tabs in Einklang mit dem Shield-Status
-        /// (global aktiv UND für die aktuelle Website nicht deaktiviert).
-        /// </summary>
+        /// <summary>Was das Shield-Panel über die Verbindung sagt – nur https ohne Zertifikatsfehler ist »verschlüsselt«.</summary>
+        private static ConnectionKind ConnectionKindOf(BrowserTab tab)
+        {
+            if (tab.IsSecure) return ConnectionKind.Encrypted;
+            if (InternalPages.IsInternalUrl(tab.Url)) return ConnectionKind.Internal;
+            return NavigationPolicy.IsWebUrl(tab.Url) ? ConnectionKind.NotEncrypted : ConnectionKind.NoWebsite;
+        }
+
         /// <summary>
         /// Anfragearten, die Werbung und Tracker tatsächlich nutzen. Jede gefilterte Anfrage läuft über den UI-Thread –
         /// Stylesheets, Schriften, Manifeste und Untertitel bleiben deshalb außen vor (Werbenetze laden darüber nichts,
@@ -163,12 +159,25 @@ namespace EchoBrowser
             CoreWebView2WebResourceContext.Other
         };
 
-        private async Task SyncShieldStateAsync(BrowserTab tab)
+        /// <summary>
+        /// Bringt Cosmetic-Script und Netzwerkfilter eines Tabs in Einklang mit dem Shield-Status
+        /// (global aktiv UND für die aktuelle Website nicht deaktiviert).
+        /// </summary>
+        /// <param name="upcomingUrl">
+        /// Ziel einer gerade gestarteten Navigation. Der Netzwerkfilter bleibt an, solange die alte oder die neue Seite ihn
+        /// braucht; das Cosmetic-Script richtet sich nach der neuen (es wirkt erst im nächsten Dokument).
+        /// </param>
+        private async Task SyncShieldStateAsync(BrowserTab tab, string? upcomingUrl = null)
         {
             var core = tab.WebView?.CoreWebView2;
             if (core == null) return;
 
-            bool shouldBeActive = AppSettingsService.Instance.Settings.IsAdBlockerEnabled && tab.TrackingProtectionEnabled;
+            bool globalOn = AppSettingsService.Instance.Settings.IsAdBlockerEnabled;
+            bool activeNow = globalOn && tab.TrackingProtectionEnabled;
+            bool activeNext = upcomingUrl == null
+                ? activeNow
+                : globalOn && !SiteExceptions.ForProfile(_isIncognito).IsShieldOff(upcomingUrl);
+            bool shouldBeActive = activeNow || activeNext;
 
             // Netzwerkfilter nur registrieren, wenn wirklich geblockt werden soll
             try
@@ -192,11 +201,14 @@ namespace EchoBrowser
             // Cosmetic element-hiding script
             try
             {
-                if (shouldBeActive && tab.CosmeticScriptId == null)
+                if (activeNext && tab.CosmeticScriptId == null)
                 {
-                    tab.CosmeticScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(AdBlockerService.Instance.GetCosmeticScript());
+                    string id = await core.AddScriptToExecuteOnDocumentCreatedAsync(AdBlockerService.Instance.GetCosmeticScript());
+                    // Zwei Navigationen kurz hintereinander: nicht doppelt registrieren
+                    if (tab.CosmeticScriptId == null && tab.WebView?.CoreWebView2 == core) tab.CosmeticScriptId = id;
+                    else core.RemoveScriptToExecuteOnDocumentCreated(id);
                 }
-                else if (!shouldBeActive && tab.CosmeticScriptId != null)
+                else if (!activeNext && tab.CosmeticScriptId != null)
                 {
                     core.RemoveScriptToExecuteOnDocumentCreated(tab.CosmeticScriptId);
                     tab.CosmeticScriptId = null;
@@ -253,30 +265,12 @@ namespace EchoBrowser
             bool popupSettingChanged = ActiveTab.PopupsBlocked != options.PopupsBlocked;
             ActiveTab.PopupsBlocked = options.PopupsBlocked;
 
-            // Ausnahmen pro Website merken: Shield aus bzw. Popups erlaubt
-            if (Uri.TryCreate(ActiveTab.Url, UriKind.Absolute, out var curUri) && !string.IsNullOrEmpty(curUri.Host))
-            {
-                var settings = AppSettingsService.Instance.Settings;
-                if (!newTabShield)
-                {
-                    settings.WhitelistedShieldDomains.Add(curUri.Host);
-                }
-                else
-                {
-                    settings.WhitelistedShieldDomains.Remove(curUri.Host);
-                }
-
-                // Nur wenn der Popup-Schalter selbst umgelegt wurde – nicht bei jedem anderen Schalter
-                if (popupSettingChanged && !options.PopupsBlocked)
-                {
-                    settings.PopupAllowedDomains.Add(curUri.Host);
-                }
-                else if (popupSettingChanged)
-                {
-                    settings.PopupAllowedDomains.Remove(curUri.Host);
-                }
-                AppSettingsService.Instance.Save();
-            }
+            // Ausnahmen pro Website merken: Shield aus bzw. Popups erlaubt (Inkognito: nur für diese Sitzung).
+            // Popups nur, wenn deren Schalter selbst umgelegt wurde – nicht bei jedem anderen Schalter.
+            string pageUrl = CommittedUrl(ActiveTab);
+            var exceptions = SiteExceptions.ForProfile(_isIncognito);
+            exceptions.SetShieldOff(pageUrl, !newTabShield);
+            if (popupSettingChanged) exceptions.SetPopupsAllowed(pageUrl, !options.PopupsBlocked);
 
             ActiveTab.ApplyScriptSetting();
             UpdateShieldUi();
@@ -304,7 +298,7 @@ namespace EchoBrowser
                             "window.__echoShieldDisabled = true; const s = document.getElementById('echo-shield-cosmetic'); if (s) s.remove();"
                         );
                     }
-                    catch { }
+                    catch (Exception ex) { Log.Warn("Shield-Zustand der Seite konnte nicht geändert werden", ex); }
                 }
                 else
                 {
@@ -312,13 +306,14 @@ namespace EchoBrowser
                     {
                         await ActiveTab.WebView.CoreWebView2.ExecuteScriptAsync("window.__echoShieldDisabled = false;");
                     }
-                    catch { }
+                    catch (Exception ex) { Log.Warn("Shield-Zustand der Seite konnte nicht geändert werden", ex); }
                 }
 
-                // If on normal web page, reload tab so that scripts and ads load cleanly without blocked state
-                if (!IsStartPage(ActiveTab.Url) && !ActiveTab.Url.StartsWith("echo://", StringComparison.OrdinalIgnoreCase) && !ActiveTab.Url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+                // Webseite neu laden, damit Skripte und Inhalte zum neuen Zustand passen. Der Tab kann während der
+                // Skriptaufrufe gewechselt oder geschlossen worden sein.
+                if (ActiveTab?.WebView?.CoreWebView2 is { } core && NavigationPolicy.IsWebUrl(core.Source))
                 {
-                    ActiveTab.WebView.Reload();
+                    core.Reload();
                 }
             }
         }

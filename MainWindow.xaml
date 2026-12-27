@@ -711,7 +711,7 @@
                         </StackPanel>
 
                         <!-- Address / Search Input TextBox & Placeholder -->
-                        <Grid Grid.Column="1">
+                        <Grid x:Name="gridAddress" Grid.Column="1">
                             <TextBox x:Name="txtUrl"
                                      Style="{DynamicResource OmniboxTextBoxStyle}"
                                      BorderThickness="0"
@@ -1702,6 +1702,16 @@
                AllowsTransparency="True"
                PopupAnimation="Fade">
             <popups:PermissionPrompt x:Name="permissionPrompt"/>
+        </Popup>
+
+        <!-- 16. HINWEIS ZUR SEITE (reagiert nicht mehr) – nicht modal, das Fenster bleibt bedienbar -->
+        <Popup x:Name="popupPageNotice"
+               PlacementTarget="{Binding ElementName=btnShield}"
+               Placement="Bottom"
+               StaysOpen="True"
+               AllowsTransparency="True"
+               PopupAnimation="Fade">
+            <popups:PageNotice x:Name="pageNotice"/>
         </Popup>
 
         <!-- 11. OMNIBOX-VORSCHLÄGE (Tabs, Lesezeichen, Verlauf, Suchvorschläge) -->

@@ -14,13 +14,19 @@ namespace EchoBrowser.Services
     /// </summary>
     public static class AddressInput
     {
-        public static bool IsStartPage(string? url)
-        {
-            if (string.IsNullOrWhiteSpace(url)) return true;
-            return InternalPages.Is(url, InternalPages.Start) ||
-                   InternalPages.Is(url, InternalPages.NewTab) ||
-                   url.Equals("about:blank", StringComparison.OrdinalIgnoreCase);
-        }
+        /// <summary>
+        /// Zeigt dieser Tab Echos Startseite? about:blank gehört ausdrücklich nicht dazu: Ein Fenster, das eine Webseite
+        /// mit window.open('') öffnet, hat genau diese Adresse, und die Seite kann dort beliebigen Inhalt anzeigen.
+        /// Mit leerer Adressleiste und Echo-Symbol sähe eine Fälschung sonst aus wie die echte Startseite.
+        /// </summary>
+        public static bool IsStartPage(string? url) =>
+            string.IsNullOrWhiteSpace(url) ||
+            InternalPages.Is(url, InternalPages.Start) ||
+            InternalPages.Is(url, InternalPages.NewTab);
+
+        /// <summary>Eingaben, die die Startseite öffnen (about:blank tippt man für eine leere Seite).</summary>
+        private static bool OpensStartPage(string input) =>
+            IsStartPage(input) || input.Equals("about:blank", StringComparison.OrdinalIgnoreCase);
 
         public static bool IsSettingsAlias(string input) =>
             InternalPages.Is(input, InternalPages.Settings) ||
@@ -38,7 +44,7 @@ namespace EchoBrowser.Services
         public static AddressTarget Resolve(string input, Func<string, string> searchUrl)
         {
             string target = (input ?? "").Trim();
-            if (IsStartPage(target)) return new(AddressTargetKind.StartPage, StartPageService.StartPageUrl);
+            if (OpensStartPage(target)) return new(AddressTargetKind.StartPage, StartPageService.StartPageUrl);
             if (IsSettingsAlias(target)) return new(AddressTargetKind.Settings, SettingsPageService.SettingsPageUrl);
 
             // Erkennung von Adressen: UrlHelper.ToNavigableUrl

@@ -44,7 +44,7 @@
         <p class="url">##URL_TEXT##</p>
         <button id="reload" autofocus>{{t:Crash_Reload}}</button>
     </div>
-    <script>
+    <script nonce="##CSP_NONCE##">
         const originalUrl = ##URL_JSON##;
         document.getElementById('reload').addEventListener('click', () => {
             if (window.chrome && window.chrome.webview && originalUrl) {

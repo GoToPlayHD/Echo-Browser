@@ -10,7 +10,7 @@ namespace EchoBrowser.Services
     {
         public const string StartPageUrl = "echo://start";
 
-        public static string GetStartPageHtml(bool isIncognito = false)
+        public static string GetStartPageHtml(bool isIncognito = false, string nonce = "")
         {
             var settings = AppSettingsService.Instance.Settings;
             // Landet in einem <script>: nur bekannte Schlüssel, und als JSON-Literal (maskiert " < > &)
@@ -35,7 +35,7 @@ namespace EchoBrowser.Services
             // Theme und Token zuerst einsetzen: danach eingefügte Nutzerdaten (Adressen, Titel) dürfen keine
             // Platzhalter mehr enthalten, die noch ersetzt werden – sonst landet z.B. das Token in einer fremden URL
             html = html.Replace("##THEME_CSS##", ThemeManager.Instance.GetCssVariables());
-            html = InternalPageSecurity.InjectToken(html);
+            html = InternalPageSecurity.InjectToken(html, nonce);
             html = html.Replace("##TITLE##", System.Net.WebUtility.HtmlEncode(Tr.Get(isIncognito ? "Tab_NewTabIncognito" : "Tab_NewTab")));
             html = html.Replace("##CURRENT_ENGINE##", currentEngineJson);
             html = html.Replace("##SHOW_FAVORITES##", showFavorites ? "true" : "false");

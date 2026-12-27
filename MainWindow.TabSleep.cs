@@ -108,7 +108,7 @@ namespace EchoBrowser
             {
                 // z.B. wenn die WebView gerade sichtbar wurde
                 tab.SleepRefused = true;
-                Log.Warn($"Tab konnte nicht schlafen gelegt werden ({tab.Url})", ex);
+                Log.Warn($"Tab konnte nicht schlafen gelegt werden ({SiteForLog(tab.Url)})", ex);
             }
         }
 

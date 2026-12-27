@@ -113,6 +113,7 @@ namespace EchoBrowser
             InitializeFindBar();
             InitializeOmnibox();
             InitializePermissions();
+            InitializePageNotice();
             InitializeCommandPalette();
             InitializeTabSleep();
             InitializeTabGroups();
@@ -554,7 +555,8 @@ private void BtnMenu_Click(object sender, RoutedEventArgs e)
 
                 foreach (var tab in Tabs)
                 {
-                    if (tab.Url.Equals(SettingsPageService.SettingsPageUrl, StringComparison.OrdinalIgnoreCase))
+                    // Nach der wirklich geladenen Seite gehen – tab.Url kann schon das Ziel einer Navigation sein
+                    if (InternalPages.Is(tab.WebView?.CoreWebView2?.Source, InternalPages.Settings))
                     {
                         tab.WebView?.CoreWebView2?.ExecuteScriptAsync($"window.onUpdateStatusChanged && window.onUpdateStatusChanged({statusJson});");
                     }
@@ -675,6 +677,7 @@ private void BtnMenu_Click(object sender, RoutedEventArgs e)
             if (_isIncognito && !Application.Current.Windows.OfType<MainWindow>().Any(w => w != this && w.IsIncognito))
             {
                 CertificateErrorTracker.ForProfile(incognito: true).Clear();
+                SiteExceptions.ForProfile(incognito: true).ClearTemporary();
 
                 // Privatsphäre: Inkognito-Downloads nicht weiter in der Liste normaler Fenster zeigen
                 foreach (var download in DownloadService.Instance.Items.Where(d => d.IsIncognito && !d.IsInProgress).ToList())

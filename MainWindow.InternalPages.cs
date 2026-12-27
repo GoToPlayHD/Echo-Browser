@@ -17,9 +17,6 @@ namespace EchoBrowser
     /// </summary>
     public partial class MainWindow
     {
-        private const string HtmlHeaders = "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store";
-
-        private bool _isUnresponsivePromptOpen;
 
         /// <summary>Einmal pro WebView: Anfragen an echo:// abfangen, interne Seiten nie in fremde Seiten einbetten.</summary>
         private static void AttachInternalPagesFilter(CoreWebView2 core)
@@ -54,10 +51,19 @@ namespace EchoBrowser
                     return;
                 }
 
-                string? html = BuildInternalPageHtml(args.Request.Uri);
+                // Nur als Seite ausliefern, nie als Skript, Bild oder fetch-Antwort: Eine Webseite dürfte sonst mit
+                // <script src="echo://settings"> Token und Einstellungen in ihren eigenen Prozess laden
+                if (args.ResourceContext != CoreWebView2WebResourceContext.Document)
+                {
+                    args.Response = env.CreateWebResourceResponse(null, 403, "Forbidden", "");
+                    return;
+                }
+
+                string nonce = InternalPageSecurity.NewNonce();
+                string? html = BuildInternalPageHtml(args.Request.Uri, nonce);
                 args.Response = html == null
                     ? env.CreateWebResourceResponse(null, 404, "Not Found", "")
-                    : env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(html)), 200, "OK", HtmlHeaders);
+                    : env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(html)), 200, "OK", InternalPageSecurity.Headers(nonce));
             };
             Bind(tab, h => core.WebResourceRequested += h, h => core.WebResourceRequested -= h, onRequest);
         }
@@ -106,13 +112,13 @@ namespace EchoBrowser
             return bytes;
         }
 
-        private string? BuildInternalPageHtml(string url)
+        private string? BuildInternalPageHtml(string url, string nonce)
         {
             switch (InternalPages.GetPageName(url))
             {
                 case InternalPages.Start:
                 case InternalPages.NewTab:
-                    return StartPageService.GetStartPageHtml(_isIncognito);
+                    return StartPageService.GetStartPageHtml(_isIncognito, nonce);
 
                 case InternalPages.Settings:
                     var updateStatus = new
@@ -126,13 +132,14 @@ namespace EchoBrowser
                         AppSettingsService.Instance.Settings,
                         _webViewEnvironment?.BrowserVersionString ?? "",
                         UpdateService.Instance.CurrentVersion,
-                        updateStatus);
+                        updateStatus,
+                        nonce);
 
                 case InternalPages.Crashed:
                     string? originalUrl = Uri.TryCreate(url, UriKind.Absolute, out var uri)
                         ? HttpUtility.ParseQueryString(uri.Query)["url"]
                         : null;
-                    return CrashPageService.GetCrashPageHtml(originalUrl);
+                    return CrashPageService.GetCrashPageHtml(originalUrl, nonce);
 
                 default:
                     return null;
@@ -141,11 +148,12 @@ namespace EchoBrowser
 
         /// <summary>
         /// Renderer abgestürzt: eigene Absturzseite mit "Neu laden". Renderer hängt: nachfragen (nur für den sichtbaren Tab).
-        /// Browser-Prozess weg: WebView neu aufbauen, die Umgebung wird dabei neu erzeugt.
+        /// Browser-Prozess weg: WebView neu aufbauen, die Umgebung wird dabei neu erzeugt. Stürzt es mehrmals kurz
+        /// hintereinander ab, lädt Echo nichts mehr von selbst (<see cref="CrashLoopGuard"/>).
         /// </summary>
         private void HandleProcessFailed(BrowserTab tab, WebView2 webView, CoreWebView2ProcessFailedEventArgs args)
         {
-            Log.Warn($"Prozessfehler {args.ProcessFailedKind} ({args.Reason}, Exit-Code {args.ExitCode}) in Tab {tab.Url}");
+            Log.Warn($"Prozessfehler {args.ProcessFailedKind} ({args.Reason}, Exit-Code {args.ExitCode}) in Tab {SiteForLog(tab.Url)}");
 
             switch (args.ProcessFailedKind)
             {
@@ -154,10 +162,7 @@ namespace EchoBrowser
                     break;
 
                 case CoreWebView2ProcessFailedKind.RenderProcessUnresponsive:
-                    if (tab == ActiveTab && !_isUnresponsivePromptOpen)
-                    {
-                        AskToReloadUnresponsiveTab(tab, webView);
-                    }
+                    if (tab == ActiveTab) ShowUnresponsiveNotice(tab, webView);
                     break;
 
                 case CoreWebView2ProcessFailedKind.BrowserProcessExited:
@@ -170,49 +175,80 @@ namespace EchoBrowser
             }
         }
 
-        private static void ShowCrashPage(BrowserTab tab, WebView2 webView)
+        private void ShowCrashPage(BrowserTab tab, WebView2 webView)
         {
-            try
+            if (webView.CoreWebView2 is not { } core) return;
+            bool looping = tab.RendererCrashes.Record(DateTime.UtcNow);
+            string url = CommittedUrl(tab);
+
+            if (InternalPages.IsInternalUrl(url) && !looping)
             {
-                if (InternalPages.IsInternalUrl(tab.Url))
+                // Interne Seiten lassen sich einfach neu erzeugen
+                try
                 {
-                    // Interne Seiten lassen sich einfach neu erzeugen
-                    webView.CoreWebView2?.Reload();
+                    core.Reload();
                 }
-                else
+                catch (Exception ex)
                 {
-                    webView.CoreWebView2?.Navigate(InternalPages.CrashedPageFor(tab.Url));
+                    Log.Warn("Interne Seite konnte nach einem Absturz nicht neu geladen werden", ex);
                 }
+                return;
             }
-            catch (Exception ex)
-            {
-                Log.Warn("Absturzseite konnte nicht angezeigt werden", ex);
-            }
+            NavigateTab(tab, core, InternalPages.CrashedPageFor(url));
         }
 
-        private void AskToReloadUnresponsiveTab(BrowserTab tab, WebView2 webView)
-        {
-            _isUnresponsivePromptOpen = true;
-            try
-            {
-                string site = Uri.TryCreate(tab.Url, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : tab.Title;
-                bool reload = ThemedDialogWindow.ShowConfirm(
-                    this,
-                    Tr.Get("Unresponsive_Title"),
-                    Tr.Format("Unresponsive_Message", site),
-                    Tr.Get("Unresponsive_Reload"),
-                    Tr.Get("Unresponsive_Wait"));
+        #region Seite reagiert nicht
 
-                if (reload && tab.WebView == webView)
-                {
-                    webView.CoreWebView2?.Reload();
-                }
-            }
-            finally
+        private BrowserTab? _unresponsiveTab;
+
+        /// <summary>So lange nach »Warten« nicht erneut fragen – WebView2 meldet eine hängende Seite alle paar Sekunden.</summary>
+        private static readonly TimeSpan UnresponsiveSnooze = TimeSpan.FromSeconds(30);
+
+        private void InitializePageNotice()
+        {
+            pageNotice.PrimaryChosen += () =>
             {
-                _isUnresponsivePromptOpen = false;
-            }
+                var tab = _unresponsiveTab;
+                HideUnresponsiveNotice();
+                try
+                {
+                    tab?.WebView?.CoreWebView2?.Reload();
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("Hängende Seite konnte nicht neu geladen werden", ex);
+                }
+            };
+            pageNotice.SecondaryChosen += () =>
+            {
+                if (_unresponsiveTab != null) _unresponsiveTab.UnresponsiveSnoozedUntil = DateTime.UtcNow + UnresponsiveSnooze;
+                HideUnresponsiveNotice();
+            };
         }
+
+        /// <summary>
+        /// Hinweis neben der Seite statt eines Dialogs: Das Fenster bleibt bedienbar, der hängende Tab lässt sich also
+        /// auch einfach schließen.
+        /// </summary>
+        private void ShowUnresponsiveNotice(BrowserTab tab, WebView2 webView)
+        {
+            if (popupPageNotice.IsOpen || tab.WebView != webView || DateTime.UtcNow < tab.UnresponsiveSnoozedUntil) return;
+
+            _unresponsiveTab = tab;
+            string site = UrlHelper.HostOf(CommittedUrl(tab)) ?? tab.Title;
+            pageNotice.Show(Tr.Get("Unresponsive_Title"), Tr.Format("Unresponsive_Message", site),
+                Tr.Get("Unresponsive_Reload"), Tr.Get("Unresponsive_Wait"));
+            popupPageNotice.IsOpen = true;
+        }
+
+        /// <summary>Tab gewechselt, geschlossen oder Seite neu geladen: Der Hinweis gilt nicht mehr.</summary>
+        private void HideUnresponsiveNotice()
+        {
+            _unresponsiveTab = null;
+            popupPageNotice.IsOpen = false;
+        }
+
+        #endregion
 
         /// <summary>Ersetzt die (tote) WebView eines Tabs durch eine neue und lädt die bisherige Adresse.</summary>
         private void RecreateTabWebView(BrowserTab tab, WebView2 deadWebView)
@@ -235,9 +271,24 @@ namespace EchoBrowser
             // Offene Suche hängt am alten Core
             if (tab == ActiveTab) CloseFindBar();
 
+            bool visible = tab.IsActive || tab.IsSplitVisible;
             WebViewContainer.Children.Remove(deadWebView);
             tab.ReleaseWebView();
-            CreateTabWebView(tab, tab.Url);
+            tab.IsSleeping = false;
+
+            if (!visible)
+            {
+                // Mit dem Browser-Prozess stürzen alle Tabs auf einmal ab. Nur die sichtbaren sofort neu laden, die
+                // übrigen beim Anklicken – sonst starten Dutzende WebViews gleichzeitig.
+                tab.IsDiscarded = true;
+                tab.IsSleeping = true;
+                return;
+            }
+
+            // Reißt eine Seite den Browser wiederholt mit, erst nachfragen statt sie sofort wieder zu laden
+            CreateTabWebView(tab, BrowserEnvironment.IsCrashLooping && !InternalPages.IsInternalUrl(tab.Url)
+                ? InternalPages.CrashedPageFor(tab.Url)
+                : tab.Url);
             ApplySplitLayout(); // neue WebView in die richtige Spalte der geteilten Ansicht
         }
     }

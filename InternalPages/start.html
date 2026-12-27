@@ -650,7 +650,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="##CSP_NONCE##">
         const input = document.getElementById('searchInput');
         const clearBtn = document.getElementById('clearBtn');
         const btnSearch = document.getElementById('btnSearch');
@@ -682,9 +682,21 @@
             let host = '';
             try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) { }
             const favicon = host
-                ? `<img class="tile-favicon" aria-hidden="true" src="echo://favicon/${encodeURIComponent(host)}" onload="this.previousElementSibling.style.display='none'; this.style.display='block';" onerror="this.remove()">`
+                ? `<img class="tile-favicon" aria-hidden="true" src="echo://favicon/${encodeURIComponent(host)}">`
                 : '';
             return `<span style="font-weight:700; font-size:15px; color:var(--accent-silver);">${initial}</span>${favicon}`;
+        }
+
+        // load/error steigen nicht auf – deshalb in der Einfangphase abhören (Attribute wie onload verbietet die CSP)
+        for (const grid of [shortcutsGrid, mostVisitedGrid]) {
+            grid.addEventListener('load', e => {
+                if (!e.target.classList.contains('tile-favicon')) return;
+                e.target.previousElementSibling.style.display = 'none';
+                e.target.style.display = 'block';
+            }, true);
+            grid.addEventListener('error', e => {
+                if (e.target.classList.contains('tile-favicon')) e.target.remove();
+            }, true);
         }
 
         function renderMostVisited() {
