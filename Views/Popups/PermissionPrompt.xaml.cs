@@ -10,7 +10,15 @@ namespace EchoBrowser.Views.Popups
     /// <summary>Abfrage einer Website-Berechtigung. Die Entscheidung verarbeitet MainWindow.Permissions.cs.</summary>
     public partial class PermissionPrompt : UserControl
     {
+        /// <summary>
+        /// So lange nach dem Erscheinen zählen Klicks nicht. Eine Seite könnte sonst zu einem Doppelklick an genau dieser
+        /// Stelle verleiten: Der erste löst die Abfrage aus, der zweite träfe schon »Zulassen«.
+        /// </summary>
+        private static readonly TimeSpan ActivationDelay = TimeSpan.FromMilliseconds(500);
+        private long _shownAt;
+
         public event Action? Allowed;
+        public event Action? AllowedOnce;
         public event Action? Blocked;
         public event Action? Dismissed;
 
@@ -19,16 +27,34 @@ namespace EchoBrowser.Views.Popups
             InitializeComponent();
         }
 
-        public void Show(string host, CoreWebView2PermissionKind kind)
+        /// <param name="embeddedIn">Sichtbare Website, wenn ein eingebetteter Inhalt einer anderen fragt.</param>
+        public void Show(string origin, CoreWebView2PermissionKind kind, string? embeddedIn = null)
         {
-            txtTitle.Text = Tr.Format("Perm_Title", host);
+            _shownAt = Environment.TickCount64;
+            txtTitle.Text = Tr.Format("Perm_Title", origin);
+            txtEmbedded.Text = embeddedIn != null ? Tr.Format("Perm_EmbeddedIn", embeddedIn) : "";
+            txtEmbedded.Visibility = embeddedIn != null ? Visibility.Visible : Visibility.Collapsed;
+            btnAllow.Visibility = SitePermissionTexts.CanAllowPermanently(kind) ? Visibility.Visible : Visibility.Collapsed;
             txtRequest.Text = SitePermissionTexts.Request(kind);
             pathIcon.Data = Geometry.Parse(SitePermissionTexts.IconPath(kind));
         }
 
-        private void BtnAllow_Click(object sender, RoutedEventArgs e) => Allowed?.Invoke();
+        private bool IsActivated => Environment.TickCount64 - _shownAt >= ActivationDelay.TotalMilliseconds;
 
-        private void BtnBlock_Click(object sender, RoutedEventArgs e) => Blocked?.Invoke();
+        private void BtnAllow_Click(object sender, RoutedEventArgs e)
+        {
+            if (IsActivated) Allowed?.Invoke();
+        }
+
+        private void BtnAllowOnce_Click(object sender, RoutedEventArgs e)
+        {
+            if (IsActivated) AllowedOnce?.Invoke();
+        }
+
+        private void BtnBlock_Click(object sender, RoutedEventArgs e)
+        {
+            if (IsActivated) Blocked?.Invoke();
+        }
 
         private void BtnDismiss_Click(object sender, RoutedEventArgs e) => Dismissed?.Invoke();
     }

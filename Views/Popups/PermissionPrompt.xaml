@@ -32,18 +32,25 @@
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <TextBlock x:Name="txtEmbedded" FontSize="12" TextWrapping="Wrap" Margin="2,-8,0,14" Visibility="Collapsed"
+                       Foreground="{DynamicResource TextMutedBrush}"/>
+
+            <!-- Untereinander und gleich breit: alle Antworten gleichwertig, auch lange Übersetzungen passen -->
+            <StackPanel>
+                <Button x:Name="btnAllowOnce"
+                        Style="{DynamicResource FlyoutActionButtonStyle}"
+                        Content="{loc:Loc Perm_AllowOnce}"
+                        Click="BtnAllowOnce_Click"/>
+                <Button x:Name="btnAllow"
+                        Style="{DynamicResource FlyoutActionButtonStyle}"
+                        Content="{loc:Loc Perm_AllowAlways}"
+                        Margin="0,6,0,0"
+                        Click="BtnAllow_Click"/>
                 <Button x:Name="btnBlock"
                         Style="{DynamicResource FlyoutActionButtonStyle}"
                         Content="{loc:Loc Perm_Block}"
-                        MinWidth="96"
-                        Margin="0,0,8,0"
+                        Margin="0,6,0,0"
                         Click="BtnBlock_Click"/>
-                <Button x:Name="btnAllow"
-                        Style="{DynamicResource FlyoutActionButtonStyle}"
-                        Content="{loc:Loc Perm_Allow}"
-                        MinWidth="96"
-                        Click="BtnAllow_Click"/>
             </StackPanel>
         </StackPanel>
     </Border>

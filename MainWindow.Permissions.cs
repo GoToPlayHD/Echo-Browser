@@ -22,6 +22,7 @@ namespace EchoBrowser
         private void InitializePermissions()
         {
             permissionPrompt.Allowed += () => ResolveShownPermission(CoreWebView2PermissionState.Allow, save: true);
+            permissionPrompt.AllowedOnce += () => ResolveShownPermission(CoreWebView2PermissionState.Allow, save: false);
             permissionPrompt.Blocked += () => ResolveShownPermission(CoreWebView2PermissionState.Deny, save: true);
             permissionPrompt.Dismissed += () => ResolveShownPermission(CoreWebView2PermissionState.Deny, save: false);
             // Klick daneben = diesmal ablehnen, aber nicht merken (beim nächsten Mal wird wieder gefragt)
@@ -45,7 +46,7 @@ namespace EchoBrowser
         /// <summary>Nächste offene Anfrage des sichtbaren Tabs zeigen (Anfragen im Hintergrund warten, bis der Tab aktiv ist).</summary>
         private void ShowNextPermissionPrompt()
         {
-            if (_shownPermission != null) return;
+            if (_shownPermission != null || _isClosingForGood) return;
 
             foreach (var orphan in _pendingPermissions.Where(p => !Tabs.Contains(p.Tab)).ToList())
             {
@@ -56,7 +57,11 @@ namespace EchoBrowser
             if (next == null) return;
 
             _shownPermission = next;
-            permissionPrompt.Show(SitePermissionTexts.HostOf(next.Args.Uri), next.Args.PermissionKind);
+            // Fragt ein eingebetteter Inhalt einer anderen Website, gehört auch die sichtbare Seite in die Abfrage
+            string origin = next.Args.Uri;
+            string page = CommittedUrl(next.Tab);
+            string? embeddedIn = UrlHelper.HostOf(origin) != UrlHelper.HostOf(page) ? UrlHelper.HostOf(page) : null;
+            permissionPrompt.Show(SitePermissionTexts.OriginForDisplay(origin), next.Args.PermissionKind, embeddedIn);
             popupPermission.IsOpen = true;
         }
 
@@ -68,7 +73,8 @@ namespace EchoBrowser
             _shownPermission = null;
             popupPermission.IsOpen = false;
             CompletePermission(shown, state, save);
-            ShowNextPermissionPrompt();
+            // Nicht sofort: WPF verbietet, ein Popup aus seinem eigenen Closed-Ereignis heraus wieder zu öffnen
+            Dispatcher.BeginInvoke(ShowNextPermissionPrompt, System.Windows.Threading.DispatcherPriority.Background);
         }
 
         private void CompletePermission(PendingPermission pending, CoreWebView2PermissionState state, bool save)
@@ -150,7 +156,7 @@ namespace EchoBrowser
             }
             catch (Exception ex)
             {
-                Log.Warn($"Berechtigung {permission.Kind} für {permission.Origin} konnte nicht zurückgesetzt werden", ex);
+                Log.Warn($"Berechtigung {permission.Kind} konnte nicht zurückgesetzt werden", ex);
             }
             await LoadSitePermissionsAsync();
         }

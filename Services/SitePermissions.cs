@@ -61,6 +61,18 @@ namespace EchoBrowser.Services
             _ => "Other"
         };
 
+        /// <summary>
+        /// Darf Echo sich die Zustimmung dauerhaft merken? Nicht beim Bearbeiten von Dateien: Dort geht es jedes Mal um
+        /// andere Dateien, und die Abfrage kann sie nicht nennen.
+        /// </summary>
+        public static bool CanAllowPermanently(CoreWebView2PermissionKind kind) => kind != CoreWebView2PermissionKind.FileReadWrite;
+
+        /// <summary>Herkunft für die Abfrage: der Host, bei http oder eigenem Port die ganze Herkunft.</summary>
+        public static string OriginForDisplay(string? url) =>
+            Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.Length > 0
+                ? uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort ? uri.Host : uri.GetLeftPart(UriPartial.Authority).Replace(uri.UserInfo + "@", "")
+                : url ?? "";
+
         /// <summary>"https://www.example.com:8443" → "www.example.com" für die Anzeige.</summary>
         public static string HostOf(string? originOrUrl) =>
             Uri.TryCreate(originOrUrl, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : originOrUrl ?? "";
