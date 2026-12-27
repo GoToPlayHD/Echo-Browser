@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
@@ -27,6 +28,7 @@ namespace EchoBrowser
 
         private void InitializeDownloadsPanel()
         {
+            downloadsPanel.IsIncognito = _isIncognito;
             downloadsPanel.InstallExtensionRequested += crxPath =>
             {
                 var profile = ActiveTab?.WebView?.CoreWebView2?.Profile;
@@ -38,7 +40,7 @@ namespace EchoBrowser
             downloadsPanel.RetryRequested += url =>
             {
                 popupDownloads.IsOpen = false;
-                AddNewTab(url, activateTab: false);
+                if (NavigationPolicy.MayOpenFromWebContent(url)) AddNewTab(url, activateTab: false);
             };
 
             DownloadService.Instance.ProgressChanged += UpdateDownloadProgressRing;
@@ -49,7 +51,7 @@ namespace EchoBrowser
         /// <summary>Ring um den Download-Knopf: Fortschritt aller laufenden Downloads (drehend bei unbekannter Größe).</summary>
         private void UpdateDownloadProgressRing()
         {
-            double? progress = DownloadService.Instance.OverallProgress();
+            double? progress = DownloadService.Instance.OverallProgress(_isIncognito);
             var rotation = (RotateTransform)ellipseDownloadProgress.RenderTransform;
 
             if (progress == null)
@@ -83,10 +85,6 @@ namespace EchoBrowser
             }
         }
 
-        /// <summary>
-        /// Eigener Download-Ablauf: Zielordner bestimmen, optional nachfragen, in der gemeinsamen Liste anzeigen
-        /// und heruntergeladene .crx-Erweiterungen zur Installation anbieten.
-        /// </summary>
         /// <summary>Geschlossene Tabs, deren WebView für laufende Downloads weiterlebt (MainWindow.Tabs.cs CloseTab).</summary>
         private readonly List<BrowserTab> _tabsKeptForDownloads = new();
 
@@ -112,40 +110,87 @@ namespace EchoBrowser
             tab.Dispose();
         }
 
-        private void HandleDownloadStarting(BrowserTab tab, CoreWebView2 core, CoreWebView2DownloadStartingEventArgs args)
+        /// <summary>Immer nur ein Speichern-Dialog: Startet eine Seite viele Downloads, warten die übrigen.</summary>
+        private static readonly SemaphoreSlim SaveDialogGate = new(1, 1);
+
+        /// <summary>
+        /// Eigener Download-Ablauf: Zielordner bestimmen, optional nachfragen, in der gemeinsamen Liste anzeigen
+        /// und heruntergeladene .crx-Erweiterungen zur Installation anbieten.
+        /// </summary>
+        private async void HandleDownloadStarting(BrowserTab tab, CoreWebView2 core, CoreWebView2DownloadStartingEventArgs args)
         {
             string fileName = Path.GetFileName(args.ResultFilePath);
-            string customFolder = AppSettingsService.Instance.Settings.DownloadPath;
-            bool hasCustomFolder = !string.IsNullOrWhiteSpace(customFolder) && Directory.Exists(customFolder);
-            if (hasCustomFolder)
+            string folder = AppSettingsService.Instance.Settings.DownloadPath;
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
             {
-                args.ResultFilePath = Path.Combine(customFolder, fileName);
+                // Eingestellter Ordner fehlt (z.B. USB-Laufwerk abgezogen): in den Downloads-Ordner von Windows
+                folder = AppSettings.GetDefaultDownloadPath();
             }
 
-            if (AppSettingsService.Instance.Settings.AskDownloadLocation)
+            if (!AppSettingsService.Instance.Settings.AskDownloadLocation)
             {
-                var saveDialog = new Microsoft.Win32.SaveFileDialog
-                {
-                    FileName = fileName,
-                    InitialDirectory = hasCustomFolder
-                        ? customFolder
-                        : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + "\\Downloads"
-                };
-                if (saveDialog.ShowDialog() != true)
-                {
-                    args.Cancel = true;
-                    return;
-                }
-                args.ResultFilePath = saveDialog.FileName;
+                if (Directory.Exists(folder)) args.ResultFilePath = DownloadPaths.Unique(folder, fileName, IsDownloadPathTaken);
+                args.Handled = true;
+                TrackDownload(tab, core, args.DownloadOperation, args.ResultFilePath);
+                return;
             }
+
+            // Speicherort erfragen: Der Dialog darf nicht im Ereignis selbst laufen – solange liefert WebView2 keine
+            // Ereignisse mehr aus, und alle Tabs stünden still. Der Download wartet mit dem Deferral.
             args.Handled = true;
+            var deferral = args.GetDeferral();
+            try
+            {
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Normal);
+                await SaveDialogGate.WaitAsync();
+                try
+                {
+                    var saveDialog = new Microsoft.Win32.SaveFileDialog
+                    {
+                        FileName = Path.GetFileName(DownloadPaths.Unique(folder, fileName, IsDownloadPathTaken)),
+                        InitialDirectory = folder,
+                        // Inkognito: nicht in die Liste zuletzt verwendeter Dateien von Windows
+                        AddToRecent = !_isIncognito
+                    };
+                    if (_isClosingForGood || saveDialog.ShowDialog(this) != true)
+                    {
+                        args.Cancel = true;
+                        return;
+                    }
+                    args.ResultFilePath = saveDialog.FileName;
+                    TrackDownload(tab, core, args.DownloadOperation, saveDialog.FileName);
+                }
+                finally
+                {
+                    SaveDialogGate.Release();
+                }
+            }
+            catch (Exception ex)
+            {
+                // z.B. Tab geschlossen, während der Dialog offen war
+                Log.Warn("Speicherort konnte nicht erfragt werden", ex);
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        }
 
-            var operation = args.DownloadOperation;
+        private static bool IsDownloadPathTaken(string path) =>
+            File.Exists(path) || Directory.Exists(path) ||
+            DownloadService.Instance.Items.Any(i => i.IsInProgress && i.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Download in die gemeinsame Liste aufnehmen und seinen Zustand verfolgen.</summary>
+        private void TrackDownload(BrowserTab tab, CoreWebView2 core, CoreWebView2DownloadOperation operation, string filePath)
+        {
+            // Welche Seite den Download ausgelöst hat – bestimmt, ob eine Erweiterung sofort angeboten wird
+            string initiatedBy = core.Source;
             var download = new DownloadItem
             {
-                FileName = Path.GetFileName(args.ResultFilePath),
-                FilePath = args.ResultFilePath,
-                SourceUrl = operation.Uri,
+                FileName = Path.GetFileName(filePath),
+                FilePath = filePath,
+                SourceUrl = DownloadItem.StorableSource(operation.Uri),
+                InitiatedBy = UrlHelper.HostOf(initiatedBy) ?? "",
                 IsIncognito = _isIncognito,
                 TotalBytes = operation.TotalBytesToReceive.HasValue ? (long)operation.TotalBytesToReceive.Value : 0,
                 Operation = operation,
@@ -197,10 +242,12 @@ namespace EchoBrowser
                         download.Operation = null;
                         download.OwnerTab = null;
 
-                        // Auto-install CRX if it is a downloaded extension – nur aus dem Chrome Web Store bzw. von Googles
-                        // Update-Server; .crx von anderen Seiten lassen sich über "Installieren" im Download-Flyout installieren.
+                        // Erweiterung sofort zur Installation anbieten – nur wenn der Nutzer selbst im Chrome Web Store ist.
+                        // Von Googles Server kann jede Seite laden lassen und so den Dialog über ihrem eigenen Text
+                        // aufgehen lassen; solche .crx lassen sich über "Installieren" im Download-Flyout installieren.
                         // Profil VOR Finished() holen: das gibt einen nur für den Download aufbewahrten Tab samt Core frei.
-                        if (download.IsCrx && File.Exists(download.FilePath) && DownloadService.IsTrustedCrxSource(download.SourceUrl))
+                        if (download.IsCrx && File.Exists(download.FilePath) && InternalPageSecurity.IsWebStorePage(initiatedBy) &&
+                            DownloadService.IsTrustedCrxSource(operation.Uri))
                         {
                             _ = OfferCrxInstallAsync(TryGetProfile(core), download.FilePath);
                         }
@@ -281,7 +328,8 @@ namespace EchoBrowser
             try
             {
                 // Erst entpacken: Die Nachfrage zeigt die Berechtigungen aus dem Manifest
-                var prepared = ExtensionService.Instance.PrepareFromCrx(crxPath);
+                // Prüfen und Entpacken im Hintergrund: große Pakete würden sonst alle Fenster einfrieren
+                var prepared = await Task.Run(() => ExtensionService.Instance.PrepareFromCrx(crxPath));
                 if (!ThemedDialogWindow.ShowExtensionInstallPrompt(this, prepared, crxPath))
                 {
                     ExtensionService.Instance.DiscardPrepared(prepared);

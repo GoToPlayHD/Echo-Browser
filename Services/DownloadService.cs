@@ -59,9 +59,9 @@ namespace EchoBrowser.Services
         }
 
         /// <summary>Fertige und abgebrochene Einträge entfernen (laufende bleiben).</summary>
-        public void ClearFinished()
+        public void ClearFinished(bool incognito = false)
         {
-            foreach (var item in Items.Where(i => !i.IsInProgress).ToList())
+            foreach (var item in Items.Where(i => !i.IsInProgress && i.IsIncognito == incognito).ToList())
             {
                 Items.Remove(item);
             }
@@ -78,9 +78,10 @@ namespace EchoBrowser.Services
         }
 
         /// <summary>Gesamtfortschritt der laufenden Downloads (0–1) oder null, wenn keiner läuft. -1 = Größe unbekannt.</summary>
-        public double? OverallProgress()
+        /// <param name="incognito">Nur Downloads dieser Fensterart – normale Fenster zeigen nichts aus Inkognito.</param>
+        public double? OverallProgress(bool incognito = false)
         {
-            var running = Items.Where(i => i.IsInProgress).ToList();
+            var running = Items.Where(i => i.IsInProgress && i.IsIncognito == incognito).ToList();
             if (running.Count == 0) return null;
             if (running.Any(i => !i.HasKnownSize)) return -1;
 

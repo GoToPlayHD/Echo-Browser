@@ -23,6 +23,20 @@ namespace EchoBrowser.Models
         public string SourceUrl { get; set; } = string.Empty;
         public DateTime StartTime { get; set; } = DateTime.Now;
 
+        /// <summary>Website, die den Download ausgelöst hat (für die Rückfrage vor dem Öffnen).</summary>
+        public string InitiatedBy { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Quelladresse zum Speichern: nur Webadressen üblicher Länge. data:-Adressen enthalten die ganze Datei, und
+        /// andere Schemata darf »Erneut versuchen« ohnehin nicht öffnen.
+        /// </summary>
+        public static string StorableSource(string? url) =>
+            NavigationPolicy.IsWebUrl(url) && url!.Length <= 4096 ? AddressDisplay.WithoutCredentials(url) : "";
+
+        /// <summary>»Erneut versuchen« ist nur möglich, wenn die Quelle eine Webadresse ist.</summary>
+        [JsonIgnore]
+        public bool CanRetry => _isCancelled && NavigationPolicy.MayOpenFromWebContent(SourceUrl);
+
         /// <summary>Laufende WebView2-Operation (nur während der Sitzung, nicht gespeichert).</summary>
         [JsonIgnore]
         public CoreWebView2DownloadOperation? Operation { get; set; }
@@ -172,6 +186,7 @@ namespace EchoBrowser.Models
             OnPropertyChanged(nameof(ProgressPercentage));
             OnPropertyChanged(nameof(ProgressText));
             OnPropertyChanged(nameof(IsInProgress));
+            OnPropertyChanged(nameof(CanRetry));
             OnPropertyChanged(nameof(HasKnownSize));
             OnPropertyChanged(nameof(IsFileMissing));
         }

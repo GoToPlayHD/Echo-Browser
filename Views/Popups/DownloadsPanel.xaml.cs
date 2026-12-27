@@ -2,8 +2,10 @@ using System;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using EchoBrowser.Models;
 using EchoBrowser.Services;
@@ -25,17 +27,32 @@ namespace EchoBrowser.Views.Popups
         public DownloadsPanel()
         {
             InitializeComponent();
-            listDownloads.ItemsSource = DownloadService.Instance.Items;
             // Die Liste gehört allen Fenstern: nur abonnieren, solange das Panel lebt – sonst hält sie geschlossene Fenster fest
             Loaded += (s, e) =>
             {
-                DownloadService.Instance.Items.CollectionChanged -= OnItemsChanged;
+                if (_view != null) return;
+                _view = new ListCollectionView(DownloadService.Instance.Items) { Filter = i => i is DownloadItem item && item.IsIncognito == IsIncognito };
+                listDownloads.ItemsSource = _view;
                 DownloadService.Instance.Items.CollectionChanged += OnItemsChanged;
                 UpdateEmptyState();
             };
-            Unloaded += (s, e) => DownloadService.Instance.Items.CollectionChanged -= OnItemsChanged;
+            Unloaded += (s, e) =>
+            {
+                DownloadService.Instance.Items.CollectionChanged -= OnItemsChanged;
+                listDownloads.ItemsSource = null;
+                _view?.DetachFromSourceCollection();
+                _view = null;
+            };
             UpdateEmptyState();
         }
+
+        private ListCollectionView? _view;
+
+        /// <summary>
+        /// Zu welcher Fensterart das Panel gehört: Normale Fenster zeigen keine Inkognito-Downloads – »Erneut versuchen«
+        /// würde deren Adresse sonst im normalen Profil öffnen und dauerhaft speichern.
+        /// </summary>
+        public bool IsIncognito { get; set; }
 
         /// <summary>Vor dem Öffnen: prüfen, ob fertige Dateien inzwischen gelöscht wurden.</summary>
         public void Refresh()
@@ -51,7 +68,7 @@ namespace EchoBrowser.Views.Popups
 
         private void UpdateEmptyState()
         {
-            bool empty = DownloadService.Instance.Items.Count == 0;
+            bool empty = !DownloadService.Instance.Items.Any(i => i.IsIncognito == IsIncognito);
             txtEmptyDownloads.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
             btnClearFinished.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         }
@@ -75,7 +92,7 @@ namespace EchoBrowser.Views.Popups
             }
         }
 
-        private void BtnClearFinished_Click(object sender, RoutedEventArgs e) => DownloadService.Instance.ClearFinished();
+        private void BtnClearFinished_Click(object sender, RoutedEventArgs e) => DownloadService.Instance.ClearFinished(IsIncognito);
 
         private void FileName_Click(object sender, MouseButtonEventArgs e)
         {
@@ -87,14 +104,36 @@ namespace EchoBrowser.Views.Popups
                 return;
             }
 
+            OpenFile(item);
+        }
+
+        /// <summary>
+        /// Datei öffnen. Programme, Skripte und Datenträgerabbilder erst nach Rückfrage: Eine Website kann den Download
+        /// ohne Klick starten, das Flyout geht dann von selbst auf, und ein »Rechnung.pdf.js« sieht harmlos aus.
+        /// </summary>
+        private void OpenFile(DownloadItem item)
+        {
+            if (DownloadPaths.IsRisky(item.FilePath) && !ConfirmRiskyFile(item)) return;
             try
             {
                 Process.Start(new ProcessStartInfo { FileName = item.FilePath, UseShellExecute = true });
             }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            {
+                // In der Windows-Rückfrage abgebrochen
+            }
             catch (Exception ex)
             {
-                Log.Warn($"Datei {item.FilePath} konnte nicht geöffnet werden", ex);
+                Log.Warn("Heruntergeladene Datei konnte nicht geöffnet werden", ex);
             }
+        }
+
+        private bool ConfirmRiskyFile(DownloadItem item)
+        {
+            string source = item.InitiatedBy.Length > 0 ? item.InitiatedBy : UrlHelper.HostOf(item.SourceUrl) ?? Tr.Get("Downloads_UnknownSource");
+            return ThemedDialogWindow.ShowConfirm(Window.GetWindow(this)!, Tr.Get("Downloads_RiskyTitle"),
+                Tr.Format("Downloads_RiskyMessage", item.FileName, Path.GetExtension(item.FileName), source),
+                Tr.Get("Downloads_RiskyOpen"), Tr.Get("Dialog_Cancel"));
         }
 
         private void BtnShowInFolder_Click(object sender, RoutedEventArgs e)
@@ -157,7 +196,7 @@ namespace EchoBrowser.Views.Popups
 
         private void BtnRetry_Click(object sender, RoutedEventArgs e)
         {
-            if (ItemOf(sender) is not { } item || string.IsNullOrWhiteSpace(item.SourceUrl)) return;
+            if (ItemOf(sender) is not { CanRetry: true } item) return;
             DownloadService.Instance.Remove(item);
             RetryRequested?.Invoke(item.SourceUrl);
         }

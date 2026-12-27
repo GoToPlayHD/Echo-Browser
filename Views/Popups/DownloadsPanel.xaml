@@ -143,9 +143,11 @@
                                 </DataTrigger>
                                 <!-- Abgebrochen: erneut versuchen, entfernen -->
                                 <DataTrigger Binding="{Binding IsCancelled}" Value="True">
-                                    <Setter TargetName="btnRetry" Property="Visibility" Value="Visible"/>
                                     <Setter TargetName="btnRemove" Property="Visibility" Value="Visible"/>
                                     <Setter TargetName="card" Property="Opacity" Value="0.75"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding CanRetry}" Value="True">
+                                    <Setter TargetName="btnRetry" Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
                                 <MultiDataTrigger>
                                     <MultiDataTrigger.Conditions>
