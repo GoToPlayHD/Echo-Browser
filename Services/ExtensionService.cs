@@ -121,6 +121,8 @@ namespace EchoBrowser.Services
             }
         }
 
+        private static readonly Regex LocaleName = new("^[A-Za-z0-9_-]{1,20}$", RegexOptions.Compiled);
+
         /// <summary>
         /// Anzeigename aus dem Manifest. "__MSG_name__" wird in der Sprache von Echo aufgelöst, sonst in der
         /// Standardsprache der Erweiterung, sonst in irgendeiner vorhandenen.
@@ -136,7 +138,9 @@ namespace EchoBrowser.Services
             string? defaultLocale = manifest.TryGetProperty("default_locale", out var dl) && dl.ValueKind == JsonValueKind.String ? dl.GetString() : null;
             foreach (string? locale in new[] { LocalizationService.Instance.CurrentLanguage, defaultLocale })
             {
-                if (string.IsNullOrWhiteSpace(locale)) continue;
+                // Der Wert kommt ungeprüft aus dem Manifest: "\\server\share" würde sonst schon beim Prüfen des Pakets eine
+                // Netzwerkverbindung zum Angreifer öffnen
+                if (locale == null || !LocaleName.IsMatch(locale)) continue;
                 string file = Path.Combine(folder, "_locales", locale, "messages.json");
                 if (File.Exists(file) && ReadLocaleMessage(file, msg.Groups[1].Value) is { Length: > 0 } resolved) return resolved;
             }
@@ -186,7 +190,7 @@ namespace EchoBrowser.Services
             try
             {
                 await DownloadCrxAsync(BuildWebStoreDownloadUrl(extensionId, browserVersion), tempCrxPath, browserVersion, expectedSha256: null);
-                var prepared = PrepareFromCrx(tempCrxPath);
+                var prepared = await Task.Run(() => PrepareFromCrx(tempCrxPath));
 
                 // Das Paket muss die angeforderte Erweiterung sein und vom Web Store unterschrieben
                 if (prepared.StoreId != extensionId || prepared.Origin != CrxOrigin.WebStore)

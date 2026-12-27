@@ -13,6 +13,11 @@ public class ExtensionCompatTests
         string dir = Path.Combine(Path.GetTempPath(), "echo-compat-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "manifest.json"), manifest);
+        // Ordner des Service Workers anlegen wie in einer echten Erweiterung
+        if (System.Text.RegularExpressions.Regex.Match(manifest, "\"service_worker\": \"/?([a-z]+)/") is { Success: true } sub)
+        {
+            Directory.CreateDirectory(Path.Combine(dir, sub.Groups[1].Value));
+        }
         return dir;
     }
 
@@ -28,9 +33,10 @@ public class ExtensionCompatTests
         {
             Assert.True(ExtensionCompat.Apply(dir));
 
-            Assert.Equal(ExtensionCompat.WrapperFileName, Worker(dir));
-            string wrapper = File.ReadAllText(Path.Combine(dir, ExtensionCompat.WrapperFileName));
-            Assert.Contains("importScripts('echo-compat.js', 'js/background-mailcheck.js')", wrapper);
+            // Im Ordner des Originals – sonst lösen importScripts() und fetch() relative Pfade falsch auf
+            Assert.Equal("js/" + ExtensionCompat.WrapperFileName, Worker(dir));
+            string wrapper = File.ReadAllText(Path.Combine(dir, "js", ExtensionCompat.WrapperFileName));
+            Assert.Contains("importScripts(\"/echo-compat.js\", \"./background-mailcheck.js\")", wrapper);
             Assert.Contains("chrome.tabs", File.ReadAllText(Path.Combine(dir, ExtensionCompat.CompatFileName)));
             // Name mit Sonderzeichen bleibt lesbar
             Assert.Contains("\"WEB.DE MailCheck\"", File.ReadAllText(Path.Combine(dir, "manifest.json")));
@@ -45,9 +51,9 @@ public class ExtensionCompatTests
         try
         {
             Assert.True(ExtensionCompat.Apply(dir));
-            string wrapper = File.ReadAllText(Path.Combine(dir, ExtensionCompat.WrapperFileName));
-            Assert.Contains("import './echo-compat.js';", wrapper);
-            Assert.Contains("import './background/background.js';", wrapper);
+            string wrapper = File.ReadAllText(Path.Combine(dir, "background", ExtensionCompat.WrapperFileName));
+            Assert.Contains("import \"/echo-compat.js\";", wrapper);
+            Assert.Contains("import \"./background.js\";", wrapper);
         }
         finally { Directory.Delete(dir, true); }
     }
@@ -61,7 +67,47 @@ public class ExtensionCompatTests
             ExtensionCompat.Apply(dir);
             ExtensionCompat.Apply(dir);
             Assert.Equal(ExtensionCompat.WrapperFileName, Worker(dir));
-            Assert.Contains("'bg.js'", File.ReadAllText(Path.Combine(dir, ExtensionCompat.WrapperFileName)));
+            Assert.Contains("\"./bg.js\"", File.ReadAllText(Path.Combine(dir, ExtensionCompat.WrapperFileName)));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Theory]
+    [InlineData("importScripts('echo-compat.js', 'js/bg.js');", "")]
+    [InlineData("import './echo-compat.js';\nimport './js/bg.js';", ", \"type\": \"module\"")]
+    public void WrapperOfOlderVersion_MovesNextToTheOriginal(string oldWrapper, string type)
+    {
+        string dir = NewExtension($$"""{ "manifest_version": 3, "background": { "service_worker": "echo-service-worker.js"{{type}} } }""");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "js"));
+            File.WriteAllText(Path.Combine(dir, ExtensionCompat.WrapperFileName), oldWrapper);
+            File.WriteAllText(Path.Combine(dir, ExtensionCompat.RegisteredMarkerFileName), "");
+
+            Assert.True(ExtensionCompat.Apply(dir));
+            Assert.Equal("js/" + ExtensionCompat.WrapperFileName, Worker(dir));
+            Assert.Contains("\"./bg.js\"", File.ReadAllText(Path.Combine(dir, "js", ExtensionCompat.WrapperFileName)));
+            Assert.False(File.Exists(Path.Combine(dir, ExtensionCompat.WrapperFileName)));
+            Assert.True(ExtensionCompat.NeedsServiceWorkerRefresh(dir));
+
+            // Danach bleibt alles, wie es ist
+            ExtensionCompat.MarkServiceWorkerRegistered(dir);
+            Assert.True(ExtensionCompat.Apply(dir));
+            Assert.False(ExtensionCompat.NeedsServiceWorkerRefresh(dir));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Theory]
+    [InlineData("../../outside/bg.js")]
+    [InlineData("C:/Windows/bg.js")]
+    public void WorkerOutsideTheExtension_IsLeftAlone(string worker)
+    {
+        string dir = NewExtension($$"""{ "manifest_version": 3, "background": { "service_worker": "{{worker}}" } }""");
+        try
+        {
+            Assert.False(ExtensionCompat.Apply(dir));
+            Assert.Equal(worker, Worker(dir));
         }
         finally { Directory.Delete(dir, true); }
     }

@@ -185,6 +185,51 @@ public class ExtensionUpdatesTests
         }
     }
 
+    [Fact]
+    public void InterruptedSwap_BringsTheOldVersionBack()
+    {
+        // Echo wurde genau zwischen den beiden Umbenennungen beendet: Der Ordner der Erweiterung fehlt
+        string target = Path.Combine(AppPaths.DataFolder, "Extensions", $"swap_{Guid.NewGuid():N}");
+        string backup = target + ".echo-old-1234abcd";
+        Directory.CreateDirectory(backup);
+        File.WriteAllText(Path.Combine(backup, "manifest.json"), Manifest("1.0")["manifest.json"]);
+        try
+        {
+            ExtensionService.Instance.ApplyPendingUpdates();
+            Assert.True(File.Exists(Path.Combine(target, "manifest.json")));
+            Assert.False(Directory.Exists(backup));
+        }
+        finally
+        {
+            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            if (Directory.Exists(backup)) Directory.Delete(backup, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("\\\\\\\\evil.example\\\\share")]
+    [InlineData("../../secret")]
+    public void DefaultLocale_CannotLeaveThePackage(string locale)
+    {
+        var files = new Dictionary<string, string>
+        {
+            ["manifest.json"] = $$"""{ "manifest_version": 3, "name": "__MSG_x__", "version": "1", "default_locale": "{{locale}}" }"""
+        };
+        string crx = WriteTemp(CrxBuilder.Signed(ZipWith(files), out _));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var prepared = ExtensionService.Instance.PrepareFromCrx(crx);
+        try
+        {
+            // Ein Zugriff auf den fremden Server würde sekundenlang warten
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2));
+        }
+        finally
+        {
+            ExtensionService.Instance.DiscardPrepared(prepared);
+            File.Delete(crx);
+        }
+    }
+
     private static Dictionary<string, string> Manifest(string version) => new()
     {
         ["manifest.json"] = $$"""{ "manifest_version": 3, "name": "Test", "version": "{{version}}", "permissions": ["storage"] }"""

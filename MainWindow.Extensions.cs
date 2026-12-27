@@ -97,7 +97,7 @@ namespace EchoBrowser
                         {
                             var img = new Image
                             {
-                                Source = new BitmapImage(new Uri(iconPath, UriKind.Absolute)),
+                                Source = ImageFiles.Load(iconPath),
                                 Width = 15,
                                 Height = 15,
                                 Stretch = Stretch.Uniform
@@ -273,6 +273,9 @@ namespace EchoBrowser
                 AddNewTab($"chrome-extension://{id}/{options}");
             };
 
+            // Links und fremde Seiten gehören in einen Tab – dort gibt es Adressleiste, Shield und Download-Ablauf
+            win.OpenInTabRequested += url => AddNewTab(url);
+
             var keepOpenIds = AppSettingsService.Instance.Settings.KeepOpenExtensionPopupIds;
             win.SetKeptOpen(keepOpenIds.Contains(ext.Id, StringComparer.OrdinalIgnoreCase));
             win.KeepOpenChanged += (id, keepOpen) =>
@@ -298,6 +301,9 @@ namespace EchoBrowser
 
             var result = await win.InitializeAndNavigateAsync(_webViewEnvironment, ext.Id, ext.Name, popupPage, optPageFallback, iconPath,
                 BrowserEnvironment.CreateControllerOptions(_webViewEnvironment, _isIncognito, _incognitoWithExtensions));
+
+            // Während des Ladens geschlossen (Klick daneben): nichts mehr tun
+            if (win.IsClosed) return;
 
             if (result == ExtensionPopupWindow.ActionResult.PopupShown)
             {
@@ -402,7 +408,7 @@ namespace EchoBrowser
                 try
                 {
                     // Erst entpacken: Die Nachfrage zeigt die Berechtigungen aus dem Manifest
-                    var prepared = ExtensionService.Instance.PrepareFromCrx(dlg.FileName);
+                    var prepared = await Task.Run(() => ExtensionService.Instance.PrepareFromCrx(dlg.FileName));
                     if (!ThemedDialogWindow.ShowExtensionInstallPrompt(this, prepared, dlg.FileName))
                     {
                         ExtensionService.Instance.DiscardPrepared(prepared);

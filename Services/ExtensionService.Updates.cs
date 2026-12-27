@@ -167,6 +167,9 @@ namespace EchoBrowser.Services
         /// </summary>
         public void ApplyPendingUpdates()
         {
+            // Zuerst: Endete Echo beim letzten Mal mitten im Tausch, fehlt der Ordner der Erweiterung noch
+            RestoreInterruptedSwaps();
+
             List<PendingExtensionUpdate> pending;
             lock (_updateLock)
             {
@@ -179,6 +182,11 @@ namespace EchoBrowser.Services
                 try
                 {
                     // Erweiterung inzwischen entfernt oder Update-Dateien weg: nichts einzuspielen
+                    if (HasBackup(update.TargetFolder) && !Directory.Exists(update.TargetFolder))
+                    {
+                        remaining.Add(update); // alte Version noch gesperrt: nächster Start
+                        continue;
+                    }
                     if (!Directory.Exists(update.TargetFolder) || !Directory.Exists(update.StagedManifestFolder) ||
                         !IsInside(_extensionsDirectory, Path.GetFullPath(update.TargetFolder)))
                     {
@@ -211,7 +219,7 @@ namespace EchoBrowser.Services
         /// </summary>
         internal static void SwapFolder(string target, string replacement)
         {
-            string backup = target.TrimEnd(Path.DirectorySeparatorChar) + ".echo-old-" + Guid.NewGuid().ToString("N")[..8];
+            string backup = target.TrimEnd(Path.DirectorySeparatorChar) + BackupMarker + Guid.NewGuid().ToString("N")[..8];
             Directory.Move(target, backup);
             try
             {
@@ -233,6 +241,45 @@ namespace EchoBrowser.Services
             }
         }
 
+        private static bool HasBackup(string target)
+        {
+            string full = Path.GetFullPath(target).TrimEnd(Path.DirectorySeparatorChar);
+            string? parent = Path.GetDirectoryName(full);
+            return parent != null && Directory.Exists(parent) && Directory.GetDirectories(parent, Path.GetFileName(full) + BackupMarker + "*").Length > 0;
+        }
+
+        private const string BackupMarker = ".echo-old-";
+
+        /// <summary>
+        /// Alte Version zurückholen, wenn ihr Ordner fehlt – nach einem Absturz oder Stromausfall zwischen den beiden
+        /// Umbenennungen in <see cref="SwapFolder"/>. Ohne ihn wäre die Erweiterung samt ihrer Daten verloren.
+        /// </summary>
+        private void RestoreInterruptedSwaps()
+        {
+            try
+            {
+                if (!Directory.Exists(_extensionsDirectory)) return;
+                foreach (string backup in Directory.GetDirectories(_extensionsDirectory, "*" + BackupMarker + "*", SearchOption.AllDirectories))
+                {
+                    string target = backup[..backup.LastIndexOf(BackupMarker, StringComparison.Ordinal)];
+                    if (Directory.Exists(target)) continue;
+                    try
+                    {
+                        Directory.Move(backup, target);
+                        Log.Info("Erweiterung nach abgebrochenem Update wiederhergestellt");
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("Erweiterung konnte nach abgebrochenem Update nicht wiederhergestellt werden", ex);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Abgebrochene Erweiterungs-Updates konnten nicht geprüft werden", ex);
+            }
+        }
+
         /// <summary>Reste abgebrochener Updates: alte Versionen (*.echo-old-*) und nicht mehr vorgemerkte Zwischenordner.</summary>
         private void DeleteUpdateLeftovers(IReadOnlyCollection<PendingExtensionUpdate> keep)
         {
@@ -240,9 +287,13 @@ namespace EchoBrowser.Services
             {
                 if (Directory.Exists(_extensionsDirectory))
                 {
-                    foreach (var dir in Directory.GetDirectories(_extensionsDirectory, "*.echo-old-*", SearchOption.AllDirectories))
+                    foreach (var dir in Directory.GetDirectories(_extensionsDirectory, "*" + BackupMarker + "*", SearchOption.AllDirectories))
                     {
-                        DeleteExtractedFolder(dir);
+                        // Nur wenn die Erweiterung selbst da ist – sonst wäre das die einzige Kopie
+                        if (File.Exists(Path.Combine(dir[..dir.LastIndexOf(BackupMarker, StringComparison.Ordinal)], "manifest.json")))
+                        {
+                            DeleteExtractedFolder(dir);
+                        }
                     }
                 }
 
@@ -359,7 +410,7 @@ namespace EchoBrowser.Services
             try
             {
                 await DownloadCrxAsync(offer.Codebase, crxPath, browserVersion, offer.Sha256);
-                prepared = PrepareFromCrx(crxPath, UpdateStagingDirectory);
+                prepared = await Task.Run(() => PrepareFromCrx(crxPath, UpdateStagingDirectory));
             }
             finally
             {
@@ -465,7 +516,7 @@ namespace EchoBrowser.Services
         #endregion
 
         /// <summary>Liegt <paramref name="fullPath"/> (absolut) innerhalb von <paramref name="directory"/>?</summary>
-        private static bool IsInside(string directory, string fullPath)
+        internal static bool IsInside(string directory, string fullPath)
         {
             string root = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             return fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase);

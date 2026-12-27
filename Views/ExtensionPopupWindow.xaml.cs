@@ -19,6 +19,11 @@ namespace EchoBrowser.Views
 
         public event Action<string, string>? OpenOptionsRequested;
 
+        /// <summary>Das Popup will eine andere Seite öffnen (Link, window.open) – sie gehört in einen Tab.</summary>
+        public event Action<string>? OpenInTabRequested;
+
+        public bool IsClosed { get; private set; }
+
         /// <summary>Anheften geändert (Erweiterungs-ID, angeheftet) – das Hauptfenster merkt es sich pro Erweiterung.</summary>
         public event Action<string, bool>? KeepOpenChanged;
 
@@ -31,6 +36,11 @@ namespace EchoBrowser.Views
         public ExtensionPopupWindow()
         {
             InitializeComponent();
+            Closed += (s, e) =>
+            {
+                IsClosed = true;
+                webViewPopup.Dispose(); // sonst läuft der Renderer des Popups weiter
+            };
 
             Deactivated += (s, e) =>
             {
@@ -95,7 +105,7 @@ namespace EchoBrowser.Views
             {
                 try
                 {
-                    imgExtIcon.Source = new BitmapImage(new Uri(iconPath, UriKind.Absolute));
+                    imgExtIcon.Source = ImageFiles.Load(iconPath);
                     imgExtIcon.Visibility = Visibility.Visible;
                     pathDefaultIcon.Visibility = Visibility.Collapsed;
                 }
@@ -119,9 +129,12 @@ namespace EchoBrowser.Views
                 core.Settings.IsStatusBarEnabled = false;
                 core.Settings.AreDefaultContextMenusEnabled = true;
                 core.Settings.AreDevToolsEnabled = true;
+                core.Settings.AreHostObjectsAllowed = false;
+                core.Settings.IsWebMessageEnabled = false;
 
                 // Eine Seite der Erweiterung laden, damit chrome.action verfügbar ist (manifest.json hat keine Nebenwirkungen)
                 string origin = $"chrome-extension://{extensionId}/";
+                KeepInsideExtension(core, origin);
                 string? popup = await NavigateAndWaitAsync(core, origin + "manifest.json")
                     ? await ExtensionActions.GetDynamicPopupAsync(core)
                     : null;
@@ -148,6 +161,40 @@ namespace EchoBrowser.Views
                 Log.Warn("Failed to load extension popup", ex);
                 return ActionResult.NoAction;
             }
+        }
+
+        /// <summary>
+        /// Das Popup hat keine Adressleiste: Es darf nur Seiten seiner eigenen Erweiterung zeigen. Alles andere öffnet
+        /// das Hauptfenster in einem Tab.
+        /// </summary>
+        private void KeepInsideExtension(CoreWebView2 core, string origin)
+        {
+            core.NavigationStarting += (s, e) =>
+            {
+                if (e.Uri.StartsWith(origin, StringComparison.OrdinalIgnoreCase) || e.Uri == "about:blank") return;
+                e.Cancel = true;
+                RequestTab(e.Uri, origin);
+            };
+            core.NewWindowRequested += (s, e) =>
+            {
+                e.Handled = true;
+                RequestTab(e.Uri, origin);
+            };
+            core.WindowCloseRequested += (s, e) => Dispatcher.BeginInvoke(Close);
+            core.ProcessFailed += (s, e) =>
+            {
+                if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited)
+                {
+                    Dispatcher.BeginInvoke(Close);
+                }
+            };
+        }
+
+        private void RequestTab(string url, string origin)
+        {
+            if (!NavigationPolicy.IsWebUrl(url) && !url.StartsWith(origin, StringComparison.OrdinalIgnoreCase)) return;
+            // Erst nach dem Ereignis: Der neue Tab nimmt dem Popup den Fokus, und es schließt sich
+            Dispatcher.BeginInvoke(() => OpenInTabRequested?.Invoke(url));
         }
 
         private static async Task<bool> NavigateAndWaitAsync(CoreWebView2 core, string url)
@@ -242,29 +289,20 @@ namespace EchoBrowser.Views
             _anchor = anchorElement;
             try
             {
-                // PointToScreen liefert Bildschirmpixel, Left/Top und WorkArea sind geräteunabhängig (DIP) –
-                // bei 125 %/150 % Skalierung sonst versetzt
+                // PointToScreen liefert Bildschirmpixel, Left/Top sind geräteunabhängig (DIP). Maßgeblich ist der Monitor unter
+                // dem Knopf, nicht der Hauptbildschirm
                 Point screenPoint = anchorElement.PointToScreen(new Point(0, anchorElement.ActualHeight + 4));
+                var workArea = NativeScreen.MonitorAt(screenPoint).WorkArea;
                 if (PresentationSource.FromVisual(anchorElement)?.CompositionTarget is { } target)
                 {
                     screenPoint = target.TransformFromDevice.Transform(screenPoint);
+                    workArea = new Rect(target.TransformFromDevice.Transform(workArea.TopLeft), target.TransformFromDevice.Transform(workArea.BottomRight));
                 }
-                double left = screenPoint.X - 10;
+                double left = Math.Max(workArea.Left, Math.Min(screenPoint.X - 10, workArea.Right - Width));
                 double top = screenPoint.Y;
-
-                var workArea = SystemParameters.WorkArea;
-                if (left + Width > workArea.Right)
-                {
-                    left = workArea.Right - Width - 10;
-                }
-                if (left < workArea.Left)
-                {
-                    left = workArea.Left + 10;
-                }
-
                 if (top + Height > workArea.Bottom)
                 {
-                    top = screenPoint.Y - Height - anchorElement.ActualHeight - 8;
+                    top = Math.Max(workArea.Top, screenPoint.Y - Height - anchorElement.ActualHeight - 8);
                 }
 
                 Left = left;
