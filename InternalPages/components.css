@@ -1,0 +1,167 @@
+/*
+ * Gemeinsame Komponenten der internen Seiten – Gegenstück zu Themes/Controls.xaml (Übersicht: docs/DESIGN.md).
+ * Farben, Radien, Schrift und Bewegung kommen als --echo-* aus ThemeManager.GetCssVariables(); hier stehen keine festen Farben.
+ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font: 400 var(--echo-size-body)/1.5 var(--echo-font-ui);
+    color: var(--echo-text);
+    background: var(--echo-window);
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select, summary, label[for] { cursor: pointer; }
+svg { fill: currentColor; flex-shrink: 0; }
+a { color: var(--echo-accent); text-underline-offset: 3px; }
+h1, h2, h3, .display { font-family: var(--echo-font-display); font-weight: 600; line-height: 1.25; }
+
+::selection { background: color-mix(in srgb, var(--echo-accent) 40%, transparent); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-thumb {
+    background: var(--echo-scrollbar); border: 3px solid transparent; background-clip: padding-box; border-radius: var(--echo-radius-pill);
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--echo-scrollbar-hover); }
+
+/* Sichtbarer Tastaturfokus – überall derselbe, nie entfernen */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--echo-focus); outline-offset: 2px; }
+
+/* Nur für Screenreader */
+.sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ---------- Knöpfe ---------- */
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--echo-space-2);
+    min-height: 34px; padding: 6px 14px;
+    border: 1px solid var(--echo-control-border); border-radius: var(--echo-radius-md);
+    background: var(--echo-surface); color: var(--echo-text);
+    font-weight: 600; text-decoration: none;
+    transition: background-color var(--echo-motion-fast), border-color var(--echo-motion-fast), color var(--echo-motion-fast);
+}
+.btn:hover { background: var(--echo-surface-hover); color: var(--echo-accent-bright); }
+.btn:active { background: var(--echo-surface-active); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+
+/* Hauptaktion: höchstens eine pro Ansicht */
+.btn-primary { background: var(--echo-accent); border-color: var(--echo-accent); color: var(--echo-accent-foreground); }
+.btn-primary:hover { background: var(--echo-accent-bright); border-color: var(--echo-accent-bright); color: var(--echo-accent-bright-foreground); }
+.btn-primary:active { background: var(--echo-accent); color: var(--echo-accent-foreground); }
+
+/* Löschen: nur, wenn sich die Aktion nicht zurücknehmen lässt */
+.btn-danger { background: var(--echo-danger-background); border-color: var(--echo-danger-background); color: var(--echo-danger-foreground); }
+.btn-danger:hover { background: var(--echo-danger-background-hover); border-color: var(--echo-danger-background-hover); color: var(--echo-danger-foreground); }
+
+/* Nebenaktion ohne Rahmen */
+.btn-quiet { background: transparent; border-color: transparent; color: var(--echo-text-secondary); }
+
+/* Symbolknopf; braucht aria-label */
+.icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border: 0; border-radius: var(--echo-radius-md);
+    background: transparent; color: var(--echo-accent);
+    transition: background-color var(--echo-motion-fast), color var(--echo-motion-fast);
+}
+.icon-btn:hover { background: var(--echo-surface-hover); color: var(--echo-accent-bright); }
+.icon-btn:active { background: var(--echo-surface-active); }
+
+/* ---------- Eingaben ---------- */
+.field {
+    min-height: 34px; padding: 0 12px;
+    border: 1px solid var(--echo-control-border); border-radius: var(--echo-radius-md);
+    background: var(--echo-omnibox); color: var(--echo-text); font-size: var(--echo-size-input);
+    transition: border-color var(--echo-motion-fast), background-color var(--echo-motion-fast);
+}
+.field::placeholder { color: var(--echo-text-muted); opacity: 1; }
+.field:hover { border-color: var(--echo-accent-dim); }
+.field:focus-visible { border-color: var(--echo-focus); outline-offset: 0; outline-width: 1px; background: var(--echo-surface); }
+.field[aria-invalid="true"] { border-color: var(--echo-danger); }
+.field:disabled { opacity: 0.45; }
+.field-error { color: var(--echo-danger); font-size: var(--echo-size-caption); }
+.field-error:empty { display: none; }
+
+select.field {
+    appearance: none; padding-right: 34px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--echo-accent) 50%), linear-gradient(-45deg, transparent 50%, var(--echo-accent) 50%);
+    background-position: right 17px center, right 12px center; background-size: 5px 5px; background-repeat: no-repeat;
+}
+select.field option { background: var(--echo-surface); color: var(--echo-text); }
+
+/* Schalter: <span class="switch"><input type="checkbox" role="switch" aria-labelledby="…"><span></span></span> */
+.switch { position: relative; display: inline-block; width: 40px; height: 24px; flex-shrink: 0; }
+.switch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 1; }
+.switch span {
+    position: absolute; inset: 2px 0; border: 1px solid var(--echo-control-border); border-radius: var(--echo-radius-pill);
+    background: var(--echo-omnibox); transition: background-color var(--echo-motion-base), border-color var(--echo-motion-base);
+}
+.switch span::before {
+    content: ''; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--echo-control-border); transition: transform var(--echo-motion-base), background-color var(--echo-motion-base);
+}
+.switch input:checked + span { background: var(--echo-accent); border-color: var(--echo-accent); }
+.switch input:checked + span::before { transform: translateX(20px); background: var(--echo-accent-foreground); }
+.switch input:hover + span { border-color: var(--echo-accent); }
+.switch input:focus-visible + span { outline: 2px solid var(--echo-focus); outline-offset: 2px; }
+.switch input:disabled { cursor: default; }
+.switch input:disabled + span { opacity: 0.45; }
+
+/* Auswahlkarte: <label class="choice"><input type="radio" class="sr-only" …><span class="choice-mark"></span>…</label> */
+.choice {
+    position: relative; display: flex; align-items: flex-start; gap: var(--echo-space-3); padding: var(--echo-space-3);
+    border: 1px solid var(--echo-border); border-radius: var(--echo-radius-lg);
+    background: var(--echo-surface); cursor: pointer;
+    transition: background-color var(--echo-motion-fast), border-color var(--echo-motion-fast);
+}
+.choice:hover { background: var(--echo-surface-hover); border-color: var(--echo-control-border); }
+.choice:has(input:checked) { border-color: var(--echo-accent); background: var(--echo-surface-hover); box-shadow: inset 0 0 0 1px var(--echo-accent); }
+.choice:has(input:focus-visible) { outline: 2px solid var(--echo-focus); outline-offset: 2px; }
+.choice-mark { width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; border: 1px solid var(--echo-control-border); border-radius: 50%; }
+.choice input:checked ~ .choice-mark { border: 5px solid var(--echo-accent); }
+
+/* ---------- Flächen ---------- */
+/* Silberkante: das Licht auf der Oberkante aller erhabenen Flächen */
+.card, .dialog {
+    border: 1px solid var(--echo-border); border-top-color: var(--echo-edge); border-radius: var(--echo-radius-lg);
+    background: var(--echo-surface);
+}
+.badge {
+    display: inline-flex; align-items: center; padding: 1px 8px;
+    border: 1px solid var(--echo-border); border-radius: var(--echo-radius-pill);
+    background: var(--echo-surface-hover); color: var(--echo-text-secondary);
+    font-size: var(--echo-size-caption); font-weight: 600;
+}
+
+/* <dialog class="dialog" aria-labelledby="…"> mit showModal(): Fokusfalle, Escape und Fokus-Rückgabe macht der Browser */
+.dialog {
+    margin: auto; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+    padding: var(--echo-space-5); border-radius: var(--echo-radius-xl); color: var(--echo-text);
+    box-shadow: 0 16px 40px rgb(0 0 0 / calc(0.5 * var(--echo-shadow-k)));
+}
+.dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+.dialog-title { font-size: var(--echo-size-title); margin-bottom: var(--echo-space-2); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--echo-space-2); margin-top: var(--echo-space-5); }
+
+/* Kurzmeldung: <div class="toast" role="status"></div>, sichtbar mit .show */
+.toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 12px); max-width: calc(100vw - 48px);
+    padding: 10px 18px; border: 1px solid var(--echo-border); border-top-color: var(--echo-edge); border-radius: var(--echo-radius-lg);
+    background: var(--echo-surface); box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.45 * var(--echo-shadow-k)));
+    opacity: 0; pointer-events: none; transition: opacity var(--echo-motion-base), transform var(--echo-motion-base);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
+
+/* Windows-Kontrastdesign: Auswahl und Zustand über Systemfarben zeigen */
+@media (forced-colors: active) {
+    .switch span::before { background: ButtonText; }
+    .switch input:checked + span { background: Highlight; }
+    .switch input:checked + span::before { background: HighlightText; }
+    .choice:has(input:checked) { border-color: Highlight; outline: 1px solid Highlight; }
+    .choice input:checked ~ .choice-mark { border-color: Highlight; }
+}

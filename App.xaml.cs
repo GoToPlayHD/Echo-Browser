@@ -59,6 +59,7 @@ public partial class App : Application
         // 3. WPF-Anwendung initialisieren und Hauptfenster starten
         var app = new App();
         app.InitializeComponent();
+        app.LoadTheme();
         app.RegisterGlobalExceptionHandlers();
 
         SessionService.Instance.SetCollector(() => app.Windows.OfType<MainWindow>()
@@ -77,6 +78,25 @@ public partial class App : Application
         instance.StartListening(urls => app.Dispatcher.BeginInvoke(() => app.OpenFromOtherInstance(urls)));
 
         app.Run(new MainWindow { IsInitialWindow = true, StartupUrls = startupUrls });
+    }
+
+    /// <summary>
+    /// Farben und Komponenten laden. In dieser Reihenfolge: Die Komponenten lesen Dauer und Art der Bewegungen beim
+    /// Laden aus den Tokens – sind in Windows die Animationseffekte aus, stehen dort Nullen.
+    /// </summary>
+    internal void LoadTheme()
+    {
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            Resources["MotionFast"] = new Duration(TimeSpan.Zero);
+            Resources["MotionBase"] = new Duration(TimeSpan.Zero);
+            Resources["PopupMotion"] = System.Windows.Controls.Primitives.PopupAnimation.None;
+        }
+        Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("pack://application:,,,/EchoBrowser;component/Themes/Controls.xaml")
+        });
+        ThemeManager.Instance.Initialize(AppSettingsService.Instance.Settings);
     }
 
     /// <summary>

@@ -172,23 +172,6 @@ namespace EchoBrowser
 
             // Restore Search Engine selector
             SyncSearchEngineComboBox();
-
-            // Restore Theme Preset
-            if (Enum.TryParse<ThemePreset>(settings.ThemePreset, out var preset))
-            {
-                ThemeManager.Instance.ApplyPreset(preset);
-            }
-
-            // Restore Accent Color
-            if (!string.IsNullOrWhiteSpace(settings.AccentColor) && settings.AccentColor != "#C4C7CC")
-            {
-                try
-                {
-                    Color color = ThemeManager.ColorFromHex(settings.AccentColor);
-                    ThemeManager.Instance.SetAccentColor(color);
-                }
-                catch { }
-            }
         }
 
         private void SyncSearchEngineComboBox()

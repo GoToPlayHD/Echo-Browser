@@ -52,7 +52,7 @@
     <!-- Übersetzungen: Localization/<sprache>.json, werden in die EXE eingebettet -->
     <EmbeddedResource Include="Localization\*.json" />
     <!-- Interne Seiten (echo://start, echo://settings, Absturzseite) – siehe Services/PageTemplates.cs -->
-    <EmbeddedResource Include="InternalPages\*.html" LogicalName="InternalPages.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="InternalPages\*.html;InternalPages\*.css" LogicalName="InternalPages.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

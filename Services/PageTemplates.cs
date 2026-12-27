@@ -24,8 +24,15 @@ namespace EchoBrowser.Services
             using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("InternalPages." + n)
                 ?? throw new FileNotFoundException($"Interne Seite {n} ist nicht eingebettet");
             using var reader = new StreamReader(stream);
-            return reader.ReadToEnd();
+            string text = reader.ReadToEnd();
+            // Gemeinsame Komponenten direkt einsetzen: Die Seiten laden bewusst keine weiteren Dateien nach
+            return text.Contains(ComponentsPlaceholder, StringComparison.Ordinal)
+                ? text.Replace(ComponentsPlaceholder, Raw("components.css"))
+                : text;
         });
+
+        /// <summary>Platzhalter in einem &lt;style&gt; der Seiten für InternalPages/components.css.</summary>
+        internal const string ComponentsPlaceholder = "##COMPONENTS_CSS##";
 
         /// <summary>
         /// Übersetzte Vorlage aus dem Zwischenspeicher. <paramref name="variant"/> unterscheidet Fassungen derselben

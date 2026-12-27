@@ -301,6 +301,7 @@ namespace EchoBrowser
         private async Task OnResetSettingsMessage(WebMessageContext ctx)
         {
             AppSettingsService.Instance.ResetToDefaults();
+            ThemeManager.Instance.Initialize(AppSettingsService.Instance.Settings);
             RestoreSavedSettings();
             await ctx.CallPageAsync("onSettingUpdatedFromHost", AppSettingsService.Instance.Settings);
         }

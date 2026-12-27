@@ -1,0 +1,55 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <!--
+        Design-Tokens für Form, Schrift, Bewegung und Symbole (Beschreibung: docs/DESIGN.md).
+        Farben stehen in Services/ThemePalettes.cs – sie wechseln mit dem Design und werden immer als DynamicResource benutzt.
+    -->
+
+    <!-- Radien: Sm Kleinteile, Md Knöpfe und Zeilen, Lg Karten und Flyouts, Xl Fenster und Dialoge, Pill Chips und Suchfelder -->
+    <CornerRadius x:Key="RadiusSm">4</CornerRadius>
+    <CornerRadius x:Key="RadiusMd">6</CornerRadius>
+    <CornerRadius x:Key="RadiusLg">10</CornerRadius>
+    <CornerRadius x:Key="RadiusXl">12</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">18</CornerRadius>
+
+    <!-- Schrift: Bahnschrift (DIN) gibt Überschriften den technischen, metallischen Ton; Text bleibt Segoe UI -->
+    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">Bahnschrift, Segoe UI Variable Display, Segoe UI</FontFamily>
+    <sys:Double x:Key="FontSizeCaption">11</sys:Double>
+    <sys:Double x:Key="FontSizeBody">12.5</sys:Double>
+    <sys:Double x:Key="FontSizeInput">13.5</sys:Double>
+    <sys:Double x:Key="FontSizeTitle">15</sys:Double>
+    <sys:Double x:Key="FontSizeHeadline">20</sys:Double>
+    <sys:Double x:Key="FontSizeDisplay">28</sys:Double>
+
+    <!-- Abstände in Vierer-Schritten -->
+    <Thickness x:Key="PaddingControl">12,0</Thickness>
+    <Thickness x:Key="PaddingRow">8,6</Thickness>
+    <Thickness x:Key="PaddingCard">16</Thickness>
+    <Thickness x:Key="PaddingDialog">24</Thickness>
+
+    <!-- Höhen der Bedienelemente; nichts Klickbares ist kleiner als 24 (WCAG 2.5.8) -->
+    <sys:Double x:Key="ControlHeightSm">26</sys:Double>
+    <sys:Double x:Key="ControlHeight">32</sys:Double>
+    <sys:Double x:Key="TargetMin">24</sys:Double>
+
+    <!-- Bewegung: App.xaml.cs setzt alles auf 0, wenn in Windows die Animationseffekte aus sind -->
+    <Duration x:Key="MotionFast">0:0:0.12</Duration>
+    <Duration x:Key="MotionBase">0:0:0.18</Duration>
+    <PopupAnimation x:Key="PopupMotion">Fade</PopupAnimation>
+
+    <!-- Symbole, die an mehreren Stellen vorkommen -->
+    <Geometry x:Key="IconClose">M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z</Geometry>
+    <Geometry x:Key="IconPlus">M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z</Geometry>
+    <Geometry x:Key="IconSearch">M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.49 4.49 0 0 1 9.5 14z</Geometry>
+    <Geometry x:Key="IconChevronDown">M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z</Geometry>
+    <Geometry x:Key="IconCheck">M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z</Geometry>
+    <Geometry x:Key="IconMore">M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z</Geometry>
+    <Geometry x:Key="IconHistory">M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z</Geometry>
+    <Geometry x:Key="IconDownload">M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z</Geometry>
+    <Geometry x:Key="IconShield">M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z</Geometry>
+    <Geometry x:Key="IconWarning">M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z</Geometry>
+
+    <BooleanToVisibilityConverter x:Key="BoolToVisConverter"/>
+</ResourceDictionary>
