@@ -83,11 +83,12 @@ Jede Komponente kennt die Zustände normal, Hover, gedrückt, Fokus und gesperrt
 
 ## Regeln für neue Oberflächen
 
-- **Tastatur:** Alles Klickbare ist ein `Button`, `RadioButton`, `CheckBox`, `<button>`, `<a>` oder `<input>`, nie ein `Border` oder `<div>` mit Klickereignis. Enter bestätigt, Esc schließt.
+- **Tastatur:** Alles Klickbare ist ein `Button`, `RadioButton`, `CheckBox`, `<button>`, `<a>` oder `<input>`, nie ein `Border` oder `<div>` mit Klickereignis. Enter bestätigt, Esc schließt. Ob gerade eine Webseite die Tastatur hat, sagt `PageHasFocus`; `IsKeyboardFocusWithin` ist an einer WebView auch dann falsch.
 - **Flyouts:** Fokus, Esc und Fokus-Rückgabe erledigt `MainWindow.Flyouts.cs`. Das Panel markiert höchstens das Startelement mit `c:Look.InitialFocus="True"`.
 - **Hinweise**, die von selbst erscheinen, nehmen nie den Fokus. F6 springt hinein, Esc schließt sie. Neue gehören in `Notices` (`MainWindow.Flyouts.cs`).
 - **Listen** sind ein einziger Tab-Stopp mit Pfeiltasten. Lässt sich ein Eintrag löschen, dann auch mit Entf; der Fokus geht zum Nachbarn.
 - **Namen:** Symbolknöpfe brauchen einen Tooltip, Felder `AutomationProperties.LabeledBy` bzw. `<label for>`. Klassen, die in einer `ItemsControl` stehen, überschreiben `ToString()` mit ihrem Namen, sonst liest der Screenreader den Typnamen vor.
+- **Schalter:** Umschalter, Auswahlknöpfe und Menüeinträge mit Haken reagieren auf `Checked`/`Unchecked`, nicht auf `Click`. Screenreader schalten um, ohne zu klicken.
 - **Größe:** Nichts Klickbares ist kleiner als 24 × 24 (`TargetMin`).
 - **Auswahl und Zustand** nie nur über Farbe zeigen: zusätzlich Häkchen, Rahmen, Symbol oder Text.
 - **Fehler** stehen als Text direkt am Feld, das Feld bekommt den Fokus. Kein Dialog, kein stilles Nichtstun.

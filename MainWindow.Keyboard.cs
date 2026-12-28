@@ -113,33 +113,13 @@ namespace EchoBrowser
         }
 
         /// <summary>
-        /// Drucken, Speichern und Quelltext gehören zuerst der Webseite, wenn sie den Fokus hat: Strg+P und Strg+S bekommt
-        /// sie vor dem Browser (Büro-Programme im Web), danach druckt bzw. speichert Chromium selbst. Strg+U unterstreicht
-        /// in Texteditoren – der Quelltext öffnet nur, wenn gerade kein Textfeld den Fokus hat.
+        /// Drucken und Quelltext gehören zuerst der Webseite, wenn sie den Fokus hat: Büro-Programme im Web drucken und
+        /// unterstreichen mit Strg+P und Strg+U selbst. Behandelt die Seite das Kürzel nicht, führt Chromium es aus – Echo
+        /// darf es dann nicht zusätzlich tun. Strg+S fehlt hier: Das führt WebView2 nicht aus, die Taste wäre sonst tot.
         /// </summary>
-        private bool LeaveToPage(string commandId)
-        {
-            if (ActiveTab?.WebView is not { IsKeyboardFocusWithin: true, CoreWebView2: { } core } || !NavigationPolicy.IsWebUrl(core.Source)) return false;
-            if (commandId is "print" or "savePage") return true;
-            if (commandId != "viewSource") return false;
-
-            _ = ViewSourceUnlessEditingAsync(core);
-            return true;
-        }
-
-        private async Task ViewSourceUnlessEditingAsync(Microsoft.Web.WebView2.Core.CoreWebView2 core)
-        {
-            // In einem eingebetteten Rahmen ist nicht zu erkennen, ob dort geschrieben wird – dann lieber nichts öffnen
-            const string Script = "(() => { const e = document.activeElement; return !!e && (e.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME|FRAME)$/.test(e.tagName)); })()";
-            try
-            {
-                if (await core.ExecuteScriptAsync(Script) == "false" && ActiveTab?.WebView?.CoreWebView2 == core) ViewPageSource();
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("Quelltext konnte nicht geöffnet werden", ex);
-            }
-        }
+        private bool LeaveToPage(string commandId) =>
+            commandId is "print" or "viewSource" &&
+            ActiveTab?.WebView is { CoreWebView2: { } core } webView && PageHasFocus(webView) && NavigationPolicy.IsWebUrl(core.Source);
 
         private void FocusAddressBar() => FocusWpfInput(txtUrl);
 
@@ -207,8 +187,22 @@ namespace EchoBrowser
                 ? source.Handle
                 : new System.Windows.Interop.WindowInteropHelper(this).Handle;
 
+        /// <summary>
+        /// Hat diese Webseite gerade die Tastatur? WPF allein weiß es nicht: Sobald Chromium den Fokus in sein eigenes
+        /// Fenster holt, ist <see cref="UIElement.IsKeyboardFocusWithin"/> wieder falsch. Deshalb auch Windows fragen.
+        /// </summary>
+        private static bool PageHasFocus(Microsoft.Web.WebView2.Wpf.WebView2? webView) =>
+            webView != null && (webView.IsKeyboardFocusWithin || IsChild(webView.Handle, GetFocus()));
+
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern IntPtr SetFocus(IntPtr hWnd);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr GetFocus();
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+        private static extern bool IsChild(IntPtr parent, IntPtr window);
 
         private void ToggleHistoryPopup(RoutedEventArgs e)
         {

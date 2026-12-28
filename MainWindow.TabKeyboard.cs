@@ -107,7 +107,7 @@ namespace EchoBrowser
         {
             // Geteilte Ansicht: Der Klick in die andere Seite hat den Tab gewechselt – der Fokus ist schon richtig. Jetzt
             // nachsehen, denn beim Wechsel per Tastatur setzt ihn ApplySplitLayout gleich selbst in die Seite.
-            if (ActiveTab?.WebView?.IsKeyboardFocusWithin == true) return;
+            if (PageHasFocus(ActiveTab?.WebView)) return;
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
                 if (ActiveTab == null || !IsThisWindowInUse || Keyboard.FocusedElement is TabStripItem || IsAnyFlyoutOpen) return;

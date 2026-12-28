@@ -157,6 +157,7 @@ namespace EchoBrowser
         {
             var target = flyout.ReturnFocus;
             flyout.ReturnFocus = null;
+            if (Tabs.Any(t => PageHasFocus(t.WebView))) return; // in die Webseite geklickt
 
             var focused = Keyboard.FocusedElement as Visual;
             bool isLost = focused == null || focused == this || (flyout.Popup.Child is { } root && (root == focused || root.IsAncestorOf(focused)));
@@ -263,7 +264,7 @@ namespace EchoBrowser
             if (IsFindBarOpen) panes.Add(new(() => findBar.IsKeyboardFocusWithin, () => FocusWpfInput(findBar.InputBox)));
             foreach (var tab in IsSplitShown ? new[] { _splitLeft, _splitRight } : new[] { ActiveTab })
             {
-                if (tab?.WebView is { } webView) panes.Add(new(() => webView.IsKeyboardFocusWithin, () => webView.Focus()));
+                if (tab?.WebView is { } webView) panes.Add(new(() => PageHasFocus(webView), () => webView.Focus()));
             }
 
             if (panes.Count == 0) return;

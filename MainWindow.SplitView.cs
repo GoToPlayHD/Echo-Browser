@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -152,7 +153,7 @@ namespace EchoBrowser
             if (shown)
             {
                 var other = ActiveTab == _splitLeft ? _splitRight : _splitLeft;
-                if (other?.WebView?.IsKeyboardFocusWithin == true) ActiveTab?.WebView?.Focus();
+                if (PageHasFocus(other?.WebView)) ActiveTab?.WebView?.Focus();
             }
 
             if (shown) btnSplitView.SetResourceReference(ForegroundProperty, "ShieldActiveBrush");
@@ -175,14 +176,17 @@ namespace EchoBrowser
         }
 
         /// <summary>
-        /// Klick in eine der beiden Seiten: sie wird zum aktiven Tab (Adressleiste folgt). Chromium meldet den
-        /// Fokus verzögert – nur werten, wenn die WebView den Tastaturfokus jetzt noch hat, sonst holt ein
-        /// veraltetes Ereignis die vorige Seite zurück.
+        /// Klick in eine der beiden Seiten: sie wird zum aktiven Tab (Adressleiste folgt). Chromium meldet den Fokus mal
+        /// verspätet, mal schon kurz bevor Windows ihn umgestellt hat. Deshalb nachfassen, aber nur werten, wenn die Seite
+        /// die Tastatur wirklich hat – sonst holt ein veraltetes Ereignis die vorige Seite zurück.
         /// </summary>
-        private void OnWebViewFocused(BrowserTab tab, WebView2 webView)
+        private async void OnWebViewFocused(BrowserTab tab, WebView2 webView)
         {
-            if (webView.IsKeyboardFocusWithin) CloseFlyoutsAfterPageClick();
-            if (IsSplitShown && IsInSplit(tab) && tab != ActiveTab && webView.IsKeyboardFocusWithin) SelectTab(tab);
+            for (int attempt = 0; attempt < 5 && !PageHasFocus(webView); attempt++) await Task.Delay(30);
+
+            if (tab.WebView != webView || !PageHasFocus(webView)) return;
+            CloseFlyoutsAfterPageClick();
+            if (IsSplitShown && IsInSplit(tab) && tab != ActiveTab) SelectTab(tab);
         }
 
         private void AttachSplitFocusEvents(BrowserTab tab, WebView2 webView)

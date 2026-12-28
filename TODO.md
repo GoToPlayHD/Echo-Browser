@@ -4,5 +4,6 @@
 - [ ] **Updates zusätzlich mit einem eigenen Schlüssel signieren**, der nicht bei GitHub liegt. Sonst kann, wer das GitHub-Konto übernimmt, Updates an alle verteilen.
 - [ ] **ARM64-Version.** Gebaut wird nur für x64.
 - [ ] **Übersicht aller gespeicherten Berechtigungen** in den Einstellungen. Bisher gibt es sie nur je Website über das Schild in der Adressleiste.
+- [ ] **Strg+S in Web-Programmen.** Echo öffnet immer seinen Speicherdialog, auch wenn die Seite selbst speichern könnte. WebView2 bietet keinen Weg, das zu erkennen.
 
 Bewusste Entscheidungen stehen in [docs/ENTSCHEIDUNGEN.md](docs/ENTSCHEIDUNGEN.md).
