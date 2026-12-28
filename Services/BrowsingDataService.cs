@@ -185,6 +185,7 @@ namespace EchoBrowser.Services
             ClearOwnHistory(since: null); // braucht WebView2 nicht – auch wenn dessen Prozess hängt, ist danach nichts mehr zu sehen
             var clearing = ReleaseAndClearAsync(releasePages);
             if (await Task.WhenAny(clearing, Task.Delay(timeout)) == clearing && await clearing) ClearPending();
+            else ClearOwnHistory(since: null); // was laufende Seiten in der Zwischenzeit noch eingetragen haben
         }
 
         private static async Task<bool> ReleaseAndClearAsync(Action releasePages)
@@ -204,9 +205,7 @@ namespace EchoBrowser.Services
             try
             {
                 releasePages();
-                if (controller != null) return await ClearAsync(OnExit, since: null, controller.CoreWebView2.Profile);
-                ClearOwnHistory(since: null);
-                return false;
+                return controller != null && await ClearAsync(OnExit, since: null, controller.CoreWebView2.Profile);
             }
             finally
             {

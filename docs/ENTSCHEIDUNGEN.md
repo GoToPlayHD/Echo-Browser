@@ -20,8 +20,11 @@ Grundannahme: Jede Website und jede Erweiterungsdatei kann bösartig sein.
 | Dateien, die etwas ausführen, fragen vor dem Öffnen nach und nennen die Quelle | Ein Klick auf eine Download-Zeile darf kein Programm starten |
 | Erweiterungen mit ungültiger Signatur (CRX3) werden abgelehnt. Pakete ohne prüfbare Signatur (CRX2, ZIP) lassen sich nur aus einer Datei und mit deutlicher Warnung installieren | Eigene Erweiterungen sollen möglich bleiben |
 | Automatisch zur Installation angeboten wird nur, was im Chrome Web Store angeklickt wurde | Von Googles Server kann jede Seite laden lassen |
+| Eine ausgeschaltete Erweiterung ist auch in Inkognito-Fenstern aus | WebView2 merkt sich das nur im normalen Profil; Echo führt deshalb selbst Buch |
+| Was über Echo installiert wurde, steht immer in der Liste der Erweiterungen | Den Namen bestimmt die Erweiterung selbst. Sie könnte sich sonst als Teil von Windows ausgeben und verstecken |
+| Eine Shield-Ausnahme gilt der Website, also sofort in allen ihren Tabs | Sonst zeigte jeder Tab etwas anderes |
 | Protokolle enthalten nur Hostnamen, nie ganze Adressen | Protokolle werden weitergegeben |
-| NuGet-Pakete sind mit Prüfsummen festgeschrieben, Aktionen im Release-Ablauf auf einen Commit. Der Schritt mit Schreibrechten führt keinen Code aus dem Projekt aus | Schutz der Lieferkette |
+| NuGet-Pakete sind mit Prüfsummen festgeschrieben, Aktionen im Release-Ablauf auf einen Commit. Die Schritte mit Schreibrechten führen keinen Code aus dem Projekt aus | Schutz der Lieferkette |
 | Zertifikatsfehler zeigt die Seite von WebView2 | Sie ist geprüft und kennt Fälle wie HSTS, bei denen es kein „Trotzdem weiter“ geben darf |
 
 ## Daten
@@ -30,9 +33,9 @@ Grundannahme: Jede Website und jede Erweiterungsdatei kann bösartig sein.
 |---|---|
 | Nicht lesbare Dateien werden nie überschrieben, beschädigte beiseitegelegt. Beides meldet Echo beim Start | Lesezeichen gehen sonst still verloren |
 | Eine Sicherung (`.bak`) gibt es nur für selbst angelegte Daten, nicht für Verlauf und Sitzung | Gelöschtes bliebe sonst in der Sicherung stehen |
-| „Beim Beenden löschen“ umfasst Verlauf, Website-Daten und Cache, nicht Passwörter und Berechtigungen | So steht es im Schalter. Unfertiges Löschen wird beim nächsten Start nachgeholt |
+| „Beim Beenden löschen“ umfasst Verlauf, Website-Daten und Cache, nicht Passwörter und Berechtigungen | So steht es im Schalter. Zuerst verschwinden Echos eigene Dateien, dann enden alle Seiten, dann folgt das Browser-Profil. Unfertiges Löschen wird beim nächsten Start nachgeholt |
 | Beim Neustart für ein Update bleiben die Tabs auch dann erhalten | Der Nutzer beendet Echo dabei nicht |
-| Echo fragt selbst „Seite verlassen?“ | Beim Schließen eines Tabs zeigt WebView2 diese Frage nicht. Gefragt wird nur, wenn der Nutzer auf der Seite etwas getan hat; antwortet sie nicht in 0,5 s, wird geschlossen |
+| Echo fragt selbst „Seite verlassen?“ | Beim Schließen eines Tabs zeigt WebView2 diese Frage nicht. Gefragt wird nur, wenn der Nutzer auf der Seite etwas getan hat; antwortet sie nicht in 0,5 s, wird geschlossen. Schlafende Seiten weckt Echo dafür kurz auf. Beim Einschlafen selbst fragt es nicht: Viele Seiten räumen dann schon auf, obwohl sie offen bleiben |
 | Der Verlauf behält 5000 Einträge | Schnelle Vorschläge und kleine Datei |
 | „Zurücksetzen“ lässt Lesezeichen, Kacheln, Erweiterungen und Sprache stehen | Es geht um Einstellungen, nicht um eigene Daten |
 | Bricht eine Verbindung ab, läuft der Download unter demselben Eintrag weiter | WebView2 meldet jeden der bis zu fünf Neuversuche wie einen neuen Download |
@@ -47,7 +50,7 @@ Grundannahme: Jede Website und jede Erweiterungsdatei kann bösartig sein.
 | Pfeiltasten in der Tab-Leiste bewegen nur den Fokus, Enter wechselt | Jeder Wechsel würde sonst schlafende Tabs laden |
 | F6 springt zuerst zu einem neuen Hinweis, dann reihum durch die Bereiche | Sonst wäre „Rückgängig“ mit der Tastatur kaum zu erreichen |
 | Eine Seite, die nicht reagiert, meldet ein Hinweis statt eines Dialogs | Die übrigen Tabs bleiben bedienbar |
-| Strg+P, Strg+S und Strg+U darf eine Seite zuerst behandeln; Strg+T, Strg+K, Strg+D und ähnliche gehören Echo | Web-Programme brauchen Drucken und Speichern, der Nutzer braucht verlässliche Browser-Kürzel |
+| Strg+P und Strg+U darf eine Seite zuerst behandeln; Strg+S, Strg+T, Strg+K, Strg+D und ähnliche gehören Echo | Web-Programme drucken und unterstreichen damit, der Nutzer braucht verlässliche Browser-Kürzel. Strg+S führt WebView2 nicht selbst aus und meldet nicht, ob die Seite es behandelt hat |
 | Echo zeichnet das Fenstermenü selbst | Mit Mica muss das von Windows abgeschaltet sein |
 | Beim ersten Start gilt die Sprache von Windows, sonst Englisch | |
 
