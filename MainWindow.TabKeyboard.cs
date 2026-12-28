@@ -1,4 +1,5 @@
 using System;
+using System.Windows.Interop;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls.Primitives;
@@ -54,7 +55,7 @@ namespace EchoBrowser
             }
         }
 
-        private void CloseTabFromKeyboard(TabStripItem element, BrowserTab tab)
+        private async void CloseTabFromKeyboard(TabStripItem element, BrowserTab tab)
         {
             var items = VisibleTabItems.VisibleItems.ToList();
             int index = items.IndexOf(element);
@@ -64,11 +65,17 @@ namespace EchoBrowser
             void OnChanged(object? s, System.Collections.Specialized.NotifyCollectionChangedEventArgs args)
             {
                 if (Tabs.Contains(tab)) return;
-                Tabs.CollectionChanged -= OnChanged;
                 if (neighbour != null) FocusStripItem(neighbour);
             }
             Tabs.CollectionChanged += OnChanged;
-            RequestCloseTab(tab);
+            try
+            {
+                await CloseTabsAsync(new[] { tab });
+            }
+            finally
+            {
+                Tabs.CollectionChanged -= OnChanged; // der Nutzer ist geblieben
+            }
         }
 
         /// <summary>
@@ -100,9 +107,16 @@ namespace EchoBrowser
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
-                if (ActiveTab == null || !IsActive || Keyboard.FocusedElement is TabStripItem || IsAnyFlyoutOpen) return;
-                if (IsStartPage(ActiveTab.Url)) FocusAddressBar();
-                else ActiveTab.WebView?.Focus();
+                if (ActiveTab == null || !IsThisWindowInUse || Keyboard.FocusedElement is TabStripItem || IsAnyFlyoutOpen) return;
+                // Geteilte Ansicht: Der Klick in die andere Seite hat den Tab gewechselt – der Fokus ist schon richtig
+                if (ActiveTab.WebView?.IsKeyboardFocusWithin == true) return;
+                if (IsStartPage(ActiveTab.Url))
+                {
+                    FocusAddressBar();
+                    return;
+                }
+                if (!IsActive) SetFocus(new WindowInteropHelper(this).Handle);
+                ActiveTab.WebView?.Focus();
             });
         }
     }

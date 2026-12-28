@@ -211,8 +211,8 @@ namespace EchoBrowser.Views
         // Grenzen wie in Chrome (Inhalt ohne Kopfzeile)
         private const double MinContentWidth = 160, MinContentHeight = 60, MaxContentWidth = 800, MaxContentHeight = 600;
 
-        /// <summary>Kopfzeile, Rahmen und Schattenrand um den Inhalt (siehe XAML: Margin 10, Rahmen 1, Kopf 38).</summary>
-        private const double FrameWidth = 22, FrameHeight = 22 + 38;
+        /// <summary>Kopfzeile, Fuß, Rahmen und Schattenrand um den Inhalt (siehe XAML: Margin 10, Rahmen 1, Kopf 38, Fuß 14).</summary>
+        private const double FrameWidth = 22, FrameHeight = 22 + 38 + 14;
 
         private FrameworkElement? _anchor;
         private bool _sizingByCode;

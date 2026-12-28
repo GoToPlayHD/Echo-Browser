@@ -686,7 +686,8 @@
                         <Button x:Name="btnShield"
                                 Style="{StaticResource IconButtonStyle}"
                                 Height="28"
-                                MinWidth="30"
+                                Width="Auto"
+                                MinWidth="32"
                                 Padding="6,0"
                                 Margin="3,0,2,0"
                                 Click="BtnShield_Click"
@@ -1092,6 +1093,7 @@
                                 <!-- Tab-Zeile -->
                                 <DataTemplate DataType="{x:Type models:BrowserTab}">
                                     <controls:TabStripItem x:Name="vTab" Height="34" Margin="6,1" CornerRadius="{StaticResource RadiusMd}" Cursor="Hand" Background="Transparent"
+                                            BorderThickness="1" BorderBrush="Transparent"
                                             FocusVisualStyle="{StaticResource EchoFocusVisualInside}"
                                             KeyboardNavigation.IsTabStop="{Binding IsActive}"
                                             IsSelected="{Binding IsActive}"
@@ -1183,6 +1185,8 @@
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
                                             <Setter TargetName="vTab" Property="Background" Value="{DynamicResource TabActiveBackgroundBrush}"/>
+                                            <!-- Nur mit einem Windows-Kontrastdesign sichtbar: Dort haben alle Tabs dieselbe Fläche und Schriftfarbe -->
+                                            <Setter TargetName="vTab" Property="BorderBrush" Value="{DynamicResource SelectionEdgeBrush}"/>
                                             <Setter TargetName="vTitle" Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                                             <Setter TargetName="vClose" Property="Visibility" Value="Visible"/>
                                         </DataTrigger>

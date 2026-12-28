@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -96,12 +97,15 @@ namespace EchoBrowser
                 flyout.OpenWithoutFocus = false;
                 if (takeFocus) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => FocusInto(popup));
             };
-            popup.Closed += (s, e) =>
-            {
-                flyout.ClosedByPressOnOpener = Mouse.LeftButton == MouseButtonState.Pressed && popup.PlacementTarget is { } opener &&
+            popup.Closed += (s, e) => ReturnFocusFrom(flyout);
+
+            // Nicht erst in Closed: Das kommt nach dem Ausblenden, ein normaler Klick ist dann schon vorbei
+            var isOpen = DependencyPropertyDescriptor.FromProperty(Popup.IsOpenProperty, typeof(Popup));
+            void OnIsOpenChanged(object? s, EventArgs e) =>
+                flyout.ClosedByPressOnOpener = !popup.IsOpen && Mouse.LeftButton == MouseButtonState.Pressed && popup.PlacementTarget is { } opener &&
                     new Rect(opener.RenderSize).Contains(Mouse.GetPosition(opener));
-                ReturnFocusFrom(flyout);
-            };
+            isOpen.AddValueChanged(popup, OnIsOpenChanged);
+            Closed += (s, e) => isOpen.RemoveValueChanged(popup, OnIsOpenChanged); // hielte das Fenster sonst für immer im Speicher
             KeepKeyboardInPopup(popup);
 
             if (popup.Child is not FrameworkElement root) return;
@@ -296,6 +300,14 @@ namespace EchoBrowser
             popupPageNotice.IsOpen = false;
             HideToast();
         }
+
+        /// <summary>
+        /// Dieses Fenster oder eines seiner Popups ist aktiv. Ein Flyout bleibt es beim Ausblenden noch kurz; ein Dialog
+        /// oder Erweiterungs-Popup darüber zählt nicht.
+        /// </summary>
+        private bool IsThisWindowInUse => IsActive ||
+            (GetAncestor(GetActiveWindow(), RootOwner) == new WindowInteropHelper(this).Handle &&
+             !Application.Current.Windows.OfType<Window>().Any(w => w != this && w.IsActive));
 
         private const uint RootOwner = 3;
 
