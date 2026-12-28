@@ -13,7 +13,7 @@ Echo sieht aus wie ein Gerät aus gebürstetem Silber und Anthrazit: ruhige, dun
 
 Feste Farben, Schriftgrößen, Radien und Dauern gehören nicht in Fenster, Panels oder Seiten. Eine Farbe im Code setzen: `element.SetResourceReference(…, "…Brush")` statt `FindResource`, sonst bleibt nach einem Designwechsel die alte Farbe stehen.
 
-Designs: Silber & Anthrazit (Standard, dunkel), Midnight OLED (dunkel), Cobalt Slate (dunkel), Titanium Light (hell), dazu »Wie Windows« und die Kontrastdesigns von Windows. Eine eigene Akzentfarbe wird so weit aufgehellt oder abgedunkelt, bis sie lesbar ist.
+Designs: Silber & Anthrazit (Standard, dunkel), Midnight OLED (dunkel), Cobalt Slate (dunkel), Titanium Light (hell), dazu „Wie Windows“ und die Kontrastdesigns von Windows. Eine eigene Akzentfarbe wird so weit aufgehellt oder abgedunkelt, bis sie lesbar ist.
 
 ## Drei Erkennungszeichen
 
@@ -49,9 +49,13 @@ Designs: Silber & Anthrazit (Standard, dunkel), Midnight OLED (dunkel), Cobalt S
 | Überschrift | `FontSizeHeadline` 20 | `--echo-size-headline` 22 |
 | Große Anzeige | `FontSizeDisplay` 28 | `--echo-size-display` 30 |
 
-Radien: `RadiusSm` 4 Kleinteile, `RadiusMd` 6 Knöpfe und Zeilen, `RadiusLg` 10 Karten und Flyouts, `RadiusXl` 12 Dialoge, `RadiusPill` Suchfelder und Chips. Abstände in Vierer-Schritten.
+Radien: `RadiusSm` 4 Kleinteile, `RadiusMd` 6 Knöpfe und Zeilen, `RadiusLg` 10 Karten und Flyouts, `RadiusXl` 12 Dialoge, `RadiusPill` Suchfelder und Chips, `RadiusTab` nur Tabs.
 
-Bewegung: `MotionFast` 120 ms für Hover, `MotionBase` 180 ms für Öffnen und Umschalten. Sind in Windows die Animationseffekte aus, sind beide 0; die Seiten benutzen `prefers-reduced-motion`.
+Innenabstand: `PaddingControl` Knöpfe, `PaddingRow` Listenzeilen, `PaddingCard` 16 Flyouts, `PaddingDialog` 24 Dialoge. Übrige Abstände in Vierer-Schritten. Höhen: `ControlHeight` 32, in Zeilen `ControlHeightSm` 26.
+
+Bewegung: `MotionFast` 120 ms für Hover, `MotionBase` 180 ms für Öffnen und Umschalten, `PopupMotion` für Popups, `MotionSpin` für Ladekreise. Sind in Windows die Animationseffekte aus, sind Dauern 0 und Ladekreise stehen; die Seiten benutzen `prefers-reduced-motion`.
+
+Symbole: `Icon…` in `Tokens.xaml`, einfarbig, 24er-Raster. Ein Symbol, das zweimal vorkommt, gehört dorthin.
 
 ## Komponenten
 
@@ -69,6 +73,9 @@ Bewegung: `MotionFast` 120 ms für Hover, `MotionBase` 180 ms für Öffnen und U
 | `ModernToggleSwitch` | `.switch` | Schalter |
 | `RadioButton` | `.choice` | Auswahlkarte |
 | `FlyoutCardStyle` | `.card`, `.dialog` | erhabene Fläche |
+| `ContextMenu`, `MenuItem` (Standard) | – | Menüs; Kürzel stehen in `InputGestureText`, die Symbolspalte erscheint nur, wenn ein Eintrag sie braucht |
+| `c:TabStrip`, `c:TabStripItem` | – | Tab-Leiste: ein Tab-Stopp, Pfeiltasten, Screenreader-Rollen |
+| `PermissionPrompt`, `PageNotice`, `popupToast` | – | Hinweise, die von selbst erscheinen |
 | `PanelTitleStyle`, `HeadlineStyle`, `BodyTextStyle`, `SecondaryTextStyle`, `CaptionTextStyle` | `h1`–`h3` | Text |
 | `ErrorTextStyle`, `EmptyStateTextStyle` | `.field-error` | Fehler am Feld, Leerzustand |
 
@@ -78,10 +85,18 @@ Jede Komponente kennt die Zustände normal, Hover, gedrückt, Fokus und gesperrt
 
 - **Tastatur:** Alles Klickbare ist ein `Button`, `RadioButton`, `CheckBox`, `<button>`, `<a>` oder `<input>`, nie ein `Border` oder `<div>` mit Klickereignis. Enter bestätigt, Esc schließt.
 - **Flyouts:** Fokus, Esc und Fokus-Rückgabe erledigt `MainWindow.Flyouts.cs`. Das Panel markiert höchstens das Startelement mit `c:Look.InitialFocus="True"`.
-- **Namen:** Symbolknöpfe brauchen einen Tooltip, Felder `AutomationProperties.LabeledBy` bzw. `<label for>`.
+- **Hinweise**, die von selbst erscheinen, nehmen nie den Fokus. F6 springt hinein, Esc schließt sie. Neue gehören in `Notices` (`MainWindow.Flyouts.cs`).
+- **Listen** sind ein einziger Tab-Stopp mit Pfeiltasten. Lässt sich ein Eintrag löschen, dann auch mit Entf; der Fokus geht zum Nachbarn.
+- **Namen:** Symbolknöpfe brauchen einen Tooltip, Felder `AutomationProperties.LabeledBy` bzw. `<label for>`. Klassen, die in einer `ItemsControl` stehen, überschreiben `ToString()` mit ihrem Namen, sonst liest der Screenreader den Typnamen vor.
 - **Größe:** Nichts Klickbares ist kleiner als 24 × 24 (`TargetMin`).
 - **Auswahl und Zustand** nie nur über Farbe zeigen: zusätzlich Häkchen, Rahmen, Symbol oder Text.
 - **Fehler** stehen als Text direkt am Feld, das Feld bekommt den Fokus. Kein Dialog, kein stilles Nichtstun.
 - **Leerzustände** sagen, was hier erscheinen wird, und bieten den nächsten Schritt an.
-- **Löschen:** Lieber sofort ausführen und »Rückgängig« anbieten. Rückfrage nur, wenn es kein Zurück gibt.
-- **Texte** stehen in `Localization/*.json`, in allen vier Sprachen.
+- **Löschen:** Lieber sofort ausführen und „Rückgängig“ anbieten. Rückfrage nur, wenn es kein Zurück gibt; dann `isDestructive: true` (roter Knopf, „Abbrechen“ vorausgewählt).
+- **Texte** stehen in `Localization/*.json`, in allen vier Sprachen. Anführungszeichen: deutsch „…“, englisch “…”, französisch « … », spanisch «…».
+
+## Was die Tests bewachen
+
+- `ThemePaletteTests`: Kontraste aller Designs und eigener Akzentfarben
+- `Views_HaveNoOwnColorsOrFontSizes`: keine festen Farben oder Schriftgrößen in Fenstern und Panels
+- `EveryTextUsedInTheCode_Exists` und die Sprachtests: jeder benutzte Text ist da, in allen Sprachen, mit denselben Platzhaltern

@@ -46,6 +46,9 @@
 - **Einstellungsseite** (`echo://settings`) für Startverhalten, Suche, Design, Datenschutz, Downloads und Tabs
 - **Themes**: Silber & Anthrazit, Midnight OLED, Titanium Light, Cobalt Slate und „System“ (folgt Windows hell/dunkel) –
   plus frei wählbare Akzentfarbe; Start- und Einstellungsseite passen sich an, unter Windows 11 mit Mica-Effekt
+- **Barrierearm**: komplett mit der Tastatur bedienbar, Namen und Rollen für Screenreader, geprüfte Kontraste,
+  folgt den Kontrastdesigns und der Einstellung „Animationseffekte“ von Windows
+- **Rückgängig** statt Rückfrage beim Löschen von Lesezeichen, Gruppen und Kacheln
 - **Anpassbare Symbolleiste** – Schaltflächen per Rechtsklick ein- und ausblenden
 - **Mehrsprachig**: Deutsch, Englisch, Französisch und Spanisch; Sprachwechsel ohne Neustart
 
@@ -53,7 +56,7 @@
 
 | | |
 |---|---|
-| Betriebssystem | Windows 10 oder 11 (x64 / ARM64) |
+| Betriebssystem | Windows 10 oder 11, x64 (ARM64-Geräte nur über die x64-Emulation von Windows 11, nicht getestet) |
 | .NET | [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (zum Bauen). Das fertige Setup bringt .NET mit |
 | WebView2 | [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) – unter Windows 11 bereits vorinstalliert |
 
@@ -71,18 +74,23 @@ Nur bauen (die EXE liegt danach unter `bin/Debug/net10.0-windows/EchoBrowser.exe
 dotnet build
 ```
 
-Release-Version als eigenständige EXE veröffentlichen:
+Release-Version veröffentlichen, mit enthaltenem .NET wie im Setup:
 
 ```bash
-dotnet publish -c Release -r win-x64 --self-contained false
+dotnet publish EchoBrowser.csproj -c Release -r win-x64 --self-contained true
 ```
 
-Alternativ kann `EchoBrowser.csproj` direkt in Visual Studio 2022 oder JetBrains Rider geöffnet werden.
+Setup und Updates baut der Ablauf `.github/workflows/release.yml`, sobald ein Tag `v<Version>` gepusht wird.
+
+Alternativ kann `EchoBrowser.csproj` direkt in Visual Studio 2026 oder JetBrains Rider geöffnet werden.
+
+Die Versionen aller Pakete stehen mit Prüfsummen in `packages.lock.json`. Nach einer Änderung der Pakete
+einmal `dotnet restore --force-evaluate` ausführen und die Datei mit einchecken.
 
 ## Tests
 
-Automatische Tests (xUnit) liegen in `tests/EchoBrowser.Tests` und prüfen u. a. den Schutz der Host-Bridge,
-das Einlesen der Blockliste, die Sprachdateien (alle Sprachen vollständig, Platzhalter korrekt) und die Hilfsfunktionen.
+Automatische Tests (xUnit) liegen in `tests/EchoBrowser.Tests` und prüfen u. a. den Schutz der Host-Bridge, Adressen und
+Erweiterungspakete, das Speichern der Nutzerdaten, die Farbkontraste, die Sprachdateien und die Hilfsfunktionen.
 
 ```bash
 dotnet test tests/EchoBrowser.Tests
@@ -103,9 +111,15 @@ $env:ECHO_USER_DATA_DIR = "$env:TEMP\echo-dev"; dotnet run
 | `Strg+T` / `Strg+W` | Neuer Tab / Tab schließen |
 | `Strg+Umschalt+T` | Geschlossenen Tab wieder öffnen |
 | `Strg+Tab` / `Strg+Umschalt+Tab` | Nächster / vorheriger Tab |
+| `Strg+Umschalt+Bild ab` / `Bild auf` | Tab nach rechts / links verschieben |
+| `Strg+Umschalt+W` | Fenster schließen |
 | `Strg+1` … `Strg+8` / `Strg+9` | Zu Tab 1–8 / zum letzten Tab |
 | `Strg+N` / `Strg+Umschalt+N` | Neues Fenster / Neues Inkognito-Fenster |
-| `Strg+L` / `Alt+D` / `F6` | Adressleiste fokussieren |
+| `Strg+L` / `Alt+D` | Adressleiste fokussieren |
+| `F6` / `Umschalt+F6` | Nächster / vorheriger Bereich: Hinweise, Adressleiste, Lesezeichen, Seitenleiste, Tabs, Seite |
+| Pfeiltasten, `Pos1` / `Ende` | In Tab-Leiste, Lesezeichen und Menüs bewegen; `Enter` öffnet, `Entf` schließt bzw. löscht |
+| Menütaste / `Umschalt+F10` | Kontextmenü von Tab, Gruppe oder Lesezeichen |
+| `F10` / `Alt+Leertaste` | Hauptmenü / Fenstermenü |
 | `Alt+Enter` / `Strg+Enter` (Adressleiste) | In neuem Tab öffnen / `www.` und `.com` ergänzen |
 | `Umschalt+Entf` (Vorschlag) | Eintrag aus dem Verlauf löschen |
 | `Strg+R` / `F5` / `Strg+F5` | Neu laden / ohne Cache neu laden |
@@ -117,7 +131,7 @@ $env:ECHO_USER_DATA_DIR = "$env:TEMP\echo-dev"; dotnet run
 | `Strg+D` | Seite als Lesezeichen speichern |
 | `Strg+Umschalt+B` | Lesezeichenleiste ein-/ausblenden |
 | `Strg+J` / `Strg+H` | Downloads / Verlauf |
-| `Strg+,` / `Strg+Umschalt+Entf` | Einstellungen |
+| `Strg+,` / `Strg+Umschalt+Entf` | Einstellungen / Browserdaten löschen |
 | `F12` / `Strg+Umschalt+I` | Entwicklertools |
 
 ## Projektstruktur
@@ -139,7 +153,8 @@ $env:ECHO_USER_DATA_DIR = "$env:TEMP\echo-dev"; dotnet run
 │   ├── LocalizationService    Übersetzungen (siehe unten)
 │   └── …                      Einstellungen, Verlauf, Lesezeichen, Themes, AtomicFile
 ├── Views/                     Weitere Fenster (Dialoge, Sprachauswahl, Erweiterungs-Popup)
-├── Themes/                    Farben & Styles
+├── Themes/                    Design-Tokens und Komponenten (siehe docs/DESIGN.md)
+├── InternalPages/             HTML und CSS der internen Seiten
 ├── Localization/              Sprachdateien (de.json, en.json, …)
 └── tests/EchoBrowser.Tests/    Automatische Tests
 ```
@@ -167,5 +182,6 @@ in der Sprachauswahl (`Views/LanguageSetupWindow`) sowie auf der Einstellungssei
 
 ## Mitwirken
 
-Offene Punkte und erledigte Änderungen stehen in [TODO.md](TODO.md).
+Offene Punkte stehen in [TODO.md](TODO.md), die Gestaltungsregeln in [docs/DESIGN.md](docs/DESIGN.md) und die
+Gründe hinter Sicherheits- und Bedienentscheidungen in [docs/ENTSCHEIDUNGEN.md](docs/ENTSCHEIDUNGEN.md).
 Änderungen bitte über einen eigenen Branch und Pull Request einreichen.

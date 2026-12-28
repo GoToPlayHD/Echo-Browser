@@ -62,7 +62,7 @@ public class LocalizationServiceTests : IDisposable
     public void Format_InsertsArguments()
     {
         LocalizationService.Instance.SetLanguage("en");
-        Assert.Equal("Add 'uBlock Origin'?", Tr.Format("Ext_InstallHeadline", "uBlock Origin"));
+        Assert.Equal("Add “uBlock Origin”?", Tr.Format("Ext_InstallHeadline", "uBlock Origin"));
     }
 
     [Fact]

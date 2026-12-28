@@ -118,7 +118,7 @@
   "Ext_UpdatePending": "Les mises à jour de {0} extension(s) seront installées au prochain démarrage d'Echo.",
   "Ext_UpdateNeedsConsent": "{0} mise(s) à jour nécessite(nt) de nouvelles autorisations – cliquez sur « Rechercher des mises à jour » pour les examiner.",
   "Ext_UpdateFailed": "Échec de la recherche de mises à jour : {0}",
-  "Ext_UpdateConsentHeadline": "'{0}' demande de nouvelles autorisations",
+  "Ext_UpdateConsentHeadline": "« {0} » demande de nouvelles autorisations",
   "Ext_UpdateConsentMessage": "La version {0} nécessite des autorisations supplémentaires. Sans votre accord, la version actuelle reste installée.",
   "Ext_UpdateAllow": "Autoriser la mise à jour",
   "Ext_UpdateLater": "Pas maintenant",
