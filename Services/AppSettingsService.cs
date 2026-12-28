@@ -28,6 +28,12 @@ namespace EchoBrowser.Services
             SettingChanged?.Invoke(key);
         }
 
+        /// <summary>Nach dem Zurücksetzen: Alle Fenster wenden jede Einstellung neu an.</summary>
+        public void AllChanged()
+        {
+            foreach (var property in typeof(AppSettings).GetProperties()) SettingChanged?.Invoke(property.Name);
+        }
+
         private AppSettingsService()
         {
             _file = new DataFile(AppPaths.File("settings.json"), keepBackup: true);
@@ -82,6 +88,7 @@ namespace EchoBrowser.Services
                 HasCompletedFirstRunLanguageSetup = old.HasCompletedFirstRunLanguageSetup,
                 StartpageShortcuts = old.StartpageShortcuts.Count > 0 ? old.StartpageShortcuts : DefaultShortcuts(),
                 PinnedExtensionIds = old.PinnedExtensionIds,
+                DisabledExtensionIds = old.DisabledExtensionIds,
                 KeepOpenExtensionPopupIds = old.KeepOpenExtensionPopupIds,
                 WhitelistedShieldDomains = old.WhitelistedShieldDomains,
                 PopupAllowedDomains = old.PopupAllowedDomains

@@ -73,6 +73,8 @@ namespace EchoBrowser.Models
 
         // 8. Extensions
         public List<string> PinnedExtensionIds { get; set; } = new();
+        /// <summary>Vom Nutzer ausgeschaltete Erweiterungen (siehe ExtensionService.RememberEnabled).</summary>
+        public List<string> DisabledExtensionIds { get; set; } = new();
         /// <summary>Lesezeichenleiste gesperrt: Lesezeichen und Gruppen lassen sich nicht verschieben.</summary>
         public bool IsBookmarksBarLocked { get; set; } = false;
         /// <summary>Erweiterungen, deren Popup angeheftet ist (bleibt offen, wenn man woanders hinklickt).</summary>

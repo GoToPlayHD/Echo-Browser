@@ -115,6 +115,12 @@ namespace EchoBrowser.Services
         }
 
         /// <summary>
+        /// Eigene Startadresse: Wie in der Adressleiste gilt »example.com« oder »localhost:3000« auch ohne »https://«.
+        /// </summary>
+        public static string NormalizeStartupUrl(string? input) =>
+            string.IsNullOrWhiteSpace(input) ? "" : ToNavigableUrl(input) ?? NormalizeUserUrl(input);
+
+        /// <summary>
         /// Adresse aus einem Lesezeichen-/Favoriten-Formular: lokale Pfade ("C:\Seite.html", "\\server\freigabe")
         /// werden zu file:-Adressen, Adressen mit eigenem Schema (file:, echo:, about: …) bleiben unverändert,
         /// alles andere bekommt "https://". Ein vorbelegtes "https://" vor einem eingefügten Pfad wird entfernt.

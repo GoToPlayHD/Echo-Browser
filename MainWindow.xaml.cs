@@ -276,6 +276,8 @@ namespace EchoBrowser
                 UpdateNavigationControls();
                 CheckBookmarkStatus();
                 UpdateShieldUi();
+                var update = UpdateService.Instance;
+                UpdateUiForUpdateStatus(update.Status, update.StatusMessage, update.DownloadProgress, update.AvailableVersion);
                 MainWindow_StateChanged(this, EventArgs.Empty); // Name des Maximieren-Knopfs
                 if (ActiveTab != null)
                 {

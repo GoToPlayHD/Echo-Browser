@@ -25,11 +25,11 @@ namespace EchoBrowser
         {
             if (tab.WebView?.CoreWebView2 == null || !InternalPages.IsInternalUrl(tab.Url)) return;
 
-            if (tab.Url == StartPageService.StartPageUrl)
+            if (IsStartPage(tab.Url))
             {
                 tab.Title = Tr.Get(_isIncognito ? "Tab_NewTabIncognito" : "Tab_NewTab");
             }
-            else if (tab.Url == SettingsPageService.SettingsPageUrl)
+            else if (InternalPages.Is(tab.Url, InternalPages.Settings)) // auch an einem Bereich geöffnet (echo://settings#…)
             {
                 tab.Title = Tr.Get("Tab_Settings");
             }
@@ -133,7 +133,7 @@ namespace EchoBrowser
             }
             else if (StartupUrls.Count == 0 && settings.StartupBehavior == "custom_url" && !string.IsNullOrWhiteSpace(settings.CustomStartupUrl))
             {
-                AddNewTab(settings.CustomStartupUrl);
+                AddNewTab(UrlHelper.NormalizeStartupUrl(settings.CustomStartupUrl));
             }
         }
 

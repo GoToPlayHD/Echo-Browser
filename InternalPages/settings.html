@@ -1188,6 +1188,11 @@
             showToast({{js:Settings_Saved}});
         };
 
+        // Die übrigen Werte kommen über onSettingUpdatedFromHost
+        window.onSettingsReset = function(backgroundStatus) {
+            byId('backgroundDesc').textContent = backgroundStatus;
+        };
+
         window.onBookmarksImported = showToast;
         window.onBookmarksExported = showToast;
 

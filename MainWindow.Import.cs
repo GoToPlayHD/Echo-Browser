@@ -112,6 +112,13 @@ namespace EchoBrowser
             settings.StartpageBackgroundPath = path;
             AppSettingsService.Instance.Save();
 
+            RefreshStartPages();
+            await ctx.CallPageAsync("onStartBackgroundChanged", SettingsPageService.StartBackgroundStatus(settings));
+        }
+
+        /// <summary>Offene Startseiten in allen Fenstern neu erzeugen.</summary>
+        private static void RefreshStartPages()
+        {
             foreach (var window in System.Windows.Application.Current.Windows.OfType<MainWindow>())
             {
                 foreach (var tab in window.Tabs.Where(t => IsStartPage(t.Url)))
@@ -119,8 +126,6 @@ namespace EchoBrowser
                     window.RefreshInternalPage(tab);
                 }
             }
-
-            await ctx.CallPageAsync("onStartBackgroundChanged", SettingsPageService.StartBackgroundStatus(settings));
         }
 
         private async System.Threading.Tasks.Task OnExportBookmarksMessage(WebMessageContext ctx)

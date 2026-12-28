@@ -77,7 +77,9 @@ namespace EchoBrowser.Services
         public const string DefaultUpdateUrl = "https://github.com/GoToPlayHD/Echo-Browser";
 
         public UpdateStatus Status { get; private set; } = UpdateStatus.Idle;
-        public string StatusMessage { get; private set; } = string.Empty;
+        /// <summary>Als Funktion gemerkt: Nach einem Sprachwechsel steht der Status in der neuen Sprache da.</summary>
+        private Func<string> _statusText = () => Tr.Get("Update_Idle");
+        public string StatusMessage => _statusText();
         public int DownloadProgress { get; private set; } = 0;
         public string? AvailableVersion { get; private set; }
         public string? LastError { get; private set; }
@@ -87,11 +89,7 @@ namespace EchoBrowser.Services
 
         public event EventHandler<UpdateStatusEventArgs>? StatusChanged;
 
-        private UpdateService()
-        {
-            // Initialen Status setzen
-            StatusMessage = Tr.Get("Update_Idle");
-        }
+        private UpdateService() { }
 
         private string? _cachedCurrentVersion;
         private bool? _cachedIsInstalled;
@@ -210,7 +208,7 @@ namespace EchoBrowser.Services
             try
             {
                 Status = UpdateStatus.Checking;
-                StatusMessage = Tr.Get("Update_Checking");
+                _statusText = () => Tr.Get("Update_Checking");
                 DownloadProgress = 0;
                 NotifyStatusChanged();
 
@@ -220,7 +218,7 @@ namespace EchoBrowser.Services
                 if (!mgr.IsInstalled)
                 {
                     Status = UpdateStatus.NotInstalled;
-                    StatusMessage = Tr.Get("Update_DevMode");
+                    _statusText = () => Tr.Get("Update_DevMode");
                     NotifyStatusChanged();
                     return new UpdateCheckResult(false, UpdateStatus.NotInstalled, StatusMessage);
                 }
@@ -232,7 +230,7 @@ namespace EchoBrowser.Services
                 if (updateInfo == null)
                 {
                     Status = UpdateStatus.UpToDate;
-                    StatusMessage = Tr.Format("Update_UpToDate", CurrentVersion);
+                    _statusText = () => Tr.Format("Update_UpToDate", CurrentVersion);
                     NotifyStatusChanged();
                     return new UpdateCheckResult(true, UpdateStatus.UpToDate, StatusMessage);
                 }
@@ -241,13 +239,13 @@ namespace EchoBrowser.Services
                 _pendingUpdate = updateInfo;
                 AvailableVersion = updateInfo.TargetFullRelease.Version.ToString();
                 Status = UpdateStatus.UpdateAvailable;
-                StatusMessage = Tr.Format("Update_Available", AvailableVersion);
+                _statusText = () => Tr.Format("Update_Available", AvailableVersion);
                 NotifyStatusChanged();
 
                 // 3. Automatischer Download von Delta-Patches (Velopack nutzt automatisch Deltas, falls vorhanden)
                 Status = UpdateStatus.Downloading;
                 DownloadProgress = 0;
-                StatusMessage = Tr.Format("Update_Downloading", AvailableVersion);
+                _statusText = () => Tr.Format("Update_Downloading", AvailableVersion);
                 NotifyStatusChanged();
 
                 _downloadCts?.Dispose();
@@ -264,7 +262,7 @@ namespace EchoBrowser.Services
                         lastReportedProgress = progress;
                         lastReportedTime = now;
                         DownloadProgress = progress;
-                        StatusMessage = Tr.Format("Update_DownloadingPercent", AvailableVersion, progress);
+                        _statusText = () => Tr.Format("Update_DownloadingPercent", AvailableVersion, progress);
                         NotifyStatusChanged();
                     }
                 }, _downloadCts.Token).ConfigureAwait(false);
@@ -273,7 +271,7 @@ namespace EchoBrowser.Services
                 // Hinweis: WaitExitThenApplyUpdates wird nicht sofort gerufen, da Velopack einen 60-Sekunden-Timeout hat.
                 // Stattdessen wird es bei App.Exit (ApplyPendingUpdateOnExit) oder bei manuellem Neustart angewendet.
                 Status = UpdateStatus.ReadyToRestart;
-                StatusMessage = Tr.Format("Update_Ready", AvailableVersion);
+                _statusText = () => Tr.Format("Update_Ready", AvailableVersion);
                 NotifyStatusChanged();
 
                 return new UpdateCheckResult(true, UpdateStatus.ReadyToRestart, StatusMessage, AvailableVersion);
@@ -281,7 +279,7 @@ namespace EchoBrowser.Services
             catch (OperationCanceledException)
             {
                 Status = UpdateStatus.Idle;
-                StatusMessage = Tr.Get("Update_Cancelled");
+                _statusText = () => Tr.Get("Update_Cancelled");
                 NotifyStatusChanged();
                 return new UpdateCheckResult(false, UpdateStatus.Idle, StatusMessage);
             }
@@ -290,12 +288,8 @@ namespace EchoBrowser.Services
                 Log.Warn("Update-Prüfung fehlgeschlagen", ex);
                 Status = UpdateStatus.Error;
                 LastError = ex.Message;
-                string detail = ex.Message;
-                if (detail.Contains("404") || (ex.InnerException?.Message.Contains("404") ?? false))
-                {
-                    detail = Tr.Get("Update_NoPackage");
-                }
-                StatusMessage = Tr.Format("Update_Error", detail);
+                bool isMissing = ex.Message.Contains("404") || (ex.InnerException?.Message.Contains("404") ?? false);
+                _statusText = () => Tr.Format("Update_Error", isMissing ? Tr.Get("Update_NoPackage") : ex.Message);
                 NotifyStatusChanged();
                 return new UpdateCheckResult(false, UpdateStatus.Error, StatusMessage, null, ex);
             }
@@ -325,7 +319,7 @@ namespace EchoBrowser.Services
                 Log.Warn("Fehler beim Neustart mit Update", ex);
                 Status = UpdateStatus.Error;
                 LastError = ex.Message;
-                StatusMessage = Tr.Format("Update_Error", ex.Message);
+                _statusText = () => Tr.Format("Update_Error", ex.Message);
                 NotifyStatusChanged();
             }
         }

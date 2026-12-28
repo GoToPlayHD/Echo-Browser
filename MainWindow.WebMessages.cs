@@ -71,7 +71,8 @@ namespace EchoBrowser
 
         private void OnToggleStartpageFavoritesMessage(WebMessageContext ctx)
         {
-            if (!ctx.TryGet("visible", out var visEl)) return;
+            // Die Inkognito-Startseite beginnt immer eingeklappt – auf- und zuklappen gilt dort nur für diese Seite
+            if (_isIncognito || !ctx.TryGet("visible", out var visEl)) return;
             AppSettingsService.Instance.Settings.IsStartpageFavoritesVisible = visEl.GetBoolean();
             AppSettingsService.Instance.Save();
         }
@@ -164,7 +165,7 @@ namespace EchoBrowser
                     if (SettingValues.Match(SettingValues.StartupBehaviors, value.GetString()) is not { } startup) return false;
                     settings.StartupBehavior = startup;
                     break;
-                case "CustomStartupUrl": settings.CustomStartupUrl = value.GetString() ?? ""; break;
+                case "CustomStartupUrl": settings.CustomStartupUrl = UrlHelper.NormalizeStartupUrl(value.GetString()); break;
                 case "ShowHomeButton": settings.ShowHomeButton = value.GetBoolean(); break;
                 case "IsStartpageFavoritesVisible": settings.IsStartpageFavoritesVisible = value.GetBoolean(); break;
                 case "Language":
@@ -215,7 +216,11 @@ namespace EchoBrowser
                 case "AllowExtensionsInIncognito": settings.AllowExtensionsInIncognito = value.GetBoolean(); break;
                 case "SendDoNotTrack": settings.SendDoNotTrack = value.GetBoolean(); break;
                 case "SavePasswords": settings.SavePasswords = value.GetBoolean(); break;
-                case "ClearDataOnExit": settings.ClearDataOnExit = value.GetBoolean(); break;
+                case "ClearDataOnExit":
+                    settings.ClearDataOnExit = value.GetBoolean();
+                    // Ein Vermerk vom letzten Beenden löschte sonst beim nächsten Start doch noch alles
+                    if (!settings.ClearDataOnExit) BrowsingDataService.ClearPending();
+                    break;
                 case "AutofillForms": settings.AutofillForms = value.GetBoolean(); break;
 
                 // Downloads & Tabs
@@ -303,11 +308,21 @@ namespace EchoBrowser
             await ctx.CallPageAsync("onBrowsingDataCleared", complete);
         }
 
-        private void OnResetSettingsMessage(WebMessageContext ctx)
+        private async Task OnResetSettingsMessage(WebMessageContext ctx)
         {
             AppSettingsService.Instance.ResetToDefaults();
             ThemeManager.Instance.Initialize(AppSettingsService.Instance.Settings);
-            RestoreSavedSettings(); // Offene Einstellungsseiten: OnSettingsSaved
+
+            // Alles anwenden, was die Seite einzeln auslösen würde (SetSettingFromPage, OnSettingChanged) – in allen Fenstern
+            AppSettingsService.Instance.AllChanged();
+            foreach (var window in Application.Current.Windows.OfType<MainWindow>())
+            {
+                window.ApplyWindowEffects();
+            }
+            ApplyTabLayoutToAllWindows();
+            UpdateService.Instance.StartAutoCheckTimer();
+            RefreshStartPages();
+            await ctx.CallPageAsync("onSettingsReset", SettingsPageService.StartBackgroundStatus(AppSettingsService.Instance.Settings));
         }
 
         private async Task OnUpdateAdBlockFilterMessage(WebMessageContext ctx)

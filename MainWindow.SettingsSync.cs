@@ -28,8 +28,9 @@ namespace EchoBrowser
         private bool _isSettingsPageUpdateQueued;
 
         /// <summary>
-        /// Geändert im Menü, in der Farbauswahl oder in einem anderen Fenster: Offene Einstellungsseiten zeigen den neuen
-        /// Stand. Zusammengefasst, weil Schieberegler sehr oft speichern.
+        /// Geändert im Menü, in der Farbauswahl oder auf einer anderen Seite: Offene Einstellungs- und Startseiten zeigen den
+        /// neuen Stand. Startseiten speichern ihre ganze Kachel-Liste – eine veraltete überschriebe neuere Kacheln.
+        /// Zusammengefasst, weil Schieberegler sehr oft speichern.
         /// </summary>
         private void OnSettingsSaved()
         {
@@ -38,18 +39,24 @@ namespace EchoBrowser
             _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, async () =>
             {
                 _isSettingsPageUpdateQueued = false;
-                string json = JsonSerializer.Serialize(AppSettingsService.Instance.Settings);
+                var settings = AppSettingsService.Instance.Settings;
+                string json = JsonSerializer.Serialize(settings);
+                string startJson = $"{JsonSerializer.Serialize(settings.StartpageShortcuts)}, {JsonSerializer.Serialize(settings.SearchEngine)}";
                 foreach (var tab in Tabs.ToList())
                 {
-                    if (tab.WebView?.CoreWebView2 is not { } core || !WebMessageContext.IsSameOrigin(core.Source, SettingsPageService.SettingsPageUrl)) continue;
+                    if (tab.WebView?.CoreWebView2 is not { IsSuspended: false } core) continue;
+                    string? script = InternalPages.Is(core.Source, InternalPages.Settings) ? $"window.onSettingUpdatedFromHost && window.onSettingUpdatedFromHost({json});"
+                        : IsStartPage(core.Source) ? $"window.onStartSettingsChanged && window.onStartSettingsChanged({startJson});"
+                        : null;
+                    if (script == null) continue;
                     try
                     {
-                        await core.ExecuteScriptAsync($"window.onSettingUpdatedFromHost && window.onSettingUpdatedFromHost({json});");
+                        await core.ExecuteScriptAsync(script);
                     }
                     catch (Exception ex)
                     {
                         // Tab wird gerade geschlossen oder sein Prozess ist beendet
-                        Log.Warn("Einstellungsseite konnte nicht aktualisiert werden", ex);
+                        Log.Warn("Interne Seite konnte nicht aktualisiert werden", ex);
                     }
                 }
             });
