@@ -37,7 +37,8 @@ namespace EchoBrowser.Services
             ".exe", ".msi", ".msp", ".msix", ".msixbundle", ".appx", ".appxbundle", ".appinstaller", ".com", ".scr", ".pif", ".cpl",
             ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".hta", ".sct", ".jar", ".jnlp",
             ".lnk", ".url", ".scf", ".reg", ".inf", ".msc", ".chm", ".gadget", ".library-ms", ".search-ms", ".settingcontent-ms",
-            ".iso", ".img", ".vhd", ".vhdx", ".xll", ".docm", ".xlsm", ".pptm", ".rdp", ".diagcab", ".application"
+            ".iso", ".img", ".vhd", ".vhdx", ".xll", ".rdp", ".diagcab", ".application", ".appref-ms", ".py", ".pyw", ".pyz",
+            ".docm", ".dotm", ".xlsm", ".xlsb", ".xltm", ".xla", ".xlam", ".pptm", ".potm", ".ppsm", ".ppam"
         };
 
         /// <summary>Vor dem Öffnen nachfragen? Entscheidend ist die letzte Endung (»Rechnung.pdf.js« ist ein Skript).</summary>

@@ -243,72 +243,64 @@ namespace EchoBrowser
 
         private async void OnShieldOptionsChanged(ShieldOptions options)
         {
-            if (ActiveTab == null) return;
+            // Der Nutzer kann während der Skriptaufrufe den Tab wechseln: Alles hier gilt dem Tab, den er umgestellt hat
+            if (ActiveTab is not { } tab) return;
 
-            bool prevGlobal = AppSettingsService.Instance.Settings.IsAdBlockerEnabled;
-            bool newGlobal = options.GlobalOn;
-            if (prevGlobal != newGlobal)
+            if (AppSettingsService.Instance.Settings.IsAdBlockerEnabled != options.GlobalOn)
             {
-                AppSettingsService.Instance.Settings.IsAdBlockerEnabled = newGlobal;
-                AppSettingsService.Instance.Save();
+                AppSettingsService.Instance.Settings.IsAdBlockerEnabled = options.GlobalOn;
+                AppSettingsService.Instance.Changed(nameof(AppSettings.IsAdBlockerEnabled)); // alle Tabs in allen Fenstern
             }
 
-            bool newTabShield = options.SiteOn;
-            ActiveTab.TrackingProtectionEnabled = newTabShield;
-            ActiveTab.JavaScriptEnabled = options.JavaScriptOn;
-            bool popupSettingChanged = ActiveTab.PopupsBlocked != options.PopupsBlocked;
-            ActiveTab.PopupsBlocked = options.PopupsBlocked;
-
             // Ausnahmen pro Website merken: Shield aus bzw. Popups erlaubt (Inkognito: nur für diese Sitzung).
-            // Popups nur, wenn deren Schalter selbst umgelegt wurde – nicht bei jedem anderen Schalter.
-            string pageUrl = CommittedUrl(ActiveTab);
+            // Nur, wenn deren Schalter selbst umgelegt wurde – nicht bei jedem anderen Schalter.
+            string pageUrl = CommittedUrl(tab);
             var exceptions = SiteExceptions.ForProfile(_isIncognito);
-            exceptions.SetShieldOff(pageUrl, !newTabShield);
-            if (popupSettingChanged) exceptions.SetPopupsAllowed(pageUrl, !options.PopupsBlocked);
+            bool isSiteChanged = tab.TrackingProtectionEnabled != options.SiteOn;
+            bool arePopupsChanged = tab.PopupsBlocked != options.PopupsBlocked;
+            if (isSiteChanged) exceptions.SetShieldOff(pageUrl, !options.SiteOn);
+            if (arePopupsChanged) exceptions.SetPopupsAllowed(pageUrl, !options.PopupsBlocked);
+            if (isSiteChanged || arePopupsChanged) ApplySiteExceptionsToOtherTabs(tab, pageUrl);
 
-            ActiveTab.ApplyScriptSetting();
+            tab.TrackingProtectionEnabled = options.SiteOn;
+            tab.PopupsBlocked = options.PopupsBlocked;
+            tab.JavaScriptEnabled = options.JavaScriptOn;
+            tab.ApplyScriptSetting();
             UpdateShieldUi();
             UpdateShieldBadge();
 
-            // Netzwerkfilter & Cosmetic-Script synchronisieren: der globale Schalter betrifft alle Tabs
-            if (prevGlobal != newGlobal)
-            {
-                await SyncShieldStateForAllTabsAsync();
-            }
-            else
-            {
-                await SyncShieldStateAsync(ActiveTab);
-            }
+            await SyncShieldStateAsync(tab);
 
-            // Immediately synchronize DOM state on active tab
-            bool isProtectionActive = newGlobal && newTabShield;
-            if (ActiveTab?.WebView?.CoreWebView2 != null)
+            if (tab.WebView?.CoreWebView2 is not { } core) return;
+            try
             {
-                if (!isProtectionActive)
-                {
-                    try
-                    {
-                        await ActiveTab.WebView.CoreWebView2.ExecuteScriptAsync(
-                            "window.__echoShieldDisabled = true; const s = document.getElementById('echo-shield-cosmetic'); if (s) s.remove();"
-                        );
-                    }
-                    catch (Exception ex) { Log.Warn("Shield-Zustand der Seite konnte nicht geändert werden", ex); }
-                }
-                else
-                {
-                    try
-                    {
-                        await ActiveTab.WebView.CoreWebView2.ExecuteScriptAsync("window.__echoShieldDisabled = false;");
-                    }
-                    catch (Exception ex) { Log.Warn("Shield-Zustand der Seite konnte nicht geändert werden", ex); }
-                }
+                await core.ExecuteScriptAsync(options.GlobalOn && options.SiteOn
+                    ? "window.__echoShieldDisabled = false;"
+                    : "window.__echoShieldDisabled = true; const s = document.getElementById('echo-shield-cosmetic'); if (s) s.remove();");
+            }
+            catch (Exception ex) { Log.Warn("Shield-Zustand der Seite konnte nicht geändert werden", ex); }
 
-                // Webseite neu laden, damit Skripte und Inhalte zum neuen Zustand passen. Der Tab kann während der
-                // Skriptaufrufe gewechselt oder geschlossen worden sein.
-                if (ActiveTab?.WebView?.CoreWebView2 is { } core && NavigationPolicy.IsWebUrl(core.Source))
+            // Webseite neu laden, damit Skripte und Inhalte zum neuen Zustand passen. Der Tab kann inzwischen geschlossen sein.
+            if (tab.WebView?.CoreWebView2 == core && NavigationPolicy.IsWebUrl(core.Source)) core.Reload();
+        }
+
+        /// <summary>
+        /// Die Ausnahme gilt der Website, nicht dem Tab: Andere Tabs mit ihr übernehmen sie sofort. Sonst zeigte das
+        /// Shield-Panel dort den alten Stand.
+        /// </summary>
+        private void ApplySiteExceptionsToOtherTabs(BrowserTab changed, string pageUrl)
+        {
+            if (UrlHelper.HostOf(pageUrl) is not { } host) return;
+            foreach (var window in Application.Current.Windows.OfType<MainWindow>().Where(w => w._isIncognito == _isIncognito))
+            {
+                foreach (var tab in window.Tabs)
                 {
-                    core.Reload();
+                    string url = CommittedUrl(tab);
+                    if (tab == changed || !string.Equals(UrlHelper.HostOf(url), host, StringComparison.OrdinalIgnoreCase)) continue;
+                    window.ApplySiteExceptions(tab, url);
+                    _ = window.SyncShieldStateAsync(tab);
                 }
+                if (window != this) window.UpdateShieldUi();
             }
         }
 

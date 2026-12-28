@@ -236,11 +236,12 @@ namespace EchoBrowser.Services
             {
                 var list = await profile.GetBrowserExtensionsAsync();
                 if (list == null) return Array.Empty<CoreWebView2BrowserExtension>();
-                if (!includeSystem)
+                if (includeSystem) return list;
+                lock (_indexLock)
                 {
-                    return list.Where(e => !IsSystemExtension(e)).ToList();
+                    // Den Namen bestimmt die Erweiterung selbst: Was über Echo installiert wurde, wird immer angezeigt
+                    return list.Where(e => FolderIndex.ContainsKey(e.Id) || !IsSystemExtension(e)).ToList();
                 }
-                return list;
             }
             catch (Exception ex)
             {
@@ -281,6 +282,19 @@ namespace EchoBrowser.Services
             _indexFile?.SaveNow(json);
         }
 
+        /// <summary>
+        /// Merken, ob der Nutzer die Erweiterung ausgeschaltet hat. WebView2 weiß das nur im normalen Profil: Ein
+        /// Inkognito-Profil bekommt alle Erweiterungen frisch und damit eingeschaltet (<see cref="InstallAllIntoProfileAsync"/>).
+        /// </summary>
+        public void RememberEnabled(string extensionId, bool isEnabled)
+        {
+            var disabled = AppSettingsService.Instance.Settings.DisabledExtensionIds;
+            if (isEnabled == !disabled.Contains(extensionId)) return;
+            if (isEnabled) disabled.Remove(extensionId);
+            else disabled.Add(extensionId);
+            AppSettingsService.Instance.Save();
+        }
+
         private void RememberExtensionFolder(CoreWebView2BrowserExtension? ext, string manifestFolder)
         {
             if (ext == null || string.IsNullOrWhiteSpace(ext.Id)) return;
@@ -289,6 +303,7 @@ namespace EchoBrowser.Services
                 FolderIndex[ext.Id] = manifestFolder;
                 SaveFolderIndex();
             }
+            RememberEnabled(ext.Id, ext.IsEnabled);
             // Frisch hinzugefügt: WebView2 hat den aktuellen Service Worker registriert
             ExtensionCompat.MarkServiceWorkerRegistered(manifestFolder);
         }
@@ -306,6 +321,7 @@ namespace EchoBrowser.Services
                 FolderIndex.Remove(extensionId);
                 SaveFolderIndex();
             }
+            RememberEnabled(extensionId, isEnabled: true);
             ForgetUpdateData(folder);
 
             try
@@ -616,6 +632,7 @@ namespace EchoBrowser.Services
                         var ext = await profile.AddBrowserExtensionAsync(folder);
                         present.Add(ext.Id);
                         ExtensionCompat.MarkServiceWorkerRegistered(folder);
+                        if (AppSettingsService.Instance.Settings.DisabledExtensionIds.Contains(id)) await ext.EnableAsync(false);
                         if (!ext.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) renamed[id] = ext.Id;
                         Log.Info($"Erweiterung neu geladen: {ext.Name} ({folder})");
                     }
@@ -627,7 +644,11 @@ namespace EchoBrowser.Services
 
                 await RefreshChangedServiceWorkersAsync(profile);
 
-                if (renamed.Count == 0) return;
+                if (renamed.Count == 0)
+                {
+                    await RememberDisabledExtensionsAsync(profile);
+                    return;
+                }
 
                 lock (_indexLock)
                 {
@@ -638,15 +659,23 @@ namespace EchoBrowser.Services
                     SaveFolderIndex();
                 }
 
-                if (RenamePinnedIds(AppSettingsService.Instance.Settings.PinnedExtensionIds, renamed))
+                var settings = AppSettingsService.Instance.Settings;
+                if (RenamePinnedIds(settings.PinnedExtensionIds, renamed) | RenamePinnedIds(settings.DisabledExtensionIds, renamed))
                 {
                     AppSettingsService.Instance.Save();
                 }
+                await RememberDisabledExtensionsAsync(profile);
             }
             catch (Exception ex)
             {
                 Log.Warn("Erweiterungen konnten nicht überprüft werden", ex);
             }
+        }
+
+        /// <summary>Stand des normalen Profils übernehmen – auch für Erweiterungen, die eine ältere Version ausgeschaltet hat.</summary>
+        private async Task RememberDisabledExtensionsAsync(CoreWebView2Profile profile)
+        {
+            foreach (var ext in await GetInstalledExtensionsAsync(profile)) RememberEnabled(ext.Id, ext.IsEnabled);
         }
 
         /// <summary>
@@ -703,7 +732,9 @@ namespace EchoBrowser.Services
             List<string> folders;
             lock (_indexLock)
             {
-                folders = FolderIndex.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var disabled = AppSettingsService.Instance.Settings.DisabledExtensionIds;
+                var disabledFolders = FolderIndex.Where(e => disabled.Contains(e.Key)).Select(e => e.Value);
+                folders = FolderIndex.Values.Except(disabledFolders, StringComparer.OrdinalIgnoreCase).ToList();
             }
 
             var present = (await profile.GetBrowserExtensionsAsync()).Select(e => e.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);

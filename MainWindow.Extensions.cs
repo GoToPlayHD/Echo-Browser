@@ -448,7 +448,11 @@ namespace EchoBrowser
         {
             try
             {
-                if (CanManageExtensions()) await ext.EnableAsync(enable);
+                if (CanManageExtensions())
+                {
+                    await ext.EnableAsync(enable);
+                    ExtensionService.Instance.RememberEnabled(ext.Id, enable);
+                }
             }
             catch (Exception ex)
             {
