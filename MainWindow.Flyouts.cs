@@ -54,7 +54,7 @@ namespace EchoBrowser
                 RegisterFlyout(popup);
             }
             menuItems.PreviewKeyDown += MainMenu_PreviewKeyDown;
-            PreviewMouseLeftButtonUp += (s, e) => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => _flyouts.ForEach(f => f.ClosedByPressOnOpener = false));
+            PreviewMouseLeftButtonUp += (s, e) => Dispatcher.BeginInvoke(DispatcherPriority.Background, ForgetPressOnOpener);
 
             // Hinweise nehmen den Fokus nicht an sich; mit F6 erreicht, bleibt die Tabulatortaste auch dort im Hinweis
             foreach (var popup in Notices)
@@ -124,6 +124,9 @@ namespace EchoBrowser
         /// nicht gleich wieder öffnen.
         /// </summary>
         private bool ClosedByThisClick(Popup popup) => _flyouts.Any(f => f.Popup == popup && f.ClosedByPressOnOpener);
+
+        /// <summary>Nach dem Ziehen eines Knopfs: Das Loslassen kommt nicht im Fenster an, der nächste Klick ist ein neuer.</summary>
+        private void ForgetPressOnOpener() => _flyouts.ForEach(f => f.ClosedByPressOnOpener = false);
 
         /// <summary>Flyout, das von selbst erscheint (Download beginnt): Wer gerade tippt, tippt weiter.</summary>
         private void OpenWithoutTakingFocus(Popup popup)

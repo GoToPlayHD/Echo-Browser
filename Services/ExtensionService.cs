@@ -753,6 +753,35 @@ namespace EchoBrowser.Services
             }
         }
 
+        /// <summary>Im normalen Fenster umgeschaltet: auch im gerade benutzten Inkognito-Profil umschalten.</summary>
+        public async Task EnableInTemporaryProfileAsync(CoreWebView2Profile profile, string extensionId, bool isEnabled)
+        {
+            if (await FindInTemporaryProfileAsync(profile, extensionId) is { } ext)
+            {
+                await ext.EnableAsync(isEnabled);
+                return;
+            }
+            if (!isEnabled) return;
+
+            string? folder;
+            lock (_indexLock)
+            {
+                FolderIndex.TryGetValue(extensionId, out folder);
+            }
+            if (folder != null && Directory.Exists(folder)) await profile.AddBrowserExtensionAsync(folder);
+        }
+
+        public async Task RemoveFromTemporaryProfileAsync(CoreWebView2Profile profile, string extensionId)
+        {
+            if (await FindInTemporaryProfileAsync(profile, extensionId) is { } ext) await ext.RemoveAsync();
+        }
+
+        private async Task<CoreWebView2BrowserExtension?> FindInTemporaryProfileAsync(CoreWebView2Profile profile, string extensionId)
+        {
+            await EnsureProfileExtensionsAsync(profile, isTemporaryProfile: true); // wird vielleicht gerade erst eingerichtet
+            return (await profile.GetBrowserExtensionsAsync()).FirstOrDefault(e => e.Id.Equals(extensionId, StringComparison.OrdinalIgnoreCase));
+        }
+
         /// <summary>Chromium-Version der installierten WebView2 Runtime, z.B. "156.0.4314.58".</summary>
         private static string GetBrowserVersion()
         {

@@ -177,6 +177,7 @@ namespace EchoBrowser
                     {
                         var data = new DataObject("EchoBookmark", _draggedBookmark);
                         DragDrop.DoDragDrop(fe, data, DragDropEffects.Move);
+                        ForgetPressOnOpener();
                         _draggedBookmark = null;
                         // Live-Umsortierung sichern – auch wenn außerhalb der Leiste losgelassen wurde
                         _bookmarkService.SaveBookmarks();
@@ -606,6 +607,7 @@ namespace EchoBrowser
                     {
                         popupBookmarkGroup.StaysOpen = true;
                         DragDrop.DoDragDrop(this, data, DragDropEffects.Move);
+                        ForgetPressOnOpener();
                     }
                     finally
                     {

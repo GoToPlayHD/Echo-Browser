@@ -311,6 +311,7 @@ namespace EchoBrowser
         private async Task OnResetSettingsMessage(WebMessageContext ctx)
         {
             AppSettingsService.Instance.ResetToDefaults();
+            BrowsingDataService.ClearPending(); // »Beim Beenden löschen« ist jetzt aus
             ThemeManager.Instance.Initialize(AppSettingsService.Instance.Settings);
 
             // Alles anwenden, was die Seite einzeln auslösen würde (SetSettingFromPage, OnSettingChanged) – in allen Fenstern

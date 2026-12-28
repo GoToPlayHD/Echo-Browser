@@ -378,7 +378,7 @@
             const isSame = list.length === shortcuts.length &&
                 list.every((item, i) => item.Title === shortcuts[i].Title && item.Url === shortcuts[i].Url);
             if (isSame) return;
-            if (dialog.open) dialog.close(); // die Kachel, die er bearbeitet, kann es nicht mehr geben
+            if (dialog.open && editingIndex >= 0) dialog.close(); // die Kachel, die er bearbeitet, kann es nicht mehr geben
             shortcuts.splice(0, shortcuts.length, ...list);
             renderShortcuts();
         };

@@ -127,14 +127,14 @@ namespace EchoBrowser
         private void ApplyBookmarksBarVisibility()
         {
             _isBookmarksBarVisible = AppSettingsService.Instance.Settings.IsBookmarksBarVisible;
-            borderBookmarksBar.Visibility = _isBookmarksBarVisible ? Visibility.Visible : Visibility.Collapsed;
+            borderBookmarksBar.Visibility = _isBookmarksBarVisible && !_isFullscreen ? Visibility.Visible : Visibility.Collapsed;
             menuChkBookmarksBar.IsChecked = _isBookmarksBarVisible;
         }
 
         private void ApplySidebarVisibility()
         {
             bool visible = AppSettingsService.Instance.Settings.IsSidebarVisible;
-            borderSidebar.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            borderSidebar.Visibility = visible && !_isFullscreen ? Visibility.Visible : Visibility.Collapsed;
             menuChkSidebar.IsChecked = visible;
         }
 

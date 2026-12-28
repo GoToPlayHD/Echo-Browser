@@ -185,6 +185,7 @@ namespace EchoBrowser
         {
             string id = ext.Id;
             await ext.RemoveAsync();
+            await ApplyToIncognitoWindowsAsync(profile => ExtensionService.Instance.RemoveFromTemporaryProfileAsync(profile, id));
             AppSettingsService.Instance.Settings.PinnedExtensionIds.Remove(id);
             AppSettingsService.Instance.Save();
             ExtensionService.Instance.ForgetExtension(id);
@@ -430,6 +431,26 @@ namespace EchoBrowser
             return false;
         }
 
+        /// <summary>
+        /// Offene Inkognito-Fenster teilen sich ein eigenes Profil mit eigenen Kopien der Erweiterungen. Verwalten lassen sie
+        /// sich nur im normalen Fenster – also gilt, was dort geschieht, auch für sie.
+        /// </summary>
+        private static async Task ApplyToIncognitoWindowsAsync(Func<CoreWebView2Profile, Task> change)
+        {
+            var windows = Application.Current.Windows.OfType<MainWindow>().Where(w => w._incognitoWithExtensions).ToList();
+            var profile = windows.SelectMany(w => w.Tabs).Select(t => t.WebView?.CoreWebView2).FirstOrDefault(c => c != null)?.Profile;
+            if (profile == null) return;
+            try
+            {
+                await change(profile);
+                foreach (var window in windows) window.UpdatePinnedExtensionsToolbar();
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Erweiterung konnte im Inkognito-Profil nicht geändert werden", ex);
+            }
+        }
+
         private async Task ConfirmAndRemoveExtensionAsync(CoreWebView2BrowserExtension ext)
         {
             if (!CanManageExtensions()) return;
@@ -453,6 +474,7 @@ namespace EchoBrowser
                 {
                     await ext.EnableAsync(enable);
                     ExtensionService.Instance.RememberEnabled(ext.Id, enable);
+                    await ApplyToIncognitoWindowsAsync(profile => ExtensionService.Instance.EnableInTemporaryProfileAsync(profile, ext.Id, enable));
                 }
             }
             catch (Exception ex)

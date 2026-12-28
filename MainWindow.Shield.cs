@@ -298,7 +298,8 @@ namespace EchoBrowser
                     string url = CommittedUrl(tab);
                     if (tab == changed || !string.Equals(UrlHelper.HostOf(url), host, StringComparison.OrdinalIgnoreCase)) continue;
                     window.ApplySiteExceptions(tab, url);
-                    _ = window.SyncShieldStateAsync(tab);
+                    // Lädt er gerade eine andere Website, behält er den Filter für sie
+                    _ = window.SyncShieldStateAsync(tab, tab.IsLoading ? tab.MainFrameNavigationUri : null);
                 }
                 if (window != this) window.UpdateShieldUi();
             }
