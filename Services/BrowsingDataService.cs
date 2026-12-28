@@ -114,15 +114,14 @@ namespace EchoBrowser.Services
         /// <summary>Alles, woran Echo selbst besuchte Websites erkennen lässt.</summary>
         private static bool ClearOwnHistory(DateTime? since)
         {
-            HistoryService.Instance.ClearHistory(since);
-            DownloadService.Instance.ClearHistory(since);
+            bool complete = HistoryService.Instance.ClearHistory(since);
+            complete &= DownloadService.Instance.ClearHistory(since);
             HistoryCleared?.Invoke();
-            if (since != null) return true; // Die folgenden Daten haben kein Datum
+            if (since != null) return complete; // Die folgenden Daten haben kein Datum
 
-            ZoomService.Instance.Clear();
+            complete &= ZoomService.Instance.Clear();
             FaviconCache.Instance.ClearExcept(OwnUrls());
 
-            bool complete = true;
             foreach (string pattern in new[] { "history.json.corrupt-*", "downloads.json.corrupt-*", "session.json.corrupt-*", "zoom.json.corrupt-*" })
             {
                 complete &= DeleteFiles(AppPaths.DataFolder, pattern);
@@ -168,18 +167,48 @@ namespace EchoBrowser.Services
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("Löschvermerk konnte nicht angelegt werden", ex); }
         }
 
-        private static void ClearPending()
+        /// <summary>Echo läuft doch weiter (Update-Neustart gescheitert) oder alles ist gelöscht.</summary>
+        public static void ClearPending()
         {
             try { File.Delete(PendingMarker); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("Löschvermerk konnte nicht entfernt werden", ex); }
         }
 
         /// <summary>Beim Beenden löschen, höchstens <paramref name="timeout"/> lang – den Rest holt der nächste Start nach.</summary>
-        public static async Task ClearOnExitAsync(CoreWebView2Profile? profile, TimeSpan timeout)
+        /// <param name="releasePages">
+        /// Gibt die Seiten und Downloads des Fensters frei. Sie dürfen beim Löschen nicht mehr laufen, sonst kommen Verlauf,
+        /// Cookies und Downloads gleich wieder dazu.
+        /// </param>
+        public static async Task ClearOnExitAsync(Action releasePages, TimeSpan timeout)
         {
             MarkPending();
-            var clearing = ClearAsync(OnExit, since: null, profile);
+            var clearing = ReleaseAndClearAsync(releasePages);
             if (await Task.WhenAny(clearing, Task.Delay(timeout)) == clearing && await clearing) ClearPending();
+        }
+
+        private static async Task<bool> ReleaseAndClearAsync(Action releasePages)
+        {
+            CoreWebView2Controller? controller = null;
+            try
+            {
+                // Erst eine eigene, leere Seite: Ohne jede Seite beendet sich der Browserprozess mitten im Löschen
+                var env = await BrowserEnvironment.GetAsync();
+                controller = await env.CreateCoreWebView2ControllerAsync(MessageOnlyWindow);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Browserdaten konnten beim Beenden nicht gelöscht werden", ex);
+            }
+
+            try
+            {
+                releasePages();
+                return controller != null && await ClearAsync(OnExit, since: null, controller.CoreWebView2.Profile);
+            }
+            finally
+            {
+                controller?.Close();
+            }
         }
 
         private static Task? _finishPending;

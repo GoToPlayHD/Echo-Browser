@@ -82,11 +82,16 @@ namespace EchoBrowser
                         await SleepTabAsync(tab);
                         break;
                     case TabSleepAction.Discard:
-                        // Noch wach (z.B. gerade aufgeweckt): erst fragen, ob Eingaben verloren gingen
-                        if (!tab.IsSleeping)
+                        // Jetzt ginge die Seite wirklich verloren: erst fragen, ob sie Ungespeichertes hat. Mit Eingaben bleibt
+                        // sie ohnehin – dann genügt das Nachsehen (eine eingefrorene Seite antwortet darauf nicht)
+                        var unsaved = await UnsavedChanges.ProbeAsync(tab.WebView?.CoreWebView2, ask: false);
+                        if (!unsaved.HasInput) unsaved = await UnsavedChangesOfAsync(tab);
+                        if (tab.IsActive) break;
+                        if (unsaved.AsksBeforeLeaving || unsaved.HasInput)
                         {
-                            tab.UnsavedBeforeSleep = await UnsavedChanges.ProbeAsync(tab.WebView?.CoreWebView2);
-                            if (SleepStateOf(tab).HasUnsavedInput) { await SleepTabAsync(tab); break; }
+                            await SleepTabAsync(tab);
+                            tab.UnsavedBeforeSleep = unsaved; // bis zum nächsten Aufwecken nicht noch einmal fragen
+                            break;
                         }
                         DiscardTab(tab);
                         break;
@@ -107,8 +112,9 @@ namespace EchoBrowser
 
             try
             {
-                // Eine eingefrorene Seite kann nicht mehr antworten: vorher merken, ob sie ungespeicherte Eingaben hat
-                tab.UnsavedBeforeSleep = await UnsavedChanges.ProbeAsync(core);
+                // Eine eingefrorene Seite kann nicht mehr antworten: vorher merken, ob sie Eingaben hat und benutzt wurde.
+                // Nicht fragen (beforeunload) – die Seite bleibt ja offen.
+                tab.UnsavedBeforeSleep = await UnsavedChanges.ProbeAsync(core, ask: false);
                 if (tab.IsActive || tab.WebView?.CoreWebView2 != core) return;
 
                 core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
@@ -163,6 +169,8 @@ namespace EchoBrowser
                 {
                     if (core.IsSuspended) core.Resume();
                     core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
+                    // Eingefrorene interne Seiten haben geänderte Einstellungen und Kacheln verpasst
+                    if (tab.IsSleeping && InternalPages.IsInternalUrl(core.Source)) OnSettingsSaved();
                 }
                 catch (Exception ex)
                 {

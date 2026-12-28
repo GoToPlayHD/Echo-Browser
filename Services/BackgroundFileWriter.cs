@@ -40,8 +40,11 @@ namespace EchoBrowser.Services
             }
         }
 
-        /// <summary>Sofort und synchron schreiben. Noch wartende ältere Stände derselben Datei entfallen.</summary>
-        public static void WriteNow(string path, string contents)
+        /// <summary>
+        /// Sofort und synchron schreiben. Noch wartende ältere Stände derselben Datei entfallen. Gibt false zurück, wenn die
+        /// Datei gerade gesperrt ist – der Hintergrund versucht es dann weiter.
+        /// </summary>
+        public static bool WriteNow(string path, string contents)
         {
             Job job;
             lock (Sync)
@@ -50,8 +53,9 @@ namespace EchoBrowser.Services
                 Pending.Remove(path);
             }
             // Gerade gesperrt: im Hintergrund weiter versuchen
-            if (TryWrite(job)) return;
+            if (TryWrite(job)) return true;
             Retry(job);
+            return false;
         }
 
         /// <summary>Wartet, bis alle ausstehenden Dateien geschrieben sind (beim Beenden der App).</summary>

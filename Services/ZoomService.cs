@@ -87,10 +87,10 @@ namespace EchoBrowser.Services
         }
 
         /// <summary>Alle Websites vergessen (Browserdaten löschen).</summary>
-        public void Clear()
+        public bool Clear()
         {
             _levels.Clear();
-            _file.SaveNow(JsonSerializer.Serialize(_levels));
+            return _file.Replace(JsonSerializer.Serialize(_levels));
         }
 
         private void Save() => _file.Save(JsonSerializer.Serialize(_levels));

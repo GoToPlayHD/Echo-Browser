@@ -133,7 +133,7 @@ namespace EchoBrowser.Services
         public SessionSnapshot Load() => _sessionFile.Load(SessionSerializer.Deserialize) ?? new SessionSnapshot();
 
         /// <summary>Gespeicherte Sitzung löschen (Browserdaten löschen).</summary>
-        public void DeleteSaved() => _sessionFile.SaveNow(SessionSerializer.Serialize(new SessionSnapshot()));
+        public void DeleteSaved() => _sessionFile.Replace(SessionSerializer.Serialize(new SessionSnapshot()));
 
         public void MarkRunning()
         {

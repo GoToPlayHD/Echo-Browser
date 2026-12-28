@@ -124,6 +124,8 @@ public partial class App : Application
             ? last
             : Windows.OfType<MainWindow>().LastOrDefault(w => w.AcceptsExternalUrls);
 
+        if (target == null && global::EchoBrowser.MainWindow.ReopenAfterClearing(urls)) return;
+
         if (urls.Count == 0 || target == null)
         {
             var window = new MainWindow { StartupUrls = urls };

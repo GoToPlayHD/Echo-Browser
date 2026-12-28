@@ -140,6 +140,7 @@ namespace EchoBrowser
             {
                 if (Directory.Exists(folder)) args.ResultFilePath = DownloadPaths.Unique(folder, fileName, IsDownloadPathTaken);
                 args.Handled = true;
+                tab.ActiveDownloads++;
                 TrackDownload(tab, core, args.DownloadOperation, args.ResultFilePath);
                 return;
             }
@@ -148,6 +149,9 @@ namespace EchoBrowser
             // Ereignisse mehr aus, und alle Tabs stünden still. Der Download wartet mit dem Deferral.
             args.Handled = true;
             var deferral = args.GetDeferral();
+            // Schon jetzt mitzählen: Schließt sich der Tab, während der Dialog offen ist, muss seine WebView weiterleben
+            tab.ActiveDownloads++;
+            bool isTracked = false;
             try
             {
                 await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Normal);
@@ -168,6 +172,7 @@ namespace EchoBrowser
                     }
                     args.ResultFilePath = saveDialog.FileName;
                     TrackDownload(tab, core, args.DownloadOperation, saveDialog.FileName);
+                    isTracked = true;
                 }
                 finally
                 {
@@ -176,12 +181,14 @@ namespace EchoBrowser
             }
             catch (Exception ex)
             {
-                // z.B. Tab geschlossen, während der Dialog offen war
+                // z.B. Fenster geschlossen, während der Dialog offen war
                 Log.Warn("Speicherort konnte nicht erfragt werden", ex);
+                if (!_isClosingForGood) ShowToast(Tr.Get("Downloads_FailFile"));
             }
             finally
             {
                 deferral.Complete();
+                if (!isTracked) OnTabDownloadFinished(tab);
             }
         }
 
@@ -203,7 +210,10 @@ namespace EchoBrowser
             File.Exists(path) || Directory.Exists(path) ||
             DownloadService.Instance.Items.Any(i => i.IsInProgress && i.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>Download in die gemeinsame Liste aufnehmen und seinen Zustand verfolgen.</summary>
+        /// <summary>
+        /// Download in die gemeinsame Liste aufnehmen und seinen Zustand verfolgen. Der Tab zählt ihn schon mit
+        /// (<see cref="BrowserTab.ActiveDownloads"/>): Er braucht die WebView bis zum Ende.
+        /// </summary>
         private void TrackDownload(BrowserTab tab, CoreWebView2 core, CoreWebView2DownloadOperation operation, string filePath)
         {
             var download = new DownloadItem
@@ -221,8 +231,6 @@ namespace EchoBrowser
 
             DownloadService.Instance.Add(download);
 
-            // Der Download braucht die WebView des Tabs bis zum Ende
-            tab.ActiveDownloads++;
             FollowDownload(download, tab, core, operation);
 
             // Tab nur für den Download geöffnet ("Erneut versuchen", Link mit target=_blank): kein leerer Tab zurück

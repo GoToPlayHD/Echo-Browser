@@ -67,6 +67,26 @@ public sealed class PersistenceTests : IDisposable
         Assert.True(file.WasLoaded);
         Assert.Single(Directory.GetFiles(_folder, "settings.json.corrupt-*"));
         Assert.Contains(new DamagedFile(path, WasRestored: true), DataFile.DamagedFiles);
+
+        // Auch der übernächste Start findet die Daten, selbst wenn bis dahin niemand gespeichert hat
+        Assert.Equal(new[] { "gut" }, new DataFile(path, keepBackup: true).LoadJson<List<string>>());
+        Assert.Equal(new[] { "gut" }, new DataFile(path, keepBackup: true).LoadJson<List<string>>());
+    }
+
+    [Fact]
+    public void DataFile_Replace_AlsoClearsAFileThatWasLockedAtStart()
+    {
+        string path = PathOf("history.json");
+        File.WriteAllText(path, "[\"alt\"]");
+        var file = new DataFile(path);
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Null(file.LoadJson<List<string>>());
+        }
+
+        Assert.True(file.Replace("[]"));
+        Assert.Equal("[]", File.ReadAllText(path));
+        Assert.False(file.IsWriteBlocked);
     }
 
     [Fact]
@@ -189,13 +209,14 @@ public sealed class PersistenceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("[true,false]", true, false)]
-    [InlineData("[false,true]", false, true)]
+    [InlineData("[true,false,true]", true, false, true)]
+    [InlineData("[false,true,true]", false, true, true)]
+    [InlineData("[true,false]", false, false)]
     [InlineData("null", false, false)]
     [InlineData("", false, false)]
     [InlineData("{\"a\":1}", false, false)]
-    public void UnsavedChanges_ParsesPageAnswer(string json, bool asks, bool input) =>
-        Assert.Equal(new UnsavedChanges(asks, input), UnsavedChanges.Parse(json));
+    public void UnsavedChanges_ParsesPageAnswer(string json, bool asks, bool input, bool used = false) =>
+        Assert.Equal(new UnsavedChanges(asks, input, used), UnsavedChanges.Parse(json));
 
     [Fact]
     public void TabWithUnsavedInput_IsNeverDiscarded()

@@ -110,13 +110,17 @@ namespace EchoBrowser.Services
         public void Save() => _file.Save(JsonSerializer.Serialize(Items.Where(i => !i.IsIncognito).ToList()));
 
         /// <summary>Einträge fertiger und abgebrochener Downloads seit einem Zeitpunkt löschen (null: alle). Dateien bleiben.</summary>
-        public void ClearHistory(DateTime? since)
+        /// <returns>false, wenn die Datei gesperrt ist und die alte Liste darin stehen bleibt.</returns>
+        public bool ClearHistory(DateTime? since)
         {
             foreach (var item in Items.Where(i => !i.IsInProgress && (since == null || i.StartTime >= since)).ToList())
             {
                 Items.Remove(item);
             }
-            _file.SaveNow(JsonSerializer.Serialize(Items.Where(i => !i.IsIncognito).ToList()));
+            string remaining = JsonSerializer.Serialize(Items.Where(i => !i.IsIncognito).ToList());
+            if (since == null) return _file.Replace(remaining);
+            _file.SaveNow(remaining);
+            return !_file.IsWriteBlocked;
         }
     }
 }

@@ -9,7 +9,7 @@ namespace EchoBrowser.Services
     /// Ginge beim Schließen oder Verwerfen einer Seite etwas verloren? WebView2 fragt beim Freigeben eines Tabs nicht
     /// nach (<c>beforeunload</c> läuft nur bei Navigationen) – deshalb stellt Echo die Frage selbst.
     /// </summary>
-    public readonly record struct UnsavedChanges(bool AsksBeforeLeaving, bool HasInput)
+    public readonly record struct UnsavedChanges(bool AsksBeforeLeaving, bool HasInput, bool WasUsed = false)
     {
         /// <summary>Hängende Seiten antworten nie. Sie müssen sich trotzdem schließen lassen.</summary>
         private static readonly TimeSpan Timeout = TimeSpan.FromMilliseconds(500);
@@ -17,13 +17,14 @@ namespace EchoBrowser.Services
         /// <summary>
         /// Schickt der Seite ein eigenes beforeunload-Ereignis und liest, ob sie nachfragen würde. Wie in Chrome nur, wenn
         /// der Nutzer mit der Seite gearbeitet hat – sonst könnte jede Seite das Schließen erschweren.
+        /// Ohne <c>ask</c> bekommt die Seite nichts mit: Viele räumen bei beforeunload schon auf oder zeigen »Bitte warten«.
         /// </summary>
         internal const string Script = """
-            (() => {
+            (ask => {
                 const used = !navigator.userActivation || navigator.userActivation.hasBeenActive;
                 let asks = false, input = false;
                 try {
-                    if (used) {
+                    if (used && ask) {
                         const e = document.createEvent('BeforeUnloadEvent');
                         e.initEvent('beforeunload', false, true);
                         window.dispatchEvent(e);
@@ -40,19 +41,22 @@ namespace EchoBrowser.Services
                         if (input) break;
                     }
                 } catch { }
-                return [asks, input];
-            })()
+                return [asks, input, used];
+            })
             """;
 
-        public static async Task<UnsavedChanges> ProbeAsync(CoreWebView2? core)
+        /// <param name="ask">
+        /// Die Seite fragen (beforeunload) – nur, wenn sie danach wirklich verschwinden soll. Sonst wird nur nach Eingaben geschaut.
+        /// </param>
+        public static async Task<UnsavedChanges> ProbeAsync(CoreWebView2? core, bool ask)
         {
             if (core == null) return default;
             try
             {
-                // Eingefroren: Skripte laufen nicht. Der Stand wurde vor dem Einfrieren gemerkt (BrowserTab.UnsavedBeforeSleep).
+                // Eingefroren: Skripte laufen nicht
                 if (core.IsSuspended || InternalPages.IsInternalUrl(core.Source)) return default;
 
-                var probe = core.ExecuteScriptAsync(Script);
+                var probe = core.ExecuteScriptAsync($"{Script}({(ask ? "true" : "false")})");
                 if (await Task.WhenAny(probe, Task.Delay(Timeout)) != probe)
                 {
                     _ = probe.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
@@ -70,7 +74,7 @@ namespace EchoBrowser.Services
         {
             try
             {
-                return JsonSerializer.Deserialize<bool[]>(json ?? "") is [var asks, var input] ? new UnsavedChanges(asks, input) : default;
+                return JsonSerializer.Deserialize<bool[]>(json ?? "") is [var asks, var input, var used] ? new UnsavedChanges(asks, input, used) : default;
             }
             catch (JsonException)
             {

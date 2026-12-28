@@ -83,6 +83,7 @@ namespace EchoBrowser.Services
                 lock (BlockedSync) Damaged.Add(new DamagedFile(Path, restored != null));
             }
             if (restored == null) return null;
+            if (isDamaged) RestoreFromBackup();
             Log.Info($"{System.IO.Path.GetFileName(Path)}: Sicherung vom letzten Start verwendet");
             WasLoaded = true;
             return restored;
@@ -98,6 +99,17 @@ namespace EchoBrowser.Services
         public void SaveNow(string contents)
         {
             if (!IsWriteBlocked) BackgroundFileWriter.WriteNow(Path, contents);
+        }
+
+        /// <summary>
+        /// Der Nutzer löscht den ganzen Inhalt: Das gilt auch für eine Datei, die beim Laden gesperrt war – sonst wäre das
+        /// Gelöschte beim nächsten Start wieder da. Gibt false zurück, wenn sie noch immer gesperrt ist.
+        /// </summary>
+        public bool Replace(string contents)
+        {
+            bool written = BackgroundFileWriter.WriteNow(Path, contents);
+            if (written) IsWriteBlocked = false;
+            return written || !IsWriteBlocked; // eine nur gerade gesperrte Datei schreibt der Hintergrund gleich noch
         }
 
         private void Block(Exception reason)
@@ -135,6 +147,22 @@ namespace EchoBrowser.Services
                     error = ex;
                     return null;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Wiederhergestelltes sofort wieder zur Hauptdatei machen: Ändert der Nutzer nichts, speichert sonst niemand, und
+        /// der nächste Start fände keine Datei und finge mit Standardwerten an.
+        /// </summary>
+        private void RestoreFromBackup()
+        {
+            try
+            {
+                File.Copy(BackupPath, Path, overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Warn($"{System.IO.Path.GetFileName(Path)} konnte nicht aus der Sicherung angelegt werden", ex);
             }
         }
 

@@ -24,7 +24,9 @@ namespace EchoBrowser
         private void RequestCloseTab(BrowserTab tab) => RequestCloseTabs(new[] { tab });
 
         /// <param name="keep">Dieser Tab wird vorher aktiv, damit nicht jeder geschlossene Tab seinen Nachbarn aufweckt.</param>
-        private async void RequestCloseTabs(IReadOnlyCollection<BrowserTab> tabs, BrowserTab? keep = null)
+        private async void RequestCloseTabs(IReadOnlyCollection<BrowserTab> tabs, BrowserTab? keep = null) => await CloseTabsAsync(tabs, keep);
+
+        private async Task CloseTabsAsync(IReadOnlyCollection<BrowserTab> tabs, BrowserTab? keep = null)
         {
             // Schon gefragt (zweites Strg+W, während die Seite noch antwortet)
             var open = tabs.Where(t => !t.IsCloseRequested).ToList();
@@ -70,9 +72,19 @@ namespace EchoBrowser
         private static bool MayHaveUnsavedChanges(BrowserTab tab) =>
             !tab.IsLeavingConfirmed && tab.WebView?.CoreWebView2 != null && !InternalPages.IsInternalUrl(tab.Url);
 
-        /// <summary>Schlafende Seiten können nicht antworten – für sie gilt der Stand von vor dem Einfrieren.</summary>
-        private static async Task<UnsavedChanges> UnsavedChangesOfAsync(BrowserTab tab) =>
-            tab.IsSleeping ? tab.UnsavedBeforeSleep : await UnsavedChanges.ProbeAsync(tab.WebView?.CoreWebView2);
+        /// <summary>
+        /// Schlafende Seiten können nicht antworten: Hat der Nutzer sie benutzt, werden sie dafür kurz aufgeweckt. Unbenutzte
+        /// dürfen ohnehin nicht nachfragen und schlafen weiter.
+        /// </summary>
+        private async Task<UnsavedChanges> UnsavedChangesOfAsync(BrowserTab tab)
+        {
+            if (tab.IsSleeping)
+            {
+                if (tab.IsDiscarded || !tab.UnsavedBeforeSleep.WasUsed) return default;
+                WakeTab(tab);
+            }
+            return await UnsavedChanges.ProbeAsync(tab.WebView?.CoreWebView2, ask: true);
+        }
 
         /// <summary>
         /// Geschlossener Tab, dessen WebView nur noch für einen Download weiterlebt: Die Seite selbst soll weg sein – kein
@@ -179,8 +191,19 @@ namespace EchoBrowser
                     CompleteClosing();
                     ForgetSessionUnlessRestored();
                     Hide();
-                    var profile = Tabs.Select(t => t.WebView?.CoreWebView2).FirstOrDefault(c => c != null)?.Profile;
-                    await BrowsingDataService.ClearOnExitAsync(profile, TimeSpan.FromSeconds(8));
+                    _reopenRequests = new List<string>();
+                    _isReopenRequested = false;
+                    try
+                    {
+                        await BrowsingDataService.ClearOnExitAsync(ReleasePages, TimeSpan.FromSeconds(8));
+                    }
+                    finally
+                    {
+                        var urls = _reopenRequests;
+                        _reopenRequests = null;
+                        // Vor dem Schließen: Mit dem letzten Fenster endet Echo
+                        if (_isReopenRequested) new MainWindow { IsInitialWindow = true, StartupUrls = urls }.Show();
+                    }
                 }
                 _closeApproved = true;
             }
@@ -195,6 +218,30 @@ namespace EchoBrowser
                 _isCheckingClose = false;
             }
             Close();
+        }
+
+        /// <summary>Seiten und Downloads dieses Fensters beenden; die Tabs selbst räumt OnClosed ab.</summary>
+        private void ReleasePages()
+        {
+            var ownTabs = Tabs.Concat(_tabsKeptForDownloads).ToHashSet();
+            AbandonDownloadsOf(ownTabs.Contains);
+            foreach (var tab in ownTabs) tab.ReleaseWebView();
+        }
+
+        /// <summary>Nicht null, solange das letzte Fenster schon unsichtbar ist und noch Browserdaten löscht.</summary>
+        private static List<string>? _reopenRequests;
+        private static bool _isReopenRequested;
+
+        /// <summary>
+        /// Echo wurde neu gestartet, während es noch löscht: danach wie bei einem frischen Start öffnen (Sitzung, Startseite).
+        /// Gibt false zurück, wenn gerade nichts gelöscht wird.
+        /// </summary>
+        public static bool ReopenAfterClearing(IEnumerable<string> urls)
+        {
+            if (_reopenRequests == null) return false;
+            _reopenRequests.AddRange(urls);
+            _isReopenRequested = true;
+            return true;
         }
 
         /// <summary>Kein anderes normales Fenster mehr offen – mit diesem endet die Sitzung.</summary>
@@ -289,6 +336,7 @@ namespace EchoBrowser
 
             // Kehrt nur zurück, wenn der Neustart nicht geklappt hat
             UpdateService.Instance.RestartAndApplyUpdate();
+            BrowsingDataService.ClearPending();
             SessionService.Instance.Resume();
             SessionService.Instance.MarkRunning();
         }

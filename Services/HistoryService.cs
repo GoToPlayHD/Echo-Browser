@@ -147,15 +147,17 @@ namespace EchoBrowser.Services
         }
 
         /// <param name="since">Nur Besuche ab diesem Zeitpunkt löschen (null: alles).</param>
-        public void ClearHistory(DateTime? since = null)
+        /// <returns>false, wenn die Datei gesperrt ist und der alte Verlauf darin stehen bleibt.</returns>
+        public bool ClearHistory(DateTime? since = null)
         {
             if (since is { } from)
             {
                 RemoveEntries(Entries.Where(e => e.VisitedAt >= from));
-                return;
+                return !_file.IsWriteBlocked;
             }
             Entries.Clear();
-            SaveHistory();
+            _saver.Cancel();
+            return _file.Replace(Serialize());
         }
     }
 }
