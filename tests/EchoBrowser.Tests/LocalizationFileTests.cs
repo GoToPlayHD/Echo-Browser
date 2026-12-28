@@ -10,7 +10,9 @@ public class LocalizationFileTests
 {
     private const string ReferenceLanguage = "de";
 
-    private static string LocalizationDirectory()
+    private static string LocalizationDirectory() => Path.Combine(ProjectDirectory(), "Localization");
+
+    private static string ProjectDirectory()
     {
         // Vom Testausgabeordner nach oben bis zum Projektordner mit EchoBrowser.csproj
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -19,7 +21,48 @@ public class LocalizationFileTests
             dir = dir.Parent;
         }
         Assert.NotNull(dir);
-        return Path.Combine(dir!.FullName, "Localization");
+        return dir!.FullName;
+    }
+
+    /// <summary>Quelltexte des Programms (ohne Tests und Ausgabeordner).</summary>
+    private static IEnumerable<(string Name, string Text)> Sources(params string[] extensions)
+    {
+        string root = ProjectDirectory();
+        var folders = new[] { "InternalPages", "Models", "Services", "Themes", "Views" };
+        return Directory.GetFiles(root)
+            .Concat(folders.SelectMany(f => Directory.GetFiles(Path.Combine(root, f), "*", SearchOption.AllDirectories)))
+            .Where(f => extensions.Contains(Path.GetExtension(f)))
+            .Select(f => (Path.GetRelativePath(root, f), File.ReadAllText(f)));
+    }
+
+    /// <summary>Ein fehlender Text erscheint sonst erst zur Laufzeit – als Name des Schlüssels in der Oberfläche.</summary>
+    [Fact]
+    public void EveryTextUsedInTheCode_Exists()
+    {
+        var known = Load(ReferenceLanguage).Keys.ToHashSet();
+        var used = new Regex(@"\{loc:Loc (?<key>\w+)\}|\bTr\.(?:Get|Format)\(\s*""(?<key>\w+)""\s*[,)]|\{\{(?:t|js):(?<key>\w+)\}\}");
+
+        var missing = Sources(".xaml", ".cs", ".html")
+            .Where(s => !s.Name.EndsWith("PageLocalizer.cs", StringComparison.Ordinal)) // erklärt dort nur die Schreibweise
+            .SelectMany(s => used.Matches(s.Text).Select(m => (s.Name, Key: m.Groups["key"].Value)))
+            .Where(u => !known.Contains(u.Key))
+            .Distinct()
+            .ToList();
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>Farben und Schriftgrößen kommen aus dem Design-System (docs/DESIGN.md), nicht aus einzelnen Oberflächen (Content = wählbare Farbe).</summary>
+    [Fact]
+    public void Views_HaveNoOwnColorsOrFontSizes()
+    {
+        var literal = new Regex(@"(?:(?<! Content)=""|>)#[0-9A-Fa-f]{6,8}\b|FontSize=""\d|Property=""FontSize"" Value=""\d");
+        var found = Sources(".xaml")
+            .Where(s => !s.Name.StartsWith("Themes", StringComparison.Ordinal))
+            .SelectMany(s => literal.Matches(s.Text).Select(m => $"{s.Name}: {m.Value}"))
+            .ToList();
+
+        Assert.Empty(found);
     }
 
     private static Dictionary<string, string> Load(string lang)

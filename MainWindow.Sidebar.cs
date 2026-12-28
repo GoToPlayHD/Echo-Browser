@@ -36,33 +36,14 @@ namespace EchoBrowser
 
         private void SidebarFavorite_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is FrameworkElement fe && fe.Tag is Bookmark bookmark)
-            {
-                NavigateToInput(bookmark.Url);
-            }
+            if (sender is FrameworkElement { Tag: Bookmark bookmark }) OpenBookmark(bookmark.Url);
         }
 
         private void SidebarGroup_Click(object sender, RoutedEventArgs e)
         {
             if (sender is FrameworkElement fe && fe.Tag is Bookmark { IsGroup: true } group)
             {
-                ShowGroupPopup(group, fe, System.Windows.Controls.Primitives.PlacementMode.Right);
-            }
-        }
-
-        private void MenuSidebarOpenNewTab_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuItem mi && mi.Tag is Bookmark bookmark)
-            {
-                AddNewTab(bookmark.Url);
-            }
-        }
-
-        private void MenuSidebarDelete_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuItem mi && mi.Tag is Bookmark bookmark)
-            {
-                _bookmarkService.RemoveBookmark(bookmark);
+                ShowGroupPopup(group, fe, PlacementMode.Right);
             }
         }
 
@@ -80,6 +61,7 @@ namespace EchoBrowser
 
         private void BtnAddSidebarFavorite_Click(object sender, RoutedEventArgs e)
         {
+            if (ClosedByThisClick(popupAddFavorite)) return;
             popupAddFavorite.IsOpen = true;
             addFavoritePanel.Prepare();
             FocusWpfInput(addFavoritePanel.InitialFocusTarget);

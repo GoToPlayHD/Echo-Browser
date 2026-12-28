@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace EchoBrowser.Views.Popups
 {
@@ -15,6 +18,10 @@ namespace EchoBrowser.Views.Popups
         public string? CommandId { get; init; }
         public string? TabId { get; init; }
         public Visibility ChipVisibility => string.IsNullOrEmpty(Chip) ? Visibility.Collapsed : Visibility.Visible;
+
+        /// <summary>Für Screenreader: Titel, Website und was rechts im Kästchen steht (Tastenkürzel oder Art des Treffers).</summary>
+        public string AccessibleName =>
+            string.Join(", ", new[] { Title, InlineDetail.Trim(), Chip }.Where(part => !string.IsNullOrWhiteSpace(part)));
     }
 
     /// <summary>Befehlspalette (Strg+K). Suche und Ausführung steuert MainWindow.Commands.cs.</summary>
@@ -27,6 +34,8 @@ namespace EchoBrowser.Views.Popups
         public CommandPalette()
         {
             InitializeComponent();
+            // Beim nächsten Öffnen soll derselbe erste Treffer wieder angesagt werden
+            Unloaded += (s, e) => txtAnnouncement.Text = "";
         }
 
         public TextBox InputBox => txtQuery;
@@ -44,7 +53,24 @@ namespace EchoBrowser.Views.Popups
             list.ItemsSource = items;
             list.SelectedIndex = items.Count > 0 ? 0 : -1;
             txtEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            AnnounceSelection();
         }
+
+        /// <summary>
+        /// Der Fokus bleibt im Suchfeld – ohne Ansage erführe ein Screenreader-Nutzer nicht, was die Eingabetaste auslöst.
+        /// </summary>
+        private void AnnounceSelection()
+        {
+            string text = (list.SelectedItem as PaletteItem)?.AccessibleName ?? txtEmpty.Text;
+            if (text == txtAnnouncement.Text) return;
+
+            txtAnnouncement.Text = text;
+            // Verzögert, weil die Treffer schon vor dem Öffnen gesetzt werden: Screenreader kennen das Element erst danach
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, RaiseAnnouncement);
+        }
+
+        private void RaiseAnnouncement() =>
+            UIElementAutomationPeer.CreatePeerForElement(txtAnnouncement)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
 
         private void TxtQuery_TextChanged(object sender, TextChangedEventArgs e) => QueryChanged?.Invoke(txtQuery.Text);
 
@@ -59,6 +85,7 @@ namespace EchoBrowser.Views.Popups
                         int delta = e.Key == Key.Down ? 1 : -1;
                         list.SelectedIndex = (list.SelectedIndex + delta + list.Items.Count) % list.Items.Count;
                         list.ScrollIntoView(list.SelectedItem);
+                        AnnounceSelection();
                     }
                     e.Handled = true;
                     break;

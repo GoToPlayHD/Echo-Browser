@@ -48,6 +48,7 @@ public class UrlHelperTests
     [InlineData(@"\\server\freigabe\a.pdf", "file://server/freigabe/a.pdf")]
     [InlineData("file:///C:/Docs/Seite.html", "file:///C:/Docs/Seite.html")]
     [InlineData("echo://settings", "echo://settings")]
+    [InlineData(@"\\\", @"https://\\\")] // kein Pfad und keine Adresse – darf nicht abstürzen
     public void NormalizeUserUrl_KeepsLocalFilesAndSchemes(string input, string expected)
     {
         Assert.Equal(expected, UrlHelper.NormalizeUserUrl(input));

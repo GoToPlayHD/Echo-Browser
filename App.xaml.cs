@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -19,6 +20,9 @@ public partial class App : Application
     private DateTime _lastErrorDialog = DateTime.MinValue;
     private bool _isShowingErrorDialog;
 
+    private static string WindowsLanguage =>
+        LocalizationService.PreferredLanguage(CultureInfo.CurrentUICulture, LocalizationService.Instance.AvailableLanguages);
+
     [STAThread]
     public static void Main(string[] args)
     {
@@ -29,6 +33,9 @@ public partial class App : Application
             .OnAfterUpdateFastCallback(v => DefaultBrowserService.Register(DefaultBrowserService.ExecutablePath))
             .OnBeforeUninstallFastCallback(v => DefaultBrowserService.Unregister())
             .Run();
+
+        // Bis die Einstellungen gelesen sind, gilt die Sprache von Windows
+        LocalizationService.Instance.SetLanguage(WindowsLanguage);
 
         // 2. Nur eine Echo-Instanz pro Benutzer: weitere Starts reichen ihre Adressen weiter
         var startupUrls = CommandLineParser.GetUrls(args);
@@ -50,6 +57,11 @@ public partial class App : Application
         // Daten früherer Versionen lagen im Installationsordner, den Velopack bei Updates aufräumt – einmalig umziehen.
         // Erst hier: Nur die eine laufende Instanz darf die Dateien verschieben, und noch hat kein Dienst sie geöffnet.
         AppPaths.MigrateLegacyDataFolder();
+
+        var settings = AppSettingsService.Instance.Settings;
+        // Noch keine Sprache gewählt (erster Start, auch direkt als Inkognito-Fenster)
+        if (!settings.HasCompletedFirstRunLanguageSetup) settings.Language = WindowsLanguage;
+        LocalizationService.Instance.SetLanguage(settings.Language);
 
         if (args.Any(a => string.Equals(a, "--restored-after-update", StringComparison.OrdinalIgnoreCase)))
         {
@@ -91,6 +103,9 @@ public partial class App : Application
             Resources["MotionFast"] = new Duration(TimeSpan.Zero);
             Resources["MotionBase"] = new Duration(TimeSpan.Zero);
             Resources["PopupMotion"] = System.Windows.Controls.Primitives.PopupAnimation.None;
+            // Der Ladering steht dann still
+            Resources["MotionSpin"] = new Duration(TimeSpan.Zero);
+            Resources["MotionSpinRepeat"] = new System.Windows.Media.Animation.RepeatBehavior(1);
         }
         Resources.MergedDictionaries.Add(new ResourceDictionary
         {

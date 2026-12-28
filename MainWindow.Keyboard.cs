@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using EchoBrowser.Services;
@@ -45,6 +46,8 @@ namespace EchoBrowser
             const ModifierKeys None = ModifierKeys.None;
 
             var command = CommandCatalog.All.FirstOrDefault(c => c.Matches(key, modifiers));
+            if (command != null && LeaveToPage(command.Id)) return;
+
             Action? action = command != null ? () => ExecuteCommand(command.Id) : (key, modifiers) switch
             {
                 // Tabs
@@ -58,11 +61,13 @@ namespace EchoBrowser
                 (>= Key.NumPad1 and <= Key.NumPad9, Ctrl) => () => SelectTabByNumber(key - Key.NumPad1 + 1),
 
                 // Navigation & Adressleiste
-                (Key.D, Alt) or (Key.F6, None) => FocusAddressBar,
+                (Key.D, Alt) => FocusAddressBar,
+                (Key.F6, None) => () => CycleFocusPane(+1),
+                (Key.F6, ModifierKeys.Shift) => () => CycleFocusPane(-1),
                 (Key.F5, None) => () => ExecuteCommand("reload"),
                 (Key.F5, Ctrl) or (Key.R, CtrlShift) => HardReloadActiveTab,
-                // Esc in Adressleiste und Befehlspalette gehört diesen selbst – dort nicht abfangen
-                (Key.Escape, None) when ActiveTab?.IsLoading == true && !txtUrl.IsKeyboardFocusWithin && !IsFindBarOpen && !popupPalette.IsOpen
+                // Esc in Adressleiste, Befehlspalette und Flyouts gehört diesen selbst – dort nicht abfangen
+                (Key.Escape, None) when ActiveTab?.IsLoading == true && !txtUrl.IsKeyboardFocusWithin && !IsFindBarOpen && !IsAnyFlyoutOpen
                     => () => ActiveTab?.WebView?.Stop(),
 
                 // Seite
@@ -72,18 +77,68 @@ namespace EchoBrowser
                 (Key.Subtract, Ctrl) => () => ExecuteCommand("zoomOut"),
                 (Key.NumPad0, Ctrl) => () => ExecuteCommand("zoomReset"),
                 (Key.I, CtrlShift) => () => ExecuteCommand("devTools"),
+
+                // Fenster
+                (Key.F10, None) => () => ExecuteCommand("mainMenu"),
+                (Key.Space, Alt) => () => ShowSystemMenu(PointToScreen(new Point(0, TitleBarHeight))),
                 _ => null
             };
 
             if (action == null) return;
 
-            // Ein Kürzel aus der offenen Palette heraus schließt sie (außer Strg+K selbst, das schaltet um)
+            // Ein Kürzel aus der offenen Palette oder einem Flyout heraus schließt es (außer dessen eigenes, das schaltet um)
             if (popupPalette.IsOpen && command?.Id != "commandPalette")
             {
                 CloseCommandPalette(focusPage: false);
             }
+            CloseFlyoutsForCommand(command?.Id);
             action();
             e.Handled = true;
+        }
+
+        private void CloseFlyoutsForCommand(string? commandId)
+        {
+            if (commandId is "zoomIn" or "zoomOut" or "zoomReset") return; // Zoom-Zeile im Hauptmenü
+            var own = commandId switch
+            {
+                "mainMenu" => popupMenu,
+                "downloads" => popupDownloads,
+                "history" => popupHistory,
+                _ => null
+            };
+            foreach (var flyout in _flyouts)
+            {
+                if (flyout.Popup != own) flyout.Popup.IsOpen = false;
+            }
+        }
+
+        /// <summary>
+        /// Drucken, Speichern und Quelltext gehören zuerst der Webseite, wenn sie den Fokus hat: Strg+P und Strg+S bekommt
+        /// sie vor dem Browser (Büro-Programme im Web), danach druckt bzw. speichert Chromium selbst. Strg+U unterstreicht
+        /// in Texteditoren – der Quelltext öffnet nur, wenn gerade kein Textfeld den Fokus hat.
+        /// </summary>
+        private bool LeaveToPage(string commandId)
+        {
+            if (ActiveTab?.WebView is not { IsKeyboardFocusWithin: true, CoreWebView2: { } core } || !NavigationPolicy.IsWebUrl(core.Source)) return false;
+            if (commandId is "print" or "savePage") return true;
+            if (commandId != "viewSource") return false;
+
+            _ = ViewSourceUnlessEditingAsync(core);
+            return true;
+        }
+
+        private async Task ViewSourceUnlessEditingAsync(Microsoft.Web.WebView2.Core.CoreWebView2 core)
+        {
+            // In einem eingebetteten Rahmen ist nicht zu erkennen, ob dort geschrieben wird – dann lieber nichts öffnen
+            const string Script = "(() => { const e = document.activeElement; return !!e && (e.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME|FRAME)$/.test(e.tagName)); })()";
+            try
+            {
+                if (await core.ExecuteScriptAsync(Script) == "false" && ActiveTab?.WebView?.CoreWebView2 == core) ViewPageSource();
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Quelltext konnte nicht geöffnet werden", ex);
+            }
         }
 
         private void FocusAddressBar() => FocusWpfInput(txtUrl);
@@ -170,6 +225,8 @@ namespace EchoBrowser
         private void PrintActivePage()
         {
             popupMenu.IsOpen = false;
+            // Im Druckdialog der Seite weiterarbeiten können: Der Fokus liegt nach dem Menü noch auf dessen Knopf
+            ActiveTab?.WebView?.Focus();
             ActiveTab?.WebView?.CoreWebView2?.ShowPrintUI(Microsoft.Web.WebView2.Core.CoreWebView2PrintDialogKind.Browser);
         }
 

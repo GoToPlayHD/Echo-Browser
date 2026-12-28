@@ -1,57 +1,50 @@
 <UserControl x:Class="EchoBrowser.Views.Popups.PermissionPrompt"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:loc="clr-namespace:EchoBrowser.Services">
+             xmlns:loc="clr-namespace:EchoBrowser.Services"
+             AutomationProperties.IsDialog="True"
+             AutomationProperties.LiveSetting="Assertive">
     <!-- Abfrage wie bei Chrome: "{Website} möchte: deine Kamera verwenden" – Zulassen / Blockieren -->
-    <Border Style="{DynamicResource FlyoutCardStyle}" Width="330" Margin="5">
+    <Border Style="{DynamicResource FlyoutCardStyle}" Width="340" Margin="5">
         <StackPanel>
-            <DockPanel LastChildFill="True" Margin="0,0,0,12">
+            <DockPanel Margin="0,0,0,16">
                 <Button DockPanel.Dock="Right"
-                        Style="{DynamicResource IconButtonStyle}"
-                        Width="24" Height="24"
+                        Style="{DynamicResource SmallRoundButtonStyle}"
+                        Margin="8,0,0,0"
                         VerticalAlignment="Top"
-                        Click="BtnDismiss_Click"
                         ToolTip="{loc:Loc Common_Close}"
-                        AutomationProperties.Name="{loc:Loc Common_Close}">
-                    <Path Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                        Click="BtnDismiss_Click">
+                    <Path Data="{StaticResource IconClose}"
                           Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                           Width="9" Height="9" Stretch="Uniform"/>
                 </Button>
-                <TextBlock x:Name="txtTitle"
-                           FontWeight="SemiBold" FontSize="13"
-                           TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                <Border DockPanel.Dock="Left" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Top"
+                        CornerRadius="{StaticResource RadiusPill}" Background="{DynamicResource TabBackgroundBrush}">
+                    <Path x:Name="pathIcon" Fill="{DynamicResource AccentSilverBrush}" Width="18" Height="18" Stretch="Uniform"/>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <!-- Umbrechen statt kürzen: Das Ende des Hostnamens entscheidet, wer hier fragt -->
+                    <TextBlock x:Name="txtTitle" Style="{DynamicResource PanelTitleStyle}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="txtRequest" Style="{DynamicResource BodyTextStyle}" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="txtEmbedded" Style="{DynamicResource SecondaryTextStyle}" Margin="0,4,0,0" Visibility="Collapsed"/>
+                </StackPanel>
             </DockPanel>
 
-            <StackPanel Orientation="Horizontal" Margin="2,0,0,16">
-                <Border Width="30" Height="30" CornerRadius="15" Background="{DynamicResource TabBackgroundBrush}" Margin="0,0,10,0">
-                    <Path x:Name="pathIcon" Fill="{DynamicResource AccentSilverBrush}" Width="15" Height="15" Stretch="Uniform"
-                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-                <TextBlock x:Name="txtRequest" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="250"
-                           Foreground="{DynamicResource TextSecondaryBrush}"/>
-            </StackPanel>
-
-            <TextBlock x:Name="txtEmbedded" FontSize="12" TextWrapping="Wrap" Margin="2,-8,0,14" Visibility="Collapsed"
-                       Foreground="{DynamicResource TextMutedBrush}"/>
-
             <!-- Untereinander und gleich breit: alle Antworten gleichwertig, auch lange Übersetzungen passen -->
-            <StackPanel>
-                <Button x:Name="btnAllowOnce"
-                        Style="{DynamicResource FlyoutActionButtonStyle}"
-                        Content="{loc:Loc Perm_AllowOnce}"
-                        Click="BtnAllowOnce_Click"/>
-                <Button x:Name="btnAllow"
-                        Style="{DynamicResource FlyoutActionButtonStyle}"
-                        Content="{loc:Loc Perm_AllowAlways}"
-                        Margin="0,6,0,0"
-                        Click="BtnAllow_Click"/>
-                <Button x:Name="btnBlock"
-                        Style="{DynamicResource FlyoutActionButtonStyle}"
-                        Content="{loc:Loc Perm_Block}"
-                        Margin="0,6,0,0"
-                        Click="BtnBlock_Click"/>
-            </StackPanel>
+            <Button x:Name="btnAllowOnce"
+                    Style="{DynamicResource FlyoutActionButtonStyle}"
+                    Content="{loc:Loc Perm_AllowOnce}"
+                    Click="BtnAllowOnce_Click"/>
+            <Button x:Name="btnAllow"
+                    Style="{DynamicResource FlyoutActionButtonStyle}"
+                    Content="{loc:Loc Perm_AllowAlways}"
+                    Margin="0,8,0,0"
+                    Click="BtnAllow_Click"/>
+            <Button x:Name="btnBlock"
+                    Style="{DynamicResource FlyoutActionButtonStyle}"
+                    Content="{loc:Loc Perm_Block}"
+                    Margin="0,8,0,0"
+                    Click="BtnBlock_Click"/>
         </StackPanel>
     </Border>
 </UserControl>

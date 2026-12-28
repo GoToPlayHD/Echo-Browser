@@ -22,6 +22,7 @@ namespace EchoBrowser
 
         private void BtnDownloads_Click(object sender, RoutedEventArgs e)
         {
+            if (ClosedByThisClick(popupDownloads)) return;
             downloadsPanel.Refresh();
             popupDownloads.IsOpen = true;
         }
@@ -219,7 +220,7 @@ namespace EchoBrowser
             if (IsActive)
             {
                 downloadsPanel.Refresh();
-                popupDownloads.IsOpen = true;
+                OpenWithoutTakingFocus(popupDownloads);
             }
 
             operation.BytesReceivedChanged += (s, e) =>
@@ -264,6 +265,7 @@ namespace EchoBrowser
                         }
                         else
                         {
+                            download.FailureKey = DownloadItem.FailureKeyOf(operation.InterruptReason);
                             download.IsCancelled = true;
                             download.Operation = null;
                             download.OwnerTab = null;

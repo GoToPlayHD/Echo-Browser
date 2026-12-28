@@ -105,9 +105,6 @@ namespace EchoBrowser
             themePanel.SelectionMade += () => popupTheme.IsOpen = false;
             InitializeAddFavoritePanel();
             InitializeBookmarkFormPanels();
-            KeepKeyboardInPopup(popupAddBookmark);
-            KeepKeyboardInPopup(popupAddFavorite);
-            KeepKeyboardInPopup(popupAddGroup);
             InitializeShieldPanel();
             InitializeExtensionsPanel();
             InitializeFindBar();
@@ -120,6 +117,7 @@ namespace EchoBrowser
             InitializeVerticalTabs();
             InitializeWindowChrome();
             InitializeThemeSync();
+            InitializeFlyouts();
 
             // Flyouts der rechten Symbolleiste rechtsbündig unter ihrem Knopf (wie Chrome), statt über den Fensterrand zu ragen
             foreach (var popup in new[] { popupExtensions, popupDownloads, popupMenu, popupTheme, popupHistory, popupPerformance })
@@ -219,10 +217,7 @@ namespace EchoBrowser
                 return;
             }
 
-            // 1. Initialize Localization from AppSettings
-            LocalizationService.Instance.SetLanguage(AppSettingsService.Instance.Settings.Language);
-
-            // 2. Apple-Style Language Selection Onboarding on First Launch
+            // Beim ersten Start die Sprache wählen
             if (!_isIncognito && !AppSettingsService.Instance.Settings.HasCompletedFirstRunLanguageSetup)
             {
                 var setupWin = new LanguageSetupWindow { Owner = this };
@@ -234,12 +229,26 @@ namespace EchoBrowser
             // Startseite, Sitzung oder übergebene Adressen öffnen -> MainWindow.Session.cs
             OpenInitialTabs();
 
-            // 3. Velopack Update-Infrastruktur initialisieren & Hintergrund-Timer starten
+            // Velopack Update-Infrastruktur initialisieren & Hintergrund-Timer starten
             UpdateService.Instance.StatusChanged += OnUpdateStatusChanged;
             // Lesezeichen können in einem anderen Fenster oder über die Seitenleiste geändert werden – Stern aktuell halten
             _bookmarkService.Changed += CheckBookmarkStatus;
             UpdateService.Instance.StartAutoCheckTimer();
             UpdateUiForUpdateStatus(UpdateService.Instance.Status, UpdateService.Instance.StatusMessage, UpdateService.Instance.DownloadProgress, UpdateService.Instance.AvailableVersion);
+            if (IsInitialWindow) _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, ReportUnreadableFiles);
+        }
+
+        /// <summary>
+        /// Lesezeichen, Verlauf oder Einstellungen waren gesperrt oder nicht lesbar: Echo startet dann ohne sie und
+        /// überschreibt sie nicht. Das muss der Nutzer wissen, sonst wirken die Daten wie gelöscht.
+        /// </summary>
+        private void ReportUnreadableFiles()
+        {
+            var files = DataFile.BlockedFiles;
+            if (files.Count > 0)
+            {
+                ThemedDialogWindow.ShowMessage(this, Tr.Get("Data_UnreadableTitle"), Tr.Format("Data_UnreadableMessage", string.Join(", ", files)));
+            }
         }
 
         /// <summary>
@@ -258,6 +267,7 @@ namespace EchoBrowser
                 UpdateNavigationControls();
                 CheckBookmarkStatus();
                 UpdateShieldUi();
+                MainWindow_StateChanged(this, EventArgs.Empty); // Name des Maximieren-Knopfs
                 if (ActiveTab != null)
                 {
                     UpdateSecurityChip(ActiveTab);   // Tooltip wird im Code gesetzt
@@ -340,7 +350,7 @@ namespace EchoBrowser
                 if (FindVisualParent<Button>(dep) != null) return;
                 if (FindVisualParent<ComboBox>(dep) != null) return;
                 if (FindVisualParent<ScrollBar>(dep) != null) return;
-                if (FindVisualParent<FrameworkElement>(dep, f => f.DataContext is BrowserTab) != null) return;
+                if (FindVisualParent<Views.Controls.TabStripItem>(dep) != null) return;
             }
 
             if (e.ClickCount == 2)
@@ -356,14 +366,9 @@ namespace EchoBrowser
         private void MainWindow_StateChanged(object? sender, EventArgs e)
         {
             UpdateMaximizedMargin();
-            if (WindowState == WindowState.Maximized)
-            {
-                pathMaximizeIcon.Data = Geometry.Parse("M4 8H2V2h6v2H4v4zm10-6h6v6h-2V4h-4V2zm6 14v4h-4v2h6v-6h-2zM4 16v4h4v2H2v-6h2z");
-            }
-            else
-            {
-                pathMaximizeIcon.Data = Geometry.Parse("M3 3h18v18H3V3zm16 16V5H5v14h14z");
-            }
+            bool maximized = WindowState == WindowState.Maximized;
+            pathMaximizeIcon.SetResourceReference(System.Windows.Shapes.Path.DataProperty, maximized ? "IconRestore" : "IconMaximize");
+            SetToolTipAndName(btnMaximize, Tr.Get(maximized ? "Window_Restore" : "Window_Maximize"));
         }
 
         private void BtnMinimize_Click(object sender, RoutedEventArgs e)
@@ -389,6 +394,7 @@ namespace EchoBrowser
 
 private void BtnMenu_Click(object sender, RoutedEventArgs e)
         {
+            if (ClosedByThisClick(popupMenu)) return;
             UpdateZoomIndicator();
             popupMenu.IsOpen = true;
         }
@@ -431,6 +437,18 @@ private void BtnMenu_Click(object sender, RoutedEventArgs e)
         {
             popupMenu.IsOpen = false;
             popupTheme.IsOpen = true;
+        }
+
+        private void MenuDownloads_Click(object sender, RoutedEventArgs e)
+        {
+            popupMenu.IsOpen = false;
+            BtnDownloads_Click(sender, e);
+        }
+
+        private void MenuToggleSidebar_Click(object sender, RoutedEventArgs e)
+        {
+            popupMenu.IsOpen = false;
+            BtnToggleSidebar_Click(sender, e);
         }
 
         private void MenuDevTools_Click(object sender, RoutedEventArgs e)
@@ -554,28 +572,28 @@ private void BtnMenu_Click(object sender, RoutedEventArgs e)
                     menuUpdateBadge.Visibility = Visibility.Visible;
                     menuFlyoutUpdateBadge.Visibility = Visibility.Visible;
                     menuItemUpdate.Header = Tr.Get("Menu_UpdateReadyRestart");
-                    pathMenuUpdateIcon.Fill = (Brush)FindResource("ShieldActiveBrush");
+                    pathMenuUpdateIcon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "ShieldActiveBrush");
                     break;
 
                 case UpdateStatus.Downloading:
                     menuUpdateBadge.Visibility = Visibility.Collapsed;
                     menuFlyoutUpdateBadge.Visibility = Visibility.Visible;
                     menuItemUpdate.Header = Tr.Format("Menu_DownloadingUpdate", progress);
-                    pathMenuUpdateIcon.Fill = (Brush)FindResource("AccentSilverBrush");
+                    pathMenuUpdateIcon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "AccentSilverBrush");
                     break;
 
                 case UpdateStatus.Checking:
                     menuUpdateBadge.Visibility = Visibility.Collapsed;
                     menuFlyoutUpdateBadge.Visibility = Visibility.Collapsed;
                     menuItemUpdate.Header = Tr.Get("Menu_CheckingForUpdates");
-                    pathMenuUpdateIcon.Fill = (Brush)FindResource("AccentSilverBrush");
+                    pathMenuUpdateIcon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "AccentSilverBrush");
                     break;
 
                 default:
                     menuUpdateBadge.Visibility = Visibility.Collapsed;
                     menuFlyoutUpdateBadge.Visibility = Visibility.Collapsed;
                     menuItemUpdate.Header = Tr.Get("Menu_CheckForUpdates");
-                    pathMenuUpdateIcon.Fill = (Brush)FindResource("AccentSilverBrush");
+                    pathMenuUpdateIcon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "AccentSilverBrush");
                     break;
             }
         }

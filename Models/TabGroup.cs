@@ -78,10 +78,17 @@ namespace EchoBrowser.Models
         public string HeaderText =>
             _isCollapsed ? (HasName ? $"{_name} · {_tabCount}" : _tabCount.ToString()) : _name;
 
+        /// <summary>Für Screenreader: nie leer und immer mit der Anzahl der Tabs.</summary>
+        public string AccessibleName =>
+            Services.Tr.Format("Group_AccessibleName", HasName ? _name : Services.Tr.Get("Group_Unnamed"), _tabCount);
+
         public event PropertyChangedEventHandler? PropertyChanged;
 
-        private void OnPropertyChanged([CallerMemberName] string? name = null) =>
+        private void OnPropertyChanged([CallerMemberName] string? name = null)
+        {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            if (name is nameof(Name) or nameof(TabCount)) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AccessibleName)));
+        }
     }
 
     public static class TabGroupPalette

@@ -390,11 +390,13 @@ namespace EchoBrowser
             }
 
             // Die Skripte der Seite unabhängig voneinander gleichzeitig registrieren (spart Wartezeit vor dem ersten Laden):
-            // "Do Not Track" & Global Privacy Control (MainWindow.Privacy.cs), Shield (nur wenn aktiv), Web-Store-Helfer
+            // "Do Not Track" & Global Privacy Control (MainWindow.Privacy.cs), Shield (nur wenn aktiv)
             await Task.WhenAll(
                 AttachPrivacySignalsAsync(tab, core),
-                SyncShieldStateAsync(tab),
-                RegisterWebStoreHelperAsync(core));
+                SyncShieldStateAsync(tab));
+
+            // Installationsknopf im Web Store: erst dort einsetzen, dann passt er auch zu Sprache und Design von jetzt
+            core.DOMContentLoaded += async (s, e) => await ShowWebStoreHelperAsync(core);
 
             // Erweiterungen aus dem Web Store ohne Rückfrage speichern. Nur .crx und nur von Google – alles andere
             // durchläuft weiterhin die Chromium-Sicherheitsprüfung.
@@ -682,15 +684,17 @@ namespace EchoBrowser
 
         private static readonly TimeSpan ScriptedHistoryInterval = TimeSpan.FromSeconds(5);
 
-        private static async Task RegisterWebStoreHelperAsync(CoreWebView2 core)
+        private static async Task ShowWebStoreHelperAsync(CoreWebView2 core)
         {
             try
             {
-                await core.AddScriptToExecuteOnDocumentCreatedAsync(ExtensionService.GetWebStoreHelperScript());
+                if (!InternalPageSecurity.IsWebStorePage(core.Source)) return;
+                await core.ExecuteScriptAsync(ExtensionService.GetWebStoreHelperScript());
             }
             catch (Exception ex)
             {
-                Log.Warn("Web-Store-Hilfsskript konnte nicht registriert werden", ex);
+                // Tab inzwischen geschlossen oder Prozess beendet
+                Log.Warn("Web-Store-Hilfsskript konnte nicht eingesetzt werden", ex);
             }
         }
 
@@ -865,6 +869,7 @@ namespace EchoBrowser
             // Bei vielen Tabs zum aktiven Tab scrollen
             FindVisualChild<EchoBrowser.Views.Controls.TabStripPanel>(itemsTabs)?.InvalidateArrange();
             UpdateVerticalTabsForActiveTab();
+            MoveFocusToActiveTab();
         }
 
         /// <summary>Tab-Breiten halten, solange die Maus in der Leiste bleibt (Views/Controls/TabStripPanel.cs).</summary>

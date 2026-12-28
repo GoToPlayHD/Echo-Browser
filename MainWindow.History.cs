@@ -13,6 +13,7 @@ namespace EchoBrowser
                 popupHistory.IsOpen = false;
                 NavigateToInput(url);
             };
+            historyPanel.NewTabRequested += url => AddNewTab(url, activateTab: false);
         }
 
         private void MenuHistory_Click(object sender, RoutedEventArgs e)

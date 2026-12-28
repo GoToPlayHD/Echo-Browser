@@ -130,7 +130,7 @@ namespace EchoBrowser.Services
                 }
             }
 
-            if (IsLocalPath(text)) return new Uri(text).AbsoluteUri;
+            if (IsLocalPath(text) && Uri.TryCreate(text, UriKind.Absolute, out var path)) return path.AbsoluteUri;
 
             foreach (string scheme in DirectSchemes)
             {

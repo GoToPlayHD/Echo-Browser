@@ -178,6 +178,24 @@ namespace EchoBrowser.Views.Controls
             return finalSize;
         }
 
+        /// <summary>Per Tastatur angesteuerter Tab außerhalb der Leiste: herscrollen, ohne ihn auszuwählen.</summary>
+        protected override void OnGotKeyboardFocus(System.Windows.Input.KeyboardFocusChangedEventArgs e)
+        {
+            base.OnGotKeyboardFocus(e);
+            if (e.NewFocus is not DependencyObject focused || _widths.Length != InternalChildren.Count) return;
+
+            double total = 0;
+            (double, double)? target = null;
+            for (int i = 0; i < _widths.Length; i++)
+            {
+                if (InternalChildren[i].IsAncestorOf(focused)) target = (total, total + _widths[i]);
+                total += _widths[i];
+            }
+            if (target == null) return;
+            _scrollOffset = ScrollOffsetFor(RenderSize.Width, total, target, _scrollOffset);
+            InvalidateArrange();
+        }
+
         /// <summary>Breite des Ausblendens am Rand, wenn dort weitere Tabs verborgen sind.</summary>
         private const double EdgeFadeWidth = 28;
 

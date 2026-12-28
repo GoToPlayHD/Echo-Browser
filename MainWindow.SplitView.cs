@@ -181,6 +181,7 @@ namespace EchoBrowser
         /// </summary>
         private void OnWebViewFocused(BrowserTab tab, WebView2 webView)
         {
+            if (webView.IsKeyboardFocusWithin) CloseFlyoutsAfterPageClick();
             if (IsSplitShown && IsInSplit(tab) && tab != ActiveTab && webView.IsKeyboardFocusWithin) SelectTab(tab);
         }
 

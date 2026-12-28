@@ -1,21 +1,64 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using EchoBrowser.Services;
 
 namespace EchoBrowser.Views
 {
+    /// <summary>
+    /// Alle Fragen und Meldungen von Echo. Esc bricht ab (bzw. schließt eine Meldung), Enter löst den vorgewählten Knopf
+    /// aus – bei unwiderruflichen Aktionen und neuen Berechtigungen ist das »Abbrechen«.
+    /// </summary>
     public partial class ThemedDialogWindow : Window
     {
-        public bool ResultConfirmed { get; private set; }
-
-        public ThemedDialogWindow()
+        /// <param name="cancelText">null: Meldung mit nur einem Knopf.</param>
+        /// <param name="cancelIsDefault">Enter und Startfokus auf dem Abbrechen-Knopf.</param>
+        private ThemedDialogWindow(Window? owner, string headline, string message, string confirmText,
+            string? cancelText = null, bool cancelIsDefault = false)
         {
             InitializeComponent();
+            AttachTo(owner ?? Application.Current.MainWindow);
+
+            Title = txtHeadline.Text = headline;
+            txtMessage.Text = message;
+            AutomationProperties.SetHelpText(this, message); // Screenreader lesen es beim Öffnen mit dem Titel vor
+            btnPrimary.Content = confirmText;
+            btnSecondary.Content = cancelText;
+            if (cancelText == null)
+            {
+                btnSecondary.Visibility = Visibility.Collapsed;
+                btnSecondary.IsCancel = false;
+                btnPrimary.IsCancel = true;
+            }
+
+            var initial = cancelIsDefault ? btnSecondary : btnPrimary;
+            initial.IsDefault = true;
+            Loaded += (s, e) => initial.Focus();
         }
 
-        private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        /// <summary>Über dem Fenster öffnen, nie höher als der Arbeitsbereich des Monitors, auf dem es liegt.</summary>
+        private void AttachTo(Window? owner)
+        {
+            // Gibt es kein anderes Fenster, macht WPF diesen Dialog selbst zum MainWindow; geschlossene Fenster lehnt es ab
+            if (owner != null && owner != this && PresentationSource.FromVisual(owner) != null)
+            {
+                Owner = owner;
+                var (workArea, scale) = NativeScreen.MonitorAt(owner.PointToScreen(new Point(owner.ActualWidth / 2, owner.ActualHeight / 2)));
+                MaxHeight = workArea.Height / scale;
+            }
+            else
+            {
+                MaxHeight = SystemParameters.WorkArea.Height;
+                WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                ShowInTaskbar = true;
+            }
+        }
+
+        private void Card_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             if (e.ButtonState == MouseButtonState.Pressed)
             {
@@ -23,25 +66,39 @@ namespace EchoBrowser.Views
             }
         }
 
-        private void BtnClose_Click(object sender, RoutedEventArgs e)
+        private void BtnPrimary_Click(object sender, RoutedEventArgs e) => DialogResult = true;
+
+        private void BtnClose_Click(object sender, RoutedEventArgs e) => DialogResult = false;
+
+        /// <summary>Strg+C kopiert den ganzen Text wie bei Windows-Meldungen, z.B. um einen Fehler weiterzugeben.</summary>
+        private void Copy_Executed(object sender, ExecutedRoutedEventArgs e)
         {
-            ResultConfirmed = false;
-            DialogResult = false;
-            Close();
+            string text = $"{Title}\n\n{txtMessage.Text}";
+            if (borderDetails.IsVisible) text += $"\n\n{txtDetailsLabel.Text}\n{txtDetailsContent.Text}";
+            try
+            {
+                Clipboard.SetText(text.ReplaceLineEndings());
+            }
+            catch (ExternalException ex)
+            {
+                // Eine andere App hält die Zwischenablage gerade offen
+                Log.Warn("Dialogtext konnte nicht kopiert werden", ex);
+            }
         }
 
-        private void BtnSecondary_Click(object sender, RoutedEventArgs e)
+        private void SetIcon(string iconKey, string brushKey)
         {
-            ResultConfirmed = false;
-            DialogResult = false;
-            Close();
+            pathStatusIcon.Data = (Geometry)FindResource(iconKey);
+            pathStatusIcon.SetResourceReference(Shape.FillProperty, brushKey);
         }
 
-        private void BtnPrimary_Click(object sender, RoutedEventArgs e)
+        private void ShowDetails(string? label, string content)
         {
-            ResultConfirmed = true;
-            DialogResult = true;
-            Close();
+            borderDetails.Visibility = Visibility.Visible;
+            txtDetailsLabel.Text = label;
+            txtDetailsLabel.Visibility = label == null ? Visibility.Collapsed : Visibility.Visible;
+            txtDetailsContent.Text = content;
+            AutomationProperties.SetHelpText(this, string.Join('\n', txtMessage.Text, label, content));
         }
 
         /// <summary>
@@ -50,25 +107,19 @@ namespace EchoBrowser.Views
         /// <param name="source">Herkunft für die letzte Zeile, z.B. »Erweiterungs-ID: …« oder der Dateipfad.</param>
         public static bool ShowExtensionInstallPrompt(Window? owner, PreparedExtension extension, string? source = null)
         {
-            var dlg = new ThemedDialogWindow
-            {
-                Owner = owner ?? Application.Current.MainWindow,
-                txtDialogTitle = { Text = Tr.Get("Ext_InstallTitle") },
-                txtHeadline = { Text = Tr.Format("Ext_InstallHeadline", extension.Name) },
-                txtMessage = { Text = Tr.Get(extension.Origin switch
+            var dlg = new ThemedDialogWindow(owner,
+                Tr.Format("Ext_InstallHeadline", ExtensionPermissions.Clean(extension.Name)),
+                Tr.Get(extension.Origin switch
                 {
                     CrxOrigin.WebStore => "Ext_InstallWarning",
                     CrxOrigin.Developer => "Ext_WarningNotFromStore",
                     _ => "Ext_WarningUnsigned"
-                }) },
-                btnPrimary = { Content = Tr.Get("Ext_AddButton") },
-                btnSecondary = { Content = Tr.Get("Dialog_Cancel"), Visibility = Visibility.Visible }
-            };
+                }),
+                Tr.Get("Ext_AddButton"), Tr.Get("Dialog_Cancel"), cancelIsDefault: true);
 
-            // Icon: Puzzle / Extension – gelb, wenn die Erweiterung alle Websites lesen und ändern darf oder nicht aus dem Web Store kommt
-            dlg.pathStatusIcon.Data = Geometry.Parse("M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5s-1.12-2.5-2.5-2.5z");
-            dlg.pathStatusIcon.Fill = (Brush)dlg.FindResource(extension.Permissions.AllSites || extension.Origin != CrxOrigin.WebStore ? "StatusWarningBrush" : "ShieldActiveBrush");
-
+            // Gelb, wenn die Erweiterung alle Websites lesen und ändern darf oder nicht aus dem Web Store kommt
+            bool needsCare = extension.Permissions.AllSites || extension.Origin != CrxOrigin.WebStore;
+            dlg.SetIcon("IconExtension", needsCare ? "StatusWarningBrush" : "AccentSilverBrush");
             dlg.ShowPermissionDetails(extension, source);
             return dlg.ShowDialog() == true;
         }
@@ -79,19 +130,12 @@ namespace EchoBrowser.Views
         /// </summary>
         public static bool ShowExtensionUpdatePrompt(Window? owner, PreparedExtension update)
         {
-            var dlg = new ThemedDialogWindow
-            {
-                Owner = owner ?? Application.Current.MainWindow,
-                txtDialogTitle = { Text = Tr.Get("Ext_UpdateConsentTitle") },
-                txtHeadline = { Text = Tr.Format("Ext_UpdateConsentHeadline", update.Name) },
-                txtMessage = { Text = Tr.Format("Ext_UpdateConsentMessage", update.Version ?? "?") },
-                btnPrimary = { Content = Tr.Get("Ext_UpdateAllow") },
-                btnSecondary = { Content = Tr.Get("Ext_UpdateLater"), Visibility = Visibility.Visible }
-            };
+            var dlg = new ThemedDialogWindow(owner,
+                Tr.Format("Ext_UpdateConsentHeadline", ExtensionPermissions.Clean(update.Name)),
+                Tr.Format("Ext_UpdateConsentMessage", ExtensionPermissions.Clean(update.Version ?? "?")),
+                Tr.Get("Ext_UpdateAllow"), Tr.Get("Ext_UpdateLater"), cancelIsDefault: true);
 
-            dlg.pathStatusIcon.Data = Geometry.Parse("M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z");
-            dlg.pathStatusIcon.Fill = (Brush)dlg.FindResource("StatusWarningBrush");
-
+            dlg.SetIcon("IconWarning", "StatusWarningBrush");
             dlg.ShowPermissionDetails(update, update.StoreId != null ? Tr.Format("Ext_IdLabel", update.StoreId) : null);
             return dlg.ShowDialog() == true;
         }
@@ -101,109 +145,54 @@ namespace EchoBrowser.Views
         {
             var details = new System.Text.StringBuilder(ExtensionPermissions.Format(extension.Permissions));
             details.Append("\n\n");
-            if (!string.IsNullOrWhiteSpace(extension.Version)) details.Append(Tr.Format("Ext_VersionLabel", extension.Version)).Append('\n');
+            if (!string.IsNullOrWhiteSpace(extension.Version)) details.Append(Tr.Format("Ext_VersionLabel", ExtensionPermissions.Clean(extension.Version))).Append('\n');
             if (!string.IsNullOrWhiteSpace(source)) details.Append(source);
-
-            borderDetails.Visibility = Visibility.Visible;
-            txtDetailsLabel.Text = Tr.Get("Ext_Perm_Header");
-            txtDetailsContent.Text = details.ToString().TrimEnd();
+            ShowDetails(Tr.Get("Ext_Perm_Header"), details.ToString().TrimEnd());
         }
 
         public static void ShowExtensionInstalledSuccess(Window? owner, string extensionName, string? extensionId = null)
         {
-            var dlg = new ThemedDialogWindow
-            {
-                Owner = owner ?? Application.Current.MainWindow,
-                txtDialogTitle = { Text = Tr.Get("Ext_DialogTitle") },
-                txtHeadline = { Text = Tr.Get("Ext_AddedHeadline") },
-                txtMessage = { Text = Tr.Format("Ext_AddedMessage", extensionName) },
-                btnPrimary = { Content = Tr.Get("Common_Done") },
-                btnSecondary = { Visibility = Visibility.Collapsed }
-            };
+            var dlg = new ThemedDialogWindow(owner,
+                Tr.Get("Ext_AddedHeadline"), Tr.Format("Ext_AddedMessage", ExtensionPermissions.Clean(extensionName)), Tr.Get("Common_Done"));
 
-            // Icon: Checkmark
-            dlg.pathStatusIcon.Data = Geometry.Parse("M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z");
-            dlg.pathStatusIcon.Fill = (Brush)dlg.FindResource("StatusSuccessBrush");
-
-            if (!string.IsNullOrWhiteSpace(extensionId))
-            {
-                dlg.borderDetails.Visibility = Visibility.Visible;
-                dlg.txtDetailsLabel.Text = "ID:";
-                dlg.txtDetailsContent.Text = extensionId;
-            }
-
+            dlg.SetIcon("IconCheck", "StatusSuccessBrush");
+            if (!string.IsNullOrWhiteSpace(extensionId)) dlg.ShowDetails(null, Tr.Format("Ext_IdLabel", extensionId));
             dlg.ShowDialog();
         }
 
         public static bool ShowExtensionRemovePrompt(Window? owner, string extensionName)
         {
-            var dlg = new ThemedDialogWindow
-            {
-                Owner = owner ?? Application.Current.MainWindow,
-                txtDialogTitle = { Text = Tr.Get("Ext_RemoveTitle") },
-                txtHeadline = { Text = Tr.Format("Ext_RemoveHeadline", extensionName) },
-                txtMessage = { Text = Tr.Get("Ext_RemoveWarning") },
-                btnPrimary = { Content = Tr.Get("Common_Remove") },
-                btnSecondary = { Content = Tr.Get("Dialog_Cancel"), Visibility = Visibility.Visible }
-            };
+            var dlg = new ThemedDialogWindow(owner,
+                Tr.Format("Ext_RemoveHeadline", ExtensionPermissions.Clean(extensionName)), Tr.Get("Ext_RemoveWarning"),
+                Tr.Get("Common_Remove"), Tr.Get("Dialog_Cancel"), cancelIsDefault: true);
 
-            // Primary button danger style
-            dlg.btnPrimary.Background = (Brush)dlg.FindResource("StatusDangerBrush");
-            dlg.btnPrimary.Foreground = Brushes.White;
-
-            // Icon: Trash / Warning
-            dlg.pathStatusIcon.Data = Geometry.Parse("M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z");
-            dlg.pathStatusIcon.Fill = (Brush)dlg.FindResource("StatusDangerBrush");
-
+            dlg.SetIcon("IconDelete", "StatusDangerBrush");
+            dlg.btnPrimary.SetResourceReference(StyleProperty, "DangerButtonStyle");
             return dlg.ShowDialog() == true;
         }
 
-        public static bool ShowConfirm(Window? owner, string title, string message, string? confirmText = null, string? cancelText = null)
+        /// <param name="isDestructive">Lässt sich nicht zurücknehmen: roter Knopf, und Enter bricht ab.</param>
+        public static bool ShowConfirm(Window? owner, string title, string message, string? confirmText = null, string? cancelText = null,
+            bool isDestructive = false)
         {
-            var dlg = new ThemedDialogWindow
-            {
-                Owner = owner ?? Application.Current.MainWindow,
-                txtDialogTitle = { Text = title },
-                txtHeadline = { Text = title },
-                txtMessage = { Text = message },
-                btnPrimary = { Content = confirmText ?? Tr.Get("Common_OK") },
-                btnSecondary = { Content = cancelText ?? Tr.Get("Dialog_Cancel"), Visibility = Visibility.Visible }
-            };
+            var dlg = new ThemedDialogWindow(owner, title, message,
+                confirmText ?? Tr.Get("Common_OK"), cancelText ?? Tr.Get("Dialog_Cancel"), cancelIsDefault: isDestructive);
 
-            dlg.pathStatusIcon.Data = Geometry.Parse("M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z");
-            dlg.pathStatusIcon.Fill = (Brush)dlg.FindResource("ShieldActiveBrush");
-
+            dlg.SetIcon(isDestructive ? "IconWarning" : "IconInfo", isDestructive ? "StatusWarningBrush" : "AccentSilverBrush");
+            if (isDestructive) dlg.btnPrimary.SetResourceReference(StyleProperty, "DangerButtonStyle");
             return dlg.ShowDialog() == true;
         }
 
         public static void ShowMessage(Window? owner, string title, string message, MessageBoxImage image = MessageBoxImage.Information)
         {
-            var dlg = new ThemedDialogWindow
+            var dlg = new ThemedDialogWindow(owner, title, message, Tr.Get("Common_OK"));
+            var (icon, brush) = image switch
             {
-                Owner = owner ?? Application.Current.MainWindow,
-                txtDialogTitle = { Text = "Echo" },
-                txtHeadline = { Text = title },
-                txtMessage = { Text = message },
-                btnPrimary = { Content = Tr.Get("Common_OK") },
-                btnSecondary = { Visibility = Visibility.Collapsed }
+                MessageBoxImage.Error => ("IconError", "StatusDangerBrush"),
+                MessageBoxImage.Warning => ("IconWarning", "StatusWarningBrush"),
+                _ => ("IconInfo", "AccentSilverBrush")
             };
-
-            if (image == MessageBoxImage.Error)
-            {
-                dlg.pathStatusIcon.Data = Geometry.Parse("M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z");
-                dlg.pathStatusIcon.Fill = (Brush)dlg.FindResource("StatusDangerBrush");
-            }
-            else if (image == MessageBoxImage.Warning)
-            {
-                dlg.pathStatusIcon.Data = Geometry.Parse("M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z");
-                dlg.pathStatusIcon.Fill = (Brush)dlg.FindResource("StatusWarningBrush");
-            }
-            else
-            {
-                dlg.pathStatusIcon.Data = Geometry.Parse("M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z");
-                dlg.pathStatusIcon.Fill = (Brush)dlg.FindResource("ShieldActiveBrush");
-            }
-
+            dlg.SetIcon(icon, brush);
             dlg.ShowDialog();
         }
     }

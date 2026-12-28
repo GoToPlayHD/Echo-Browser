@@ -112,12 +112,12 @@ namespace EchoBrowser
                 if (!ThemedDialogWindow.ShowExtensionInstallPrompt(this, prepared, Tr.Format("Ext_IdLabel", extId)))
                 {
                     ExtensionService.Instance.DiscardPrepared(prepared);
-                    await ctx.CallPageAsync("onEchoExtensionInstallResult", false, "Vom Benutzer abgebrochen");
+                    await ctx.CallPageAsync("onEchoExtensionInstallResult", false, ""); // abgebrochen ist kein Fehler
                     return;
                 }
 
                 var ext = await ExtensionService.Instance.InstallPreparedAsync(profile, prepared);
-                await ctx.CallPageAsync("onEchoExtensionInstallResult", true, "Installiert");
+                await ctx.CallPageAsync("onEchoExtensionInstallResult", true, "");
                 ThemedDialogWindow.ShowExtensionInstalledSuccess(this, ext?.Name ?? prepared.Name, ext?.Id ?? extId);
                 await RefreshExtensionsListAsync();
             }
@@ -195,6 +195,7 @@ namespace EchoBrowser
 
                 // Symbolleiste
                 case "ShowSidebarButton": settings.ShowSidebarButton = value.GetBoolean(); break;
+                case "ShowSplitViewButton": settings.ShowSplitViewButton = value.GetBoolean(); break;
                 case "ShowBackButton": settings.ShowBackButton = value.GetBoolean(); break;
                 case "ShowForwardButton": settings.ShowForwardButton = value.GetBoolean(); break;
                 case "ShowReloadButton": settings.ShowReloadButton = value.GetBoolean(); break;
@@ -277,6 +278,10 @@ namespace EchoBrowser
             {
                 Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
             }
+            else
+            {
+                ShowToast(Tr.Format("Ext_ErrorFolderNotFound", path));
+            }
         }
 
         private async Task OnClearBrowsingDataMessage(WebMessageContext ctx)
@@ -298,12 +303,11 @@ namespace EchoBrowser
             await ctx.CallPageAsync("onBrowsingDataCleared", complete);
         }
 
-        private async Task OnResetSettingsMessage(WebMessageContext ctx)
+        private void OnResetSettingsMessage(WebMessageContext ctx)
         {
             AppSettingsService.Instance.ResetToDefaults();
             ThemeManager.Instance.Initialize(AppSettingsService.Instance.Settings);
-            RestoreSavedSettings();
-            await ctx.CallPageAsync("onSettingUpdatedFromHost", AppSettingsService.Instance.Settings);
+            RestoreSavedSettings(); // Offene Einstellungsseiten: OnSettingsSaved
         }
 
         private async Task OnUpdateAdBlockFilterMessage(WebMessageContext ctx)

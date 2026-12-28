@@ -58,9 +58,11 @@ public class CommandCatalogTests
     [InlineData(Key.D0, ModifierKeys.Control, "Ctrl+0")]
     [InlineData(Key.F11, ModifierKeys.None, "F11")]
     [InlineData(Key.Left, ModifierKeys.Alt, "Alt+←")]
+    [InlineData(Key.Delete, ModifierKeys.Control | ModifierKeys.Shift, "Ctrl+Shift+Delete")]
     public void GestureText_IsReadable(Key key, ModifierKeys modifiers, string expected)
     {
-        Assert.Equal(expected, CommandCatalog.FormatGesture(key, modifiers));
+        // Tastennamen fest vorgeben: Die gewählte Sprache ist global und wechselt in anderen Tests
+        Assert.Equal(expected, CommandCatalog.FormatGesture(key, modifiers, name => name["Key_".Length..]));
     }
 
     [Theory]

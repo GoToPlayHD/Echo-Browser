@@ -2,84 +2,113 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:EchoBrowser.Services"
-             x:Name="root">
-    <Border Style="{DynamicResource FlyoutCardStyle}" Width="300" Margin="5">
+             xmlns:c="clr-namespace:EchoBrowser.Views.Controls"
+             xmlns:popups="clr-namespace:EchoBrowser.Views.Popups"
+             AutomationProperties.IsDialog="True"
+             AutomationProperties.Name="{loc:Loc Theme_Title}"
+             Loaded="Panel_Loaded"
+             Unloaded="Panel_Unloaded">
+    <UserControl.Resources>
+        <popups:PresetPreviewConverter x:Key="PresetPreview"/>
+
+        <!--
+            Eine Auswahl schließt das Flyout. Die Pfeiltasten verschieben deshalb nur den Fokus, erst Enter oder die
+            Leertaste wählt.
+        -->
+        <Style x:Key="PresetStyle" TargetType="{x:Type RadioButton}" BasedOn="{StaticResource RowButtonStyle}">
+            <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <DockPanel>
+                            <Ellipse Width="16" Height="16" Margin="0,0,12,0" Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1"
+                                     Fill="{Binding Tag, RelativeSource={RelativeSource AncestorType=RadioButton}, Converter={StaticResource PresetPreview}}"/>
+                            <Path x:Name="mark" DockPanel.Dock="Right" Data="{StaticResource IconCheck}"
+                                  Fill="{DynamicResource AccentSilverBrush}" Width="12" Height="12" Margin="12,0,0,0"
+                                  Stretch="Uniform" Visibility="Hidden"/>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                                <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
+                    <Setter Property="c:Look.InitialFocus" Value="True"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Farbknopf: Content ist die Farbe (#RRGGBB), der Tooltip ihr Name; gewählt = Ring und Häkchen -->
+        <Style x:Key="AccentStyle" TargetType="{x:Type RadioButton}" BasedOn="{StaticResource IconButtonStyle}">
+            <Setter Property="AutomationProperties.HelpText" Value="{loc:Loc Theme_AccentColor}"/>
+            <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="Foreground" Value="{DynamicResource GroupForegroundBrush}"/>
+            <Setter Property="c:Look.HoverForeground" Value="{DynamicResource GroupForegroundBrush}"/>
+            <Setter Property="c:Look.Radius" Value="{StaticResource RadiusPill}"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <Grid>
+                            <Ellipse Width="20" Height="20" Fill="{Binding}" Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1"/>
+                            <Path x:Name="mark" Data="{StaticResource IconCheck}" Width="10" Height="10" Stretch="Uniform" Visibility="Hidden"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                                <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource TextPrimaryBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Border Style="{DynamicResource FlyoutCardStyle}" Width="340" Margin="5">
         <StackPanel>
-            <TextBlock Text="{loc:Loc Theme_Title}" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10"/>
-            <TextBlock Text="{loc:Loc Theme_Presets}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6"/>
+            <TextBlock Text="{loc:Loc Theme_Title}" Style="{DynamicResource PanelTitleStyle}" Margin="0,0,0,12"/>
 
-            <!-- Preset 0: System (folgt Windows hell/dunkel) -->
-            <Button Style="{DynamicResource BookmarkChipStyle}"
-                    HorizontalAlignment="Stretch" Height="30" Margin="0,2"
-                    Background="{DynamicResource TabBackgroundBrush}"
-                    Click="BtnThemePreset_Click" Tag="System">
-                <DockPanel LastChildFill="True">
-                    <Ellipse Width="12" Height="12" Stroke="#8A8F99" StrokeThickness="1" Margin="0,0,8,0">
-                        <Ellipse.Fill>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#1C1D21" Offset="0.5"/>
-                                <GradientStop Color="#ECEFF2" Offset="0.5"/>
-                            </LinearGradientBrush>
-                        </Ellipse.Fill>
-                    </Ellipse>
-                    <TextBlock Text="{loc:Loc Theme_System}" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                </DockPanel>
-            </Button>
+            <TextBlock Text="{loc:Loc Theme_Presets}" Style="{DynamicResource CaptionTextStyle}"
+                       AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,4"/>
+            <StackPanel x:Name="panelPresets"
+                        KeyboardNavigation.TabNavigation="Once"
+                        KeyboardNavigation.DirectionalNavigation="Contained"
+                        ButtonBase.Click="Preset_Click">
+                <RadioButton Style="{StaticResource PresetStyle}" Tag="System" Content="{loc:Loc Theme_System}"/>
+                <RadioButton Style="{StaticResource PresetStyle}" Tag="SilverAnthracite" Content="{loc:Loc Theme_SilverAnthracite}"/>
+                <RadioButton Style="{StaticResource PresetStyle}" Tag="MidnightOled" Content="{loc:Loc Theme_MidnightOled}"/>
+                <RadioButton Style="{StaticResource PresetStyle}" Tag="TitaniumLight" Content="{loc:Loc Theme_TitaniumLight}"/>
+                <RadioButton Style="{StaticResource PresetStyle}" Tag="CobaltSlate" Content="{loc:Loc Theme_CobaltSlate}"/>
+            </StackPanel>
 
-            <!-- Preset 1: Silver & Anthracite (Default) -->
-            <Button Style="{DynamicResource BookmarkChipStyle}" 
-                    HorizontalAlignment="Stretch" Height="30" Margin="0,2"
-                    Background="{DynamicResource TabBackgroundBrush}"
-                    Click="BtnThemePreset_Click" Tag="SilverAnthracite">
-                <DockPanel LastChildFill="True">
-                    <Ellipse Width="12" Height="12" Fill="#C4C7CC" Stroke="#1C1D21" StrokeThickness="1" Margin="0,0,8,0"/>
-                    <TextBlock Text="{loc:Loc Theme_SilverAnthracite}" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                </DockPanel>
-            </Button>
-
-            <!-- Preset 2: Midnight OLED -->
-            <Button Style="{DynamicResource BookmarkChipStyle}" 
-                    HorizontalAlignment="Stretch" Height="30" Margin="0,2"
-                    Background="{DynamicResource TabBackgroundBrush}"
-                    Click="BtnThemePreset_Click" Tag="MidnightOled">
-                <DockPanel LastChildFill="True">
-                    <Ellipse Width="12" Height="12" Fill="#FFFFFF" Stroke="#000000" StrokeThickness="1" Margin="0,0,8,0"/>
-                    <TextBlock Text="{loc:Loc Theme_MidnightOled}" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                </DockPanel>
-            </Button>
-
-            <!-- Preset 3: Titanium Light -->
-            <Button Style="{DynamicResource BookmarkChipStyle}" 
-                    HorizontalAlignment="Stretch" Height="30" Margin="0,2"
-                    Background="{DynamicResource TabBackgroundBrush}"
-                    Click="BtnThemePreset_Click" Tag="TitaniumLight">
-                <DockPanel LastChildFill="True">
-                    <Ellipse Width="12" Height="12" Fill="#ECEFF2" Stroke="#8A8F99" StrokeThickness="1" Margin="0,0,8,0"/>
-                    <TextBlock Text="{loc:Loc Theme_TitaniumLight}" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                </DockPanel>
-            </Button>
-
-            <!-- Preset 4: Cobalt Slate -->
-            <Button Style="{DynamicResource BookmarkChipStyle}" 
-                    HorizontalAlignment="Stretch" Height="30" Margin="0,2"
-                    Background="{DynamicResource TabBackgroundBrush}"
-                    Click="BtnThemePreset_Click" Tag="CobaltSlate">
-                <DockPanel LastChildFill="True">
-                    <Ellipse Width="12" Height="12" Fill="#60A5FA" Stroke="#111827" StrokeThickness="1" Margin="0,0,8,0"/>
-                    <TextBlock Text="{loc:Loc Theme_CobaltSlate}" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                </DockPanel>
-            </Button>
-
-            <Separator Background="{DynamicResource BorderBrush}" Margin="0,10,0,10"/>
-
-            <TextBlock Text="{loc:Loc Theme_AccentColor}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6"/>
-            <WrapPanel Margin="0,2">
-                <Button Style="{DynamicResource SmallRoundButtonStyle}" Width="24" Height="24" Margin="3" Background="#C4C7CC" Click="BtnAccentColor_Click" Tag="#C4C7CC" ToolTip="{loc:Loc Color_Silver}"/>
-                <Button Style="{DynamicResource SmallRoundButtonStyle}" Width="24" Height="24" Margin="3" Background="#38BDF8" Click="BtnAccentColor_Click" Tag="#38BDF8" ToolTip="{loc:Loc Color_IceBlue}"/>
-                <Button Style="{DynamicResource SmallRoundButtonStyle}" Width="24" Height="24" Margin="3" Background="#34D399" Click="BtnAccentColor_Click" Tag="#34D399" ToolTip="{loc:Loc Color_Emerald}"/>
-                <Button Style="{DynamicResource SmallRoundButtonStyle}" Width="24" Height="24" Margin="3" Background="#F59E0B" Click="BtnAccentColor_Click" Tag="#F59E0B" ToolTip="{loc:Loc Color_Amber}"/>
-                <Button Style="{DynamicResource SmallRoundButtonStyle}" Width="24" Height="24" Margin="3" Background="#F43F5E" Click="BtnAccentColor_Click" Tag="#F43F5E" ToolTip="{loc:Loc Color_Ruby}"/>
-                <Button Style="{DynamicResource SmallRoundButtonStyle}" Width="24" Height="24" Margin="3" Background="#A855F7" Click="BtnAccentColor_Click" Tag="#A855F7" ToolTip="{loc:Loc Color_Amethyst}"/>
+            <TextBlock Text="{loc:Loc Theme_AccentColor}" Style="{DynamicResource CaptionTextStyle}"
+                       AutomationProperties.HeadingLevel="Level2" Margin="0,16,0,4"/>
+            <WrapPanel x:Name="panelAccents"
+                       KeyboardNavigation.TabNavigation="Once"
+                       KeyboardNavigation.DirectionalNavigation="Contained"
+                       ButtonBase.Click="Accent_Click">
+                <RadioButton Style="{StaticResource AccentStyle}" Content="#C4C7CC" ToolTip="{loc:Loc Color_Silver}"/>
+                <RadioButton Style="{StaticResource AccentStyle}" Content="#38BDF8" ToolTip="{loc:Loc Color_IceBlue}"/>
+                <RadioButton Style="{StaticResource AccentStyle}" Content="#34D399" ToolTip="{loc:Loc Color_Emerald}"/>
+                <RadioButton Style="{StaticResource AccentStyle}" Content="#F59E0B" ToolTip="{loc:Loc Color_Amber}"/>
+                <RadioButton Style="{StaticResource AccentStyle}" Content="#F43F5E" ToolTip="{loc:Loc Color_Ruby}"/>
+                <RadioButton Style="{StaticResource AccentStyle}" Content="#A855F7" ToolTip="{loc:Loc Color_Amethyst}"/>
+                <!-- In den Einstellungen selbst gewählte Farbe -->
+                <RadioButton x:Name="btnCustomAccent" Style="{StaticResource AccentStyle}" ToolTip="{loc:Loc Color_Custom}" Visibility="Collapsed"/>
             </WrapPanel>
         </StackPanel>
     </Border>

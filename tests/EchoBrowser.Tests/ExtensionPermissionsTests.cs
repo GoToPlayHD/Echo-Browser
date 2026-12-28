@@ -86,6 +86,57 @@ public class ExtensionPermissionsTests
     }
 
     [Fact]
+    public void Format_LimitsUnknownPermissions()
+    {
+        // Namen stammen aus dem Paket: Hunderte davon schöben die Knöpfe des Dialogs aus dem Bild
+        string[] unknown = Enumerable.Range(1, 17).Select(i => $"permission{i:00}").ToArray();
+
+        string text = ExtensionPermissions.Format(new ExtensionPermissionSummary(false, [], [], unknown));
+
+        Assert.Contains("permission05", text);
+        Assert.DoesNotContain("permission06", text);
+        Assert.Contains(Tr.Format("Ext_Perm_MoreSites", 12), text);
+    }
+
+    [Fact]
+    public void Format_ShortensLongEntries()
+    {
+        string host = "accounts.google.com." + new string('a', 5000) + ".evil.example";
+
+        string text = ExtensionPermissions.Format(new ExtensionPermissionSummary(false, [host], [], [new string('x', 5000)]));
+
+        Assert.DoesNotContain("accounts.google.com", text);   // nur das Ende sagt, wem die Website gehört
+        Assert.Contains("a.evil.example", text);
+        Assert.Contains("xxx…", text);
+        Assert.True(text.Length < 400);
+    }
+
+    [Fact]
+    public void Format_UntrustedText_CannotFakeLines()
+    {
+        var summary = new ExtensionPermissionSummary(false, ["a.example\n• b"], [], ["x\r\n• y", "z\u2028• z"]);
+
+        string text = ExtensionPermissions.Format(summary);
+
+        Assert.Equal(2, text.Split('\n').Length);   // eine Zeile für Websites, eine für Berechtigungen
+        Assert.DoesNotContain('\r', text);
+        Assert.DoesNotContain('\u2028', text);
+    }
+
+    [Theory]
+    [InlineData("a\u202Eb", "ab")]   // dreht die Leserichtung um
+    [InlineData("a\u2066b\u2069", "ab")]
+    [InlineData("a\u200Bb", "ab")]   // unsichtbar
+    [InlineData("a\u0007b", "ab")]
+    [InlineData("a\uE000b", "ab")]   // private Zeichen
+    [InlineData("\u202E\u200B", "?")]
+    [InlineData("declarativeNetRequest.x", "declarativeNetRequest.x")]
+    public void Clean_RemovesInvisibleCharacters(string text, string expected)
+    {
+        Assert.Equal(expected, ExtensionPermissions.Clean(text));
+    }
+
+    [Fact]
     public void EveryWarning_HasATranslation()
     {
         foreach (string key in ExtensionPermissions.WarningKeyByPermission.Values.Distinct())

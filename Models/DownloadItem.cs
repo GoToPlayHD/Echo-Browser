@@ -33,6 +33,26 @@ namespace EchoBrowser.Models
         public static string StorableSource(string? url) =>
             NavigationPolicy.IsWebUrl(url) && url!.Length <= 4096 ? AddressDisplay.WithoutCredentials(url) : "";
 
+        /// <summary>Text zum Grund, wenn der Download fehlgeschlagen ist – leer, wenn der Nutzer ihn abgebrochen hat.</summary>
+        public string FailureKey { get; set; } = string.Empty;
+
+        internal static string FailureKeyOf(CoreWebView2DownloadInterruptReason reason) => reason switch
+        {
+            CoreWebView2DownloadInterruptReason.None or CoreWebView2DownloadInterruptReason.UserCanceled
+                or CoreWebView2DownloadInterruptReason.UserPaused or CoreWebView2DownloadInterruptReason.UserShutdown
+                or CoreWebView2DownloadInterruptReason.DownloadProcessCrashed => "",
+            CoreWebView2DownloadInterruptReason.FileNoSpace => "Downloads_FailNoSpace",
+            CoreWebView2DownloadInterruptReason.FileMalicious or CoreWebView2DownloadInterruptReason.FileSecurityCheckFailed
+                or CoreWebView2DownloadInterruptReason.FileBlockedByPolicy => "Downloads_FailBlocked",
+            CoreWebView2DownloadInterruptReason.FileFailed or CoreWebView2DownloadInterruptReason.FileAccessDenied
+                or CoreWebView2DownloadInterruptReason.FileNameTooLong or CoreWebView2DownloadInterruptReason.FileTooLarge
+                or CoreWebView2DownloadInterruptReason.FileTransientError => "Downloads_FailFile",
+            CoreWebView2DownloadInterruptReason.NetworkFailed or CoreWebView2DownloadInterruptReason.NetworkTimeout
+                or CoreWebView2DownloadInterruptReason.NetworkDisconnected => "Downloads_FailNetwork",
+            CoreWebView2DownloadInterruptReason.ServerUnauthorized or CoreWebView2DownloadInterruptReason.ServerForbidden => "Downloads_FailForbidden",
+            _ => "Downloads_FailServer"
+        };
+
         /// <summary>»Erneut versuchen« ist nur möglich, wenn die Quelle eine Webadresse ist.</summary>
         [JsonIgnore]
         public bool CanRetry => _isCancelled && NavigationPolicy.MayOpenFromWebContent(SourceUrl);
@@ -169,7 +189,7 @@ namespace EchoBrowser.Models
             get
             {
                 if (IsCompleted) return IsFileMissing ? Tr.Get("Downloads_FileMissing") : $"{FormatBytes(Math.Max(_bytesReceived, _totalBytes))} · {Tr.Get("Downloads_Completed")}";
-                if (IsCancelled) return Tr.Get("Downloads_Cancelled");
+                if (IsCancelled) return Tr.Get(FailureKey.Length > 0 ? FailureKey : "Downloads_Cancelled");
 
                 string progress = _totalBytes > 0
                     ? $"{FormatBytes(_bytesReceived)} / {FormatBytes(_totalBytes)}"

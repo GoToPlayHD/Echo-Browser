@@ -1,5 +1,8 @@
 using System;
+using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
 using EchoBrowser.Services;
@@ -37,6 +40,19 @@ namespace EchoBrowser.Views.Popups
             btnAllow.Visibility = SitePermissionTexts.CanAllowPermanently(kind) ? Visibility.Visible : Visibility.Collapsed;
             txtRequest.Text = SitePermissionTexts.Request(kind);
             pathIcon.Data = Geometry.Parse(SitePermissionTexts.IconPath(kind));
+
+            // Der Name wird angesagt, wenn die Abfrage erscheint – sie nimmt der Seite den Fokus ja nicht weg
+            string question = $"{txtTitle.Text} {txtRequest.Text}.";
+            if (embeddedIn != null) question += $" {txtEmbedded.Text}.";
+            AutomationProperties.SetName(this, $"{question} {Tr.Get("Notice_KeyboardHint")}");
+            AnnounceSoon();
+        }
+
+        /// <summary>Das Popup öffnet erst nach Show, und Screenreader brauchen einen Moment, bis sie sein Fenster kennen.</summary>
+        private async void AnnounceSoon()
+        {
+            await Task.Delay(300);
+            if (IsVisible) UIElementAutomationPeer.CreatePeerForElement(this)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
 
         private bool IsActivated => Environment.TickCount64 - _shownAt >= ActivationDelay.TotalMilliseconds;

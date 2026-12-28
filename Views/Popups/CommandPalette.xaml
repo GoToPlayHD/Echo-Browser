@@ -3,36 +3,27 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:EchoBrowser.Services"
              xmlns:popups="clr-namespace:EchoBrowser.Views.Popups"
-             xmlns:controls="clr-namespace:EchoBrowser.Views.Controls">
+             xmlns:c="clr-namespace:EchoBrowser.Views.Controls">
     <!-- Befehlspalette (Strg+K): Befehle, offene Tabs, Lesezeichen und Verlauf in einer Suche -->
     <Border Style="{DynamicResource FlyoutCardStyle}" Width="640" Padding="8" Margin="8">
         <StackPanel>
-            <Grid Margin="4,2,4,6">
+            <Grid Margin="4,4,4,8">
                 <TextBox x:Name="txtQuery"
                          Style="{DynamicResource OmniboxTextBoxStyle}"
                          Height="40"
-                         FontSize="15"
+                         FontSize="{StaticResource FontSizeTitle}"
                          Padding="36,0,12,0"
+                         c:Look.Placeholder="{loc:Loc Palette_Placeholder}"
                          AutomationProperties.Name="{loc:Loc Palette_Placeholder}"
                          TextChanged="TxtQuery_TextChanged"
                          PreviewKeyDown="TxtQuery_PreviewKeyDown"/>
-                <Path Data="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
+                <Path Data="{StaticResource IconSearch}"
                       Fill="{DynamicResource AccentSilverDimBrush}" Width="16" Height="16" Stretch="Uniform"
-                      HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0" IsHitTestVisible="False"/>
-                <TextBlock Text="{loc:Loc Palette_Placeholder}"
-                           FontSize="15" Margin="38,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
-                           Foreground="{DynamicResource TextMutedBrush}">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Text, ElementName=txtQuery}" Value="">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                      HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False"/>
+                <!-- Unsichtbar, nur für Screenreader: nennt den gewählten Treffer, während der Fokus im Suchfeld bleibt -->
+                <TextBlock x:Name="txtAnnouncement" AutomationProperties.LiveSetting="Polite"
+                           Width="1" Height="1" Opacity="0" IsHitTestVisible="False"
+                           HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
             </Grid>
 
             <ListBox x:Name="list"
@@ -40,22 +31,33 @@
                      Background="Transparent"
                      BorderThickness="0"
                      MaxHeight="420"
+                     AutomationProperties.Name="{loc:Loc Cmd_CommandPalette}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      PreviewMouseLeftButtonUp="List_PreviewMouseLeftButtonUp"
                      PreviewMouseMove="List_PreviewMouseMove">
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
                         <Setter Property="Focusable" Value="False"/>
                         <Setter Property="Cursor" Value="Hand"/>
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="row" Background="Transparent" CornerRadius="7" Padding="12,8" Margin="0,1">
-                                        <ContentPresenter/>
+                                    <Border x:Name="row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                            CornerRadius="{StaticResource RadiusMd}">
+                                        <Grid>
+                                            <!-- Marke zusätzlich zum Farbton der Zeile, der allein kaum auffällt -->
+                                            <Border x:Name="mark" Width="3" Height="16" CornerRadius="{StaticResource RadiusSm}"
+                                                    HorizontalAlignment="Left" Margin="2,0,0,0"
+                                                    Background="{DynamicResource AccentSilverBrush}" Visibility="Hidden"/>
+                                            <ContentPresenter Margin="12,8"/>
+                                        </Grid>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsSelected" Value="True">
                                             <Setter TargetName="row" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+                                            <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource SelectionEdgeBrush}"/>
+                                            <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -76,18 +78,18 @@
                                       Data="M7 2v11h3v9l7-12h-4l4-8z"
                                       Fill="{DynamicResource AccentSilverDimBrush}" Stretch="Uniform" Margin="2,0" Visibility="Collapsed"/>
                                 <Path x:Name="iconSearch"
-                                      Data="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
+                                      Data="{StaticResource IconSearch}"
                                       Fill="{DynamicResource AccentSilverDimBrush}" Stretch="Uniform" Visibility="Collapsed"/>
-                                <controls:SiteIcon x:Name="iconSite" Url="{Binding Url}" Fallback="•" IconSize="16"/>
+                                <c:SiteIcon x:Name="iconSite" Url="{Binding Url}" Fallback="•" IconSize="16"/>
                             </Grid>
-                            <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="13">
+                            <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="{StaticResource FontSizeBody}">
                                 <Run Text="{Binding Title, Mode=OneWay}" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <Run x:Name="runDetail" Text="{Binding InlineDetail, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <Run Text="{Binding InlineDetail, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}"/>
                             </TextBlock>
-                            <Border x:Name="chip" Grid.Column="2" Margin="12,0,0,0" Padding="7,2" CornerRadius="6"
+                            <Border Grid.Column="2" Margin="12,0,0,0" Padding="8,2" CornerRadius="{StaticResource RadiusSm}"
                                     Background="{DynamicResource TabBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                     VerticalAlignment="Center" Visibility="{Binding ChipVisibility}">
-                                <TextBlock Text="{Binding Chip}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding Chip}" FontSize="{StaticResource FontSizeCaption}" Foreground="{DynamicResource TextSecondaryBrush}"/>
                             </Border>
                         </Grid>
                         <DataTemplate.Triggers>
@@ -104,8 +106,7 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
-            <TextBlock x:Name="txtEmpty" Text="{loc:Loc Palette_NoResults}" Visibility="Collapsed"
-                       FontSize="12" Margin="16,10" Foreground="{DynamicResource TextMutedBrush}"/>
+            <TextBlock x:Name="txtEmpty" Text="{loc:Loc Palette_NoResults}" Style="{DynamicResource EmptyStateTextStyle}" Visibility="Collapsed"/>
         </StackPanel>
     </Border>
 </UserControl>

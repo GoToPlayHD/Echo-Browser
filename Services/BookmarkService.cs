@@ -85,21 +85,6 @@ namespace EchoBrowser.Services
             return (null, null);
         }
 
-        public bool ToggleBookmark(string title, string url)
-        {
-            if (string.IsNullOrWhiteSpace(url)) return false;
-            var (existing, group) = Find(url);
-            if (existing != null)
-            {
-                RemoveBookmark(existing, group);
-                return false;
-            }
-
-            Bookmarks.Add(new Bookmark(title, url));
-            SaveBookmarks();
-            return true;
-        }
-
         public Bookmark AddBookmark(string title, string url, Bookmark? targetGroup = null, string? iconKey = null, string? iconColor = null)
         {
             var bm = new Bookmark(title, url) { IconKey = iconKey, IconColor = iconColor };
@@ -188,30 +173,64 @@ namespace EchoBrowser.Services
             return group;
         }
 
-        public void RemoveBookmark(Bookmark bookmark, Bookmark? parentGroup = null)
+        /// <summary>
+        /// Lesezeichen oder Gruppe entfernen. Das Ergebnis merkt sich die Stelle für <see cref="Restore"/>; null, wenn es
+        /// nicht (mehr) vorhanden ist.
+        /// </summary>
+        public RemovedBookmark? RemoveBookmark(Bookmark bookmark)
         {
-            if (parentGroup != null && parentGroup.Children.Contains(bookmark))
+            if (ListOf(bookmark) is not var (list, group)) return null;
+
+            int index = list.IndexOf(bookmark);
+            list.RemoveAt(index);
+            SaveBookmarks();
+            return new RemovedBookmark(bookmark, group, index);
+        }
+
+        /// <summary>Löschen zurücknehmen: an die alte Stelle, oder in die Leiste, falls es die Gruppe nicht mehr gibt.</summary>
+        public void Restore(RemovedBookmark removed)
+        {
+            var list = removed.Group != null && Bookmarks.Contains(removed.Group) ? removed.Group.Children : Bookmarks;
+            list.Insert(Math.Clamp(removed.Index, 0, list.Count), removed.Bookmark);
+            SaveBookmarks();
+        }
+
+        /// <summary>Titel, Adresse und Gruppe ändern (Gruppe null = Lesezeichenleiste). Ohne Gruppenwechsel bleibt die Stelle.</summary>
+        public void UpdateBookmark(Bookmark bookmark, string title, string url, Bookmark? targetGroup)
+        {
+            // Inzwischen in einem anderen Fenster gelöscht: nichts wiederbeleben
+            if (ListOf(bookmark) is not var (list, group)) return;
+
+            bookmark.Title = title;
+            bookmark.Url = url;
+            if (targetGroup != group && (targetGroup == null || Bookmarks.Contains(targetGroup)))
             {
-                parentGroup.Children.Remove(bookmark);
-                SaveBookmarks();
+                list.Remove(bookmark);
+                (targetGroup?.Children ?? Bookmarks).Add(bookmark);
             }
-            else if (Bookmarks.Contains(bookmark))
-            {
-                Bookmarks.Remove(bookmark);
-                SaveBookmarks();
-            }
-            else
-            {
-                foreach (var g in Bookmarks.Where(b => b.IsGroup))
-                {
-                    if (g.Children.Contains(bookmark))
-                    {
-                        g.Children.Remove(bookmark);
-                        SaveBookmarks();
-                        break;
-                    }
-                }
-            }
+            SaveBookmarks();
+        }
+
+        /// <summary>Um eine Stelle nach vorn (-1) oder hinten (+1) – für alle, die nicht ziehen können oder wollen.</summary>
+        public void Move(Bookmark bookmark, int direction)
+        {
+            if (ListOf(bookmark) is not var (list, _)) return;
+            int index = list.IndexOf(bookmark);
+            int target = index + direction;
+            if (target < 0 || target >= list.Count) return;
+            list.Move(index, target);
+            SaveBookmarks();
+        }
+
+        /// <summary>Liste, in der das Lesezeichen steht: die Leiste (Gruppe null) oder eine Gruppe.</summary>
+        private (ObservableCollection<Bookmark> List, Bookmark? Group)? ListOf(Bookmark bookmark)
+        {
+            if (Bookmarks.Contains(bookmark)) return (Bookmarks, null);
+            var group = Bookmarks.FirstOrDefault(b => b.IsGroup && b.Children.Contains(bookmark));
+            return group != null ? (group.Children, group) : null;
         }
     }
+
+    /// <summary>Gelöschtes Lesezeichen (oder Gruppe) mit seiner bisherigen Stelle.</summary>
+    public sealed record RemovedBookmark(Bookmark Bookmark, Bookmark? Group, int Index);
 }

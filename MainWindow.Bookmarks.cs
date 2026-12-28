@@ -28,61 +28,88 @@ namespace EchoBrowser
 
         private void CheckBookmarkStatus()
         {
-            if (ActiveTab == null || IsStartPage(ActiveTab.Url))
-            {
-                pathBookmarkStar.Data = Geometry.Parse("M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z");
-                pathBookmarkStar.Fill = FindResource("AccentSilverDimBrush") as Brush ?? Brushes.Gray;
-                btnBookmark.ToolTip = Tr.Get("Bookmark_StartPageTooltip");
-                return;
-            }
-
-            bool isBookmarked = _bookmarkService.IsBookmarked(ActiveTab.Url);
-            if (isBookmarked)
-            {
-                pathBookmarkStar.Data = Geometry.Parse("M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z");
-                pathBookmarkStar.Fill = FindResource("StatusWarningBrush") as Brush ?? Brushes.Gold;
-                btnBookmark.ToolTip = Tr.Get("Bookmark_EditTooltip");
-            }
-            else
-            {
-                pathBookmarkStar.Data = Geometry.Parse("M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z");
-                pathBookmarkStar.Fill = FindResource("AccentSilverDimBrush") as Brush ?? Brushes.Gray;
-                btnBookmark.ToolTip = Tr.Get("Bookmark_SaveTooltip");
-            }
+            bool isPage = ActiveTab != null && !IsStartPage(ActiveTab.Url);
+            bool isBookmarked = isPage && _bookmarkService.IsBookmarked(ActiveTab!.Url);
+            pathBookmarkStar.SetResourceReference(System.Windows.Shapes.Path.DataProperty, isBookmarked ? "IconStarFilled" : "IconStar");
+            pathBookmarkStar.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, isBookmarked ? "StatusWarningBrush" : "AccentSilverDimBrush");
+            btnBookmark.ToolTip = Tr.Get(!isPage ? "Bookmark_StartPageTooltip" : isBookmarked ? "Bookmark_EditTooltip" : "Bookmark_SaveTooltip");
         }
 
+        /// <summary>
+        /// Stern oder Strg+D: neue Seite sofort speichern, bei einer gespeicherten das Bearbeiten öffnen – ein zweiter
+        /// Klick löscht also nichts mehr.
+        /// </summary>
         private void BtnBookmark_Click(object sender, RoutedEventArgs e)
         {
             if (ActiveTab == null || string.IsNullOrWhiteSpace(ActiveTab.Url) || IsStartPage(ActiveTab.Url)) return;
 
+            if (_bookmarkService.Find(ActiveTab.Url).Bookmark is { } existing)
+            {
+                if (!ClosedByThisClick(popupAddBookmark)) OpenEditBookmark(existing, btnBookmark);
+                return;
+            }
+
             string title = string.IsNullOrWhiteSpace(ActiveTab.Title) ? ActiveTab.Url : ActiveTab.Title;
-            _bookmarkService.ToggleBookmark(title, ActiveTab.Url);
-            CheckBookmarkStatus();
+            var added = _bookmarkService.AddBookmark(title, ActiveTab.Url);
+            ShowToast(Tr.Get("Bookmark_SavedToast"), Tr.Get("Bookmark_EditAction"), () => OpenEditBookmark(added, btnBookmark));
+        }
+
+        /// <summary>Lesezeichen öffnen; mit gedrückter Strg-Taste in einem neuen Tab im Hintergrund (wie ein Link).</summary>
+        private void OpenBookmark(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return;
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+            {
+                AddNewTab(url, activateTab: false);
+                return;
+            }
+            NavigateToInput(url);
+            ActiveTab?.WebView?.Focus();
         }
 
         private void BookmarkChip_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button btn && btn.Tag is string url)
-            {
-                NavigateToInput(url);
-            }
+            if (sender is FrameworkElement { Tag: string url }) OpenBookmark(url);
         }
 
         private void MenuItemOpenBookmarkNewTab_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is MenuItem mi && mi.Tag is string url)
-            {
-                AddNewTab(url);
-            }
+            if (sender is MenuItem { Tag: Bookmark bookmark }) AddNewTab(bookmark.Url);
+        }
+
+        private void MenuItemEditBookmark_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem { Tag: Bookmark bookmark } item) OpenEditBookmark(bookmark, OwnerOf(item));
         }
 
         private void MenuItemDeleteBookmark_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is MenuItem mi && mi.Tag is Bookmark bm)
-            {
-                _bookmarkService.RemoveBookmark(bm);
-                CheckBookmarkStatus();
-            }
+            if (sender is MenuItem { Tag: Bookmark bookmark }) DeleteBookmark(bookmark);
+        }
+
+        private void MenuItemMoveBookmarkBack_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem { Tag: Bookmark bookmark }) _bookmarkService.Move(bookmark, -1);
+        }
+
+        private void MenuItemMoveBookmarkForward_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem { Tag: Bookmark bookmark }) _bookmarkService.Move(bookmark, +1);
+        }
+
+        /// <summary>Element, dessen Kontextmenü den Eintrag enthält.</summary>
+        private static FrameworkElement? OwnerOf(MenuItem item) =>
+            (item.Parent as ContextMenu)?.PlacementTarget as FrameworkElement;
+
+        /// <summary>Lesezeichen oder ganze Gruppe löschen – ohne Rückfrage, dafür mit »Rückgängig«.</summary>
+        private void DeleteBookmark(Bookmark bookmark)
+        {
+            if (_bookmarkService.RemoveBookmark(bookmark) is not { } removed) return;
+            ShowToast(
+                bookmark.IsGroup
+                    ? Tr.Format("Bookmark_GroupDeletedToast", bookmark.Title, bookmark.Children.Count)
+                    : Tr.Format("Bookmark_DeletedToast", bookmark.Title),
+                Tr.Get("Common_Undo"), () => _bookmarkService.Restore(removed));
         }
 
         // Bookmark Drag-and-Drop Reordering with Live Feedback
@@ -200,7 +227,6 @@ namespace EchoBrowser
                         }
 
                         _bookmarkService.SaveBookmarks();
-                        CheckBookmarkStatus();
                     }
                     else if (Bookmarks.Contains(sourceBm) && Bookmarks.Contains(targetBm))
                     {
@@ -272,7 +298,6 @@ namespace EchoBrowser
                 }
 
                 _bookmarkService.SaveBookmarks();
-                CheckBookmarkStatus();
             }
         }
 
@@ -332,8 +357,8 @@ namespace EchoBrowser
                         var border = FindVisualChild<Border>(fe, b => b.Name == "groupChipBorder") ?? FindVisualChild<Border>(fe);
                         if (border != null)
                         {
-                            border.BorderBrush = FindResource("AccentSilverBrightBrush") as Brush;
-                            border.Background = FindResource("BookmarkItemHoverBrush") as Brush;
+                            border.SetResourceReference(Border.BorderBrushProperty, "AccentSilverBrightBrush");
+                            border.SetResourceReference(Border.BackgroundProperty, "BookmarkItemHoverBrush");
                         }
                     }
                 }
@@ -399,7 +424,6 @@ namespace EchoBrowser
                     // Add to target group
                     targetGroup.Children.Add(sourceBm);
                     _bookmarkService.SaveBookmarks();
-                    CheckBookmarkStatus();
                     e.Handled = true;
                 }
             }
@@ -412,10 +436,18 @@ namespace EchoBrowser
             addBookmarkPanel.BookmarkCreated += (title, url, targetGroup) =>
             {
                 _bookmarkService.AddBookmark(title, url, targetGroup);
-                CheckBookmarkStatus();
                 popupAddBookmark.IsOpen = false;
             };
+            addBookmarkPanel.EditSaved += () => popupAddBookmark.IsOpen = false;
             addBookmarkPanel.Cancelled += () => popupAddBookmark.IsOpen = false;
+            addBookmarkPanel.RemoveRequested += bookmark =>
+            {
+                popupAddBookmark.IsOpen = false;
+                DeleteBookmark(bookmark);
+            };
+            // Ein offenes Gruppen-Flyout folgt jeder Änderung – auch »Rückgängig« oder einem anderen Fenster
+            _bookmarkService.Changed += RefreshGroupFlyout;
+            Closed += (s, e) => _bookmarkService.Changed -= RefreshGroupFlyout;
 
             addGroupPanel.GroupCreated += name =>
             {
@@ -432,45 +464,68 @@ namespace EchoBrowser
 
         private void MenuAddGroup_Click(object sender, RoutedEventArgs e)
         {
-            popupAddGroup.IsOpen = true;
+            popupAddGroup.PlacementTarget = BookmarkFormAnchor(null);
             addGroupPanel.Prepare();
+            popupAddGroup.IsOpen = true;
             FocusWpfInput(addGroupPanel.InitialFocusTarget);
         }
 
         private void OpenAddBookmarkDialog(Bookmark? preselectedGroup)
         {
             bool hasPage = ActiveTab != null && !IsStartPage(ActiveTab.Url);
-            popupAddBookmark.IsOpen = true;
             addBookmarkPanel.Prepare(
                 hasPage ? ActiveTab!.Title : "",
                 hasPage ? ActiveTab!.Url : "",
                 Bookmarks.Where(b => b.IsGroup),
                 preselectedGroup);
+            OpenBookmarkForm(null);
+        }
+
+        private void OpenEditBookmark(Bookmark bookmark, FrameworkElement? anchor)
+        {
+            addBookmarkPanel.PrepareEdit(bookmark);
+            OpenBookmarkForm(anchor);
+        }
+
+        private void OpenBookmarkForm(FrameworkElement? anchor)
+        {
+            popupAddBookmark.PlacementTarget = BookmarkFormAnchor(anchor);
+            popupAddBookmark.IsOpen = true;
             FocusWpfInput(addBookmarkPanel.InitialFocusTarget);
         }
+
+        /// <summary>Formulare hängen am angeklickten Element; ist es (oder die Lesezeichenleiste) nicht zu sehen, am Stern.</summary>
+        private FrameworkElement BookmarkFormAnchor(FrameworkElement? anchor) =>
+            anchor is { IsVisible: true } ? anchor : borderBookmarksBar.IsVisible ? borderBookmarksBar : btnBookmark;
 
         private void GroupChip_Click(object sender, RoutedEventArgs e)
         {
             if (sender is FrameworkElement fe && ((fe.Tag as Bookmark) ?? (fe.DataContext as Bookmark)) is Bookmark group && group.IsGroup)
             {
-                ShowGroupPopup(group, fe, System.Windows.Controls.Primitives.PlacementMode.Bottom);
+                ShowGroupPopup(group, fe, PlacementMode.Bottom);
             }
         }
 
         /// <summary>Gruppen-Flyout – unter einem Gruppen-Chip der Lesezeichenleiste oder rechts neben der Seitenleiste.</summary>
-        private void ShowGroupPopup(Bookmark group, FrameworkElement anchor, System.Windows.Controls.Primitives.PlacementMode placement)
+        private void ShowGroupPopup(Bookmark group, FrameworkElement anchor, PlacementMode placement)
         {
-            {
-                _activeGroupForPopup = group;
-                txtBookmarkGroupName.Text = group.Title;
-                txtBookmarkGroupCount.Text = group.Children.Count.ToString();
-                txtGroupEmptyState.Visibility = group.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                itemsGroupBookmarks.ItemsSource = group.Children;
+            if (ClosedByThisClick(popupBookmarkGroup)) return;
 
-                popupBookmarkGroup.Placement = placement;
-                popupBookmarkGroup.PlacementTarget = anchor;
-                popupBookmarkGroup.IsOpen = true;
-            }
+            _activeGroupForPopup = group;
+            itemsGroupBookmarks.ItemsSource = group.Children;
+            RefreshGroupFlyout();
+
+            popupBookmarkGroup.Placement = placement;
+            popupBookmarkGroup.PlacementTarget = anchor;
+            popupBookmarkGroup.IsOpen = true;
+        }
+
+        private void RefreshGroupFlyout()
+        {
+            if (_activeGroupForPopup is not { } group) return;
+            txtBookmarkGroupName.Text = group.Title;
+            txtBookmarkGroupCount.Text = group.Children.Count.ToString();
+            txtGroupEmptyState.Visibility = group.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void BtnCloseGroupPopup_Click(object sender, RoutedEventArgs e)
@@ -487,13 +542,8 @@ namespace EchoBrowser
 
         private void BtnDeleteCurrentGroup_Click(object sender, RoutedEventArgs e)
         {
-            if (_activeGroupForPopup != null)
-            {
-                var group = _activeGroupForPopup;
-                popupBookmarkGroup.IsOpen = false;
-                _bookmarkService.RemoveBookmark(group);
-                CheckBookmarkStatus();
-            }
+            popupBookmarkGroup.IsOpen = false;
+            if (_activeGroupForPopup != null) DeleteBookmark(_activeGroupForPopup);
         }
 
         private void GroupBookmarkItem_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -539,21 +589,14 @@ namespace EchoBrowser
             }
         }
 
-        private void GroupBookmarkItem_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        private void GroupBookmarkItem_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) => _draggedBookmark = null;
+
+        private void GroupBookmarkItem_Click(object sender, RoutedEventArgs e)
         {
-            if (_draggedBookmark != null && sender is FrameworkElement fe && fe.DataContext is Bookmark bm)
-            {
-                Point currentPos = e.GetPosition(null);
-                Vector diff = _bmDragStartPoint - currentPos;
-                if (Math.Abs(diff.X) <= SystemParameters.MinimumHorizontalDragDistance &&
-                    Math.Abs(diff.Y) <= SystemParameters.MinimumVerticalDragDistance)
-                {
-                    _draggedBookmark = null;
-                    popupBookmarkGroup.IsOpen = false;
-                    NavigateToInput(bm.Url);
-                }
-            }
-            _draggedBookmark = null;
+            if (sender is not FrameworkElement { DataContext: Bookmark bookmark }) return;
+            // Mit Strg bleibt das Flyout offen, um mehrere nacheinander zu öffnen
+            if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) popupBookmarkGroup.IsOpen = false;
+            OpenBookmark(bookmark.Url);
         }
 
         /// <summary>Mittelklick auf ein Lesezeichen (Leiste oder Seitenleiste): in neuem Tab öffnen – wie im Gruppen-Flyout.</summary>
@@ -578,37 +621,23 @@ namespace EchoBrowser
 
         private void MenuGroupBookmarkOpenNewTab_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is MenuItem mi && mi.Tag is Bookmark bm)
-            {
-                popupBookmarkGroup.IsOpen = false;
-                AddNewTab(bm.Url);
-            }
+            popupBookmarkGroup.IsOpen = false;
+            MenuItemOpenBookmarkNewTab_Click(sender, e);
+        }
+
+        private void MenuGroupBookmarkEdit_Click(object sender, RoutedEventArgs e)
+        {
+            var anchor = popupBookmarkGroup.PlacementTarget as FrameworkElement;
+            popupBookmarkGroup.IsOpen = false;
+            if (sender is MenuItem { Tag: Bookmark bookmark }) OpenEditBookmark(bookmark, anchor);
         }
 
         private void MenuGroupBookmarkMoveToBar_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is MenuItem mi && mi.Tag is Bookmark bm && _activeGroupForPopup != null)
+            if (sender is MenuItem { Tag: Bookmark bookmark } && _activeGroupForPopup?.Children.Remove(bookmark) == true)
             {
-                _activeGroupForPopup.Children.Remove(bm);
-                Bookmarks.Add(bm);
+                Bookmarks.Add(bookmark);
                 _bookmarkService.SaveBookmarks();
-                CheckBookmarkStatus();
-
-                txtBookmarkGroupCount.Text = _activeGroupForPopup.Children.Count.ToString();
-                txtGroupEmptyState.Visibility = _activeGroupForPopup.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            }
-        }
-
-        private void MenuGroupBookmarkDelete_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuItem mi && mi.Tag is Bookmark bm && _activeGroupForPopup != null)
-            {
-                _activeGroupForPopup.Children.Remove(bm);
-                _bookmarkService.SaveBookmarks();
-                CheckBookmarkStatus();
-
-                txtBookmarkGroupCount.Text = _activeGroupForPopup.Children.Count.ToString();
-                txtGroupEmptyState.Visibility = _activeGroupForPopup.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             }
         }
 
@@ -676,9 +705,6 @@ namespace EchoBrowser
                     }
 
                     _bookmarkService.SaveBookmarks();
-                    CheckBookmarkStatus();
-                    txtBookmarkGroupCount.Text = _activeGroupForPopup.Children.Count.ToString();
-                    txtGroupEmptyState.Visibility = _activeGroupForPopup.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 }
             }
         }
@@ -725,9 +751,6 @@ namespace EchoBrowser
 
                     _activeGroupForPopup.Children.Add(sourceBm);
                     _bookmarkService.SaveBookmarks();
-                    CheckBookmarkStatus();
-                    txtBookmarkGroupCount.Text = _activeGroupForPopup.Children.Count.ToString();
-                    txtGroupEmptyState.Visibility = _activeGroupForPopup.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 }
             }
         }
@@ -737,15 +760,6 @@ namespace EchoBrowser
             if (sender is MenuItem mi && mi.Tag is Bookmark group)
             {
                 OpenAddBookmarkDialog(group);
-            }
-        }
-
-        private void MenuItemDeleteGroup_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuItem mi && mi.Tag is Bookmark group)
-            {
-                _bookmarkService.RemoveBookmark(group);
-                CheckBookmarkStatus();
             }
         }
 

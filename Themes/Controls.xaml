@@ -283,10 +283,9 @@
                                        TextTrimming="CharacterEllipsis"
                                        IsHitTestVisible="False"
                                        Visibility="Collapsed"/>
+                            <!-- Den Innenabstand gibt WPF selbst an PART_ContentHost weiter -->
                             <ScrollViewer x:Name="PART_ContentHost"
                                           Focusable="False"
-                                          Margin="{TemplateBinding Padding}"
-                                          Padding="0"
                                           HorizontalScrollBarVisibility="Hidden"
                                           VerticalScrollBarVisibility="Hidden"
                                           VerticalAlignment="Center"/>
@@ -304,7 +303,6 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource OmniboxFocusBorderBrush}"/>
-                            <Setter TargetName="border" Property="Background" Value="{DynamicResource SurfaceBrush}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45"/>
@@ -770,13 +768,13 @@
                             Margin="1,1">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
+                                <!-- Hat ein Eintrag ein Symbol oder einen Haken, rücken alle Texte des Menüs mit ein -->
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="MenuIcon"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <!-- Icon / Checkmark Area: Transparent, NO white box! -->
                             <Grid Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <ContentPresenter x:Name="IconHost" 
                                                   ContentSource="Icon" 
@@ -836,7 +834,8 @@
                                         BorderThickness="1"
                                         CornerRadius="{StaticResource RadiusLg}"
                                         Padding="4"
-                                        Margin="4">
+                                        Margin="4"
+                                        Grid.IsSharedSizeScope="True">
                                     <Border.Effect>
                                         <DynamicResource ResourceKey="ElevationShadow"/>
                                     </Border.Effect>
@@ -860,11 +859,16 @@
                         <Trigger Property="InputGestureText" Value="{x:Null}">
                             <Setter TargetName="txtGesture" Property="Visibility" Value="Collapsed"/>
                         </Trigger>
-                        <Trigger Property="IsHighlighted" Value="True">
+                        <!-- Mit Fokus-Bedingung: Außerhalb eines echten Menüs (Hauptmenü-Flyout) nimmt WPF die Hervorhebung nie zurück -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsHighlighted" Value="True"/>
+                                <Condition Property="IsKeyboardFocusWithin" Value="True"/>
+                            </MultiTrigger.Conditions>
                             <Setter TargetName="itemBorder" Property="BorderBrush" Value="{DynamicResource SelectionEdgeBrush}"/>
                             <Setter TargetName="itemBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource AccentSilverBrightBrush}"/>
-                        </Trigger>
+                        </MultiTrigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="itemBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource AccentSilverBrightBrush}"/>
@@ -887,7 +891,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Separator}">
-                    <Border Height="1" Background="{TemplateBinding Background}" Margin="{TemplateBinding Margin}"/>
+                    <Border Background="{TemplateBinding Background}"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

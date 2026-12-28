@@ -219,11 +219,13 @@ namespace EchoBrowser
                     Log.Warn("Hängende Seite konnte nicht neu geladen werden", ex);
                 }
             };
-            pageNotice.SecondaryChosen += () =>
-            {
-                if (_unresponsiveTab != null) _unresponsiveTab.UnresponsiveSnoozedUntil = DateTime.UtcNow + UnresponsiveSnooze;
-                HideUnresponsiveNotice();
-            };
+            pageNotice.SecondaryChosen += SnoozeUnresponsiveNotice;
+        }
+
+        private void SnoozeUnresponsiveNotice()
+        {
+            if (_unresponsiveTab != null) _unresponsiveTab.UnresponsiveSnoozedUntil = DateTime.UtcNow + UnresponsiveSnooze;
+            HideUnresponsiveNotice();
         }
 
         /// <summary>
@@ -238,7 +240,10 @@ namespace EchoBrowser
             string site = UrlHelper.HostOf(CommittedUrl(tab)) ?? tab.Title;
             pageNotice.Show(Tr.Get("Unresponsive_Title"), Tr.Format("Unresponsive_Message", site),
                 Tr.Get("Unresponsive_Reload"), Tr.Get("Unresponsive_Wait"));
+            // Ist gerade ein anderes Fenster vorne, erscheint der Hinweis erst bei der Rückkehr (MainWindow.Flyouts.cs)
+            if (!IsActive) return;
             popupPageNotice.IsOpen = true;
+            Announce(Tr.Format("Unresponsive_Message", site));
         }
 
         /// <summary>Tab gewechselt, geschlossen oder Seite neu geladen: Der Hinweis gilt nicht mehr.</summary>

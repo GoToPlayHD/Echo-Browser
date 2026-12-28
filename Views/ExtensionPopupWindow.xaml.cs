@@ -50,8 +50,10 @@ namespace EchoBrowser.Views
 
             PreviewKeyDown += (s, e) =>
             {
+                // Gilt auch, wenn der Fokus in der Seite steht: WebView2 meldet Esc als Tastenkürzel
                 if (e.Key == Key.Escape)
                 {
+                    e.Handled = true;
                     try { Close(); } catch { }
                 }
             };
@@ -70,7 +72,7 @@ namespace EchoBrowser.Views
             IsKeptOpen = keepOpen;
             // Angeheftet verhält es sich wie ein normales Fenster über Echo, sonst schwebt es über allem
             Topmost = !keepOpen;
-            pathKeepOpen.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, keepOpen ? "AccentSilverBrightBrush" : "TextSecondaryBrush");
+            btnKeepOpen.IsChecked = keepOpen;
             btnKeepOpen.ToolTip = Tr.Get(keepOpen ? "ExtPopup_KeepOpenActive" : "ExtPopup_KeepOpen");
         }
 
@@ -98,6 +100,7 @@ namespace EchoBrowser.Views
             ExtensionName = extensionName;
             OptionsPage = optionsPage;
 
+            Title = extensionName; // so melden Screenreader das Fenster
             txtExtTitle.Text = extensionName;
             btnOpenOptions.Visibility = !string.IsNullOrWhiteSpace(optionsPage) ? Visibility.Visible : Visibility.Collapsed;
 
@@ -106,19 +109,9 @@ namespace EchoBrowser.Views
                 try
                 {
                     imgExtIcon.Source = ImageFiles.Load(iconPath);
-                    imgExtIcon.Visibility = Visibility.Visible;
                     pathDefaultIcon.Visibility = Visibility.Collapsed;
                 }
-                catch
-                {
-                    imgExtIcon.Visibility = Visibility.Collapsed;
-                    pathDefaultIcon.Visibility = Visibility.Visible;
-                }
-            }
-            else
-            {
-                imgExtIcon.Visibility = Visibility.Collapsed;
-                pathDefaultIcon.Visibility = Visibility.Visible;
+                catch { /* unlesbares Bild: das Standardsymbol bleibt */ }
             }
 
             try
@@ -149,6 +142,8 @@ namespace EchoBrowser.Views
                     await NavigateAndWaitAsync(core, PopupUrl);
                     await FitToContentAsync(core);
                     _ = KeepFittingAsync(core);
+                    // Wie Chrome: Der Fokus steht in der Seite, z.B. im Suchfeld eines Passwort-Managers
+                    if (IsActive) webViewPopup.Focus();
                     return ActionResult.PopupShown;
                 }
 

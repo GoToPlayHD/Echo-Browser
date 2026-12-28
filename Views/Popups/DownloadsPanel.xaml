@@ -3,117 +3,115 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:EchoBrowser.Services"
              xmlns:models="clr-namespace:EchoBrowser.Models"
-             x:Name="root">
-    <Border Style="{DynamicResource FlyoutCardStyle}" Width="380" MaxHeight="470" Margin="5">
-        <StackPanel>
-            <DockPanel LastChildFill="True" Margin="0,0,0,10">
-                <Button DockPanel.Dock="Right"
-                        Style="{DynamicResource FlyoutSmallButtonStyle}"
-                        Content="{loc:Loc Downloads_OpenFolder}"
-                        Click="BtnOpenDownloadsFolder_Click"/>
-                <Button x:Name="btnClearFinished"
-                        DockPanel.Dock="Right"
-                        Style="{DynamicResource FlyoutSmallButtonStyle}"
-                        Margin="0,0,6,0"
-                        Content="{loc:Loc Downloads_ClearList}"
-                        Click="BtnClearFinished_Click"/>
-                <TextBlock Text="{loc:Loc Nav_Downloads}" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-            </DockPanel>
-            <Separator Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
+             xmlns:c="clr-namespace:EchoBrowser.Views.Controls">
+    <Border Style="{DynamicResource FlyoutCardStyle}" Width="400" MaxHeight="520" Margin="5">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-            <!-- Empty State -->
-            <TextBlock x:Name="txtEmptyDownloads"
-                       Text="{loc:Loc Downloads_Empty}"
-                       FontSize="12"
-                       Foreground="{DynamicResource TextMutedBrush}"
-                       HorizontalAlignment="Center"
-                       Margin="0,16"/>
+            <Grid Margin="0,0,0,8">
+                <TextBlock Text="{loc:Loc Nav_Downloads}" Style="{DynamicResource PanelTitleStyle}"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,-8,0">
+                    <Button x:Name="btnClearFinished" Style="{DynamicResource BookmarkChipStyle}"
+                            Content="{loc:Loc Downloads_ClearList}" Click="BtnClearFinished_Click"/>
+                    <!-- Startelement: Ein versehentliches Enter soll weder eine Datei öffnen noch die Liste leeren -->
+                    <Button x:Name="btnOpenFolder" Style="{DynamicResource BookmarkChipStyle}" c:Look.InitialFocus="True"
+                            Content="{loc:Loc Downloads_OpenFolder}" Click="BtnOpenDownloadsFolder_Click"/>
+                </StackPanel>
+            </Grid>
 
-            <!-- Downloads List -->
-            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="350">
-                <ItemsControl x:Name="listDownloads">
+            <TextBlock x:Name="txtEmptyDownloads" Grid.Row="1" Style="{DynamicResource EmptyStateTextStyle}"><Run Text="{loc:Loc Downloads_Empty}"/><LineBreak/><Run Text="{loc:Loc Downloads_EmptyHint}"/></TextBlock>
+
+            <!--
+                Fokussierbar, aber keine Station der Tabulatortaste: Verschwindet der fokussierte Knopf einer Zeile (Download
+                fertig), gibt WPF den Fokus hierher statt aus dem Flyout heraus.
+            -->
+            <ScrollViewer Grid.Row="1" Margin="0,0,-8,0" VerticalScrollBarVisibility="Auto"
+                          KeyboardNavigation.IsTabStop="False" FocusVisualStyle="{DynamicResource EchoFocusVisualInside}">
+                <ItemsControl x:Name="listDownloads" AutomationProperties.Name="{loc:Loc Nav_Downloads}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type models:DownloadItem}">
-                            <Border x:Name="card"
-                                    Background="{DynamicResource TabBackgroundBrush}"
-                                    BorderBrush="{DynamicResource BorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="7"
-                                    Padding="10,8"
-                                    Margin="0,0,0,6">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
 
-                                    <!-- Dateityp -->
-                                    <Border Width="36" Height="36" CornerRadius="6" Margin="0,0,10,0" VerticalAlignment="Center"
-                                            Background="{DynamicResource SurfaceHoverBrush}">
-                                        <TextBlock Text="{Binding Extension}" FontSize="9.5" FontWeight="Bold"
-                                                   Foreground="{DynamicResource AccentSilverBrush}"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
+                                <!-- Dateityp -->
+                                <Border Width="36" Height="36" Margin="0,0,8,0" VerticalAlignment="Top"
+                                        CornerRadius="{StaticResource RadiusMd}" Background="{DynamicResource SurfaceHoverBrush}">
+                                    <TextBlock Text="{Binding Extension}" Style="{DynamicResource CaptionTextStyle}" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
 
-                                    <!-- Name (Klick öffnet die fertige Datei), Status, Fortschritt -->
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock x:Name="txtName"
-                                                   Text="{Binding FileName}"
-                                                   FontWeight="SemiBold"
-                                                   FontSize="12"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   ToolTip="{Binding FilePath}"
-                                                   Tag="{Binding}"
-                                                   MouseLeftButtonUp="FileName_Click"/>
-                                        <TextBlock Text="{Binding ProgressText}"
-                                                   FontSize="11"
-                                                   Margin="0,2,0,0"
-                                                   Foreground="{DynamicResource TextMutedBrush}"/>
-                                        <ProgressBar x:Name="progress"
-                                                     Value="{Binding ProgressPercentage, Mode=OneWay}"
-                                                     Height="4"
-                                                     Margin="0,6,0,0"
-                                                     Foreground="{DynamicResource ShieldActiveBrush}"
-                                                     Background="{DynamicResource SurfaceBrush}"
-                                                     BorderThickness="0"
-                                                     Visibility="Collapsed"/>
-                                    </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <!-- Opacity hier festgelegt: Gesperrt heißt nur, dass es (noch) nichts zu öffnen gibt – der Name bleibt lesbar -->
+                                    <Button x:Name="btnOpen" Style="{DynamicResource RowButtonStyle}" IsEnabled="False" Opacity="1"
+                                            MinHeight="{StaticResource TargetMin}" Padding="4,2" HorizontalAlignment="Left"
+                                            AutomationProperties.Name="{Binding FileName}"
+                                            ToolTip="{Binding FilePath}" ToolTipService.ShowOnDisabled="True"
+                                            Click="BtnOpen_Click">
+                                        <TextBlock x:Name="txtName" Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    </Button>
 
-                                    <!-- Aktionen -->
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                                        <Button x:Name="btnPause" Style="{DynamicResource IconButtonStyle}" Width="26" Height="26"
-                                                Tag="{Binding}" Click="BtnPauseResume_Click" Visibility="Collapsed"
-                                                ToolTip="{loc:Loc Downloads_Pause}">
-                                            <Path x:Name="pathPause" Data="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
-                                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="10" Height="10" Stretch="Uniform"/>
-                                        </Button>
-                                        <Button x:Name="btnCancel" Style="{DynamicResource IconButtonStyle}" Width="26" Height="26"
-                                                Tag="{Binding}" Click="BtnCancel_Click" Visibility="Collapsed"
-                                                ToolTip="{loc:Loc Downloads_Cancel}">
-                                            <Path Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-                                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="9" Height="9" Stretch="Uniform"/>
-                                        </Button>
-                                        <Button x:Name="btnInstall" Style="{DynamicResource FlyoutSmallButtonStyle}" Margin="0,0,4,0"
-                                                Content="{loc:Loc Ext_Install}" Tag="{Binding}" Click="BtnInstall_Click" Visibility="Collapsed"/>
-                                        <Button x:Name="btnRetry" Style="{DynamicResource FlyoutSmallButtonStyle}" Margin="0,0,4,0"
-                                                Content="{loc:Loc Downloads_Retry}" Tag="{Binding}" Click="BtnRetry_Click" Visibility="Collapsed"/>
-                                        <Button x:Name="btnShowInFolder" Style="{DynamicResource IconButtonStyle}" Width="26" Height="26"
-                                                Tag="{Binding}" Click="BtnShowInFolder_Click" Visibility="Collapsed"
-                                                ToolTip="{loc:Loc Downloads_ShowInFolder}">
-                                            <Path Data="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"
-                                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="12" Height="12" Stretch="Uniform"/>
-                                        </Button>
-                                        <Button x:Name="btnRemove" Style="{DynamicResource IconButtonStyle}" Width="26" Height="26"
-                                                Tag="{Binding}" Click="BtnRemove_Click" Visibility="Collapsed"
-                                                ToolTip="{loc:Loc Downloads_RemoveFromList}">
-                                            <Path Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"
-                                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="10" Height="10" Stretch="Uniform"/>
-                                        </Button>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
+                                    <!-- Zustand in Worten; das Tempo ergänzt der Code, angesagt werden nur Zustandswechsel -->
+                                    <TextBlock x:Name="txtStatus" Style="{DynamicResource CaptionTextStyle}" Margin="4,0,0,0" TextWrapping="Wrap"
+                                               AutomationProperties.LiveSetting="Polite">
+                                        <AutomationProperties.Name>
+                                            <MultiBinding StringFormat="{}{0}: {1}">
+                                                <Binding Path="FileName"/>
+                                                <Binding Path="ProgressText"/>
+                                            </MultiBinding>
+                                        </AutomationProperties.Name>
+                                        <Run Text="{Binding ProgressText, Mode=OneWay}"/><Run x:Name="runSpeed"/>
+                                    </TextBlock>
+
+                                    <ProgressBar x:Name="progress" Value="{Binding ProgressPercentage, Mode=OneWay}"
+                                                 AutomationProperties.Name="{Binding FileName}"
+                                                 Height="4" Margin="4,8,0,4" BorderThickness="0" Visibility="Collapsed"
+                                                 Foreground="{DynamicResource ShieldActiveBrush}" Background="{DynamicResource BorderBrush}"/>
+
+                                    <!-- Nächster Schritt -->
+                                    <Button x:Name="btnInstall" Style="{DynamicResource FlyoutSmallButtonStyle}" Margin="4,8,0,4"
+                                            HorizontalAlignment="Left" Visibility="Collapsed"
+                                            AutomationProperties.HelpText="{Binding FileName}"
+                                            Content="{loc:Loc Ext_Install}" Click="BtnInstall_Click"/>
+                                    <Button x:Name="btnRetry" Style="{DynamicResource FlyoutSmallButtonStyle}" Margin="4,8,0,4"
+                                            HorizontalAlignment="Left" Visibility="Collapsed"
+                                            AutomationProperties.HelpText="{Binding FileName}"
+                                            Content="{loc:Loc Downloads_Retry}" Click="BtnRetry_Click"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,2,0,0">
+                                    <Button x:Name="btnPause" Style="{DynamicResource IconButtonStyle}" Visibility="Collapsed"
+                                            ToolTip="{loc:Loc Downloads_Pause}" AutomationProperties.HelpText="{Binding FileName}"
+                                            Click="BtnPauseResume_Click">
+                                        <Path x:Name="pathPause" Data="M6 19h4V5H6v14zm8-14v14h4V5h-4z" Width="12" Height="12" Stretch="Uniform"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    </Button>
+                                    <Button x:Name="btnCancel" Style="{DynamicResource IconButtonStyle}" Visibility="Collapsed"
+                                            ToolTip="{loc:Loc Downloads_Cancel}" AutomationProperties.HelpText="{Binding FileName}"
+                                            Click="BtnCancel_Click">
+                                        <Path Data="{StaticResource IconClose}" Width="10" Height="10" Stretch="Uniform"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    </Button>
+                                    <Button x:Name="btnShowInFolder" Style="{DynamicResource IconButtonStyle}" Visibility="Collapsed"
+                                            ToolTip="{loc:Loc Downloads_ShowInFolder}" AutomationProperties.HelpText="{Binding FileName}"
+                                            Click="BtnShowInFolder_Click">
+                                        <Path Data="{StaticResource IconFolder}" Width="14" Height="14" Stretch="Uniform"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    </Button>
+                                    <Button x:Name="btnRemove" Style="{DynamicResource IconButtonStyle}" Visibility="Collapsed"
+                                            ToolTip="{loc:Loc Downloads_RemoveFromList}" AutomationProperties.HelpText="{Binding FileName}"
+                                            Click="BtnRemove_Click">
+                                        <Path Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" Width="12" Height="12" Stretch="Uniform"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
                             <DataTemplate.Triggers>
                                 <!-- Läuft: Fortschritt, Pause, Abbrechen -->
                                 <DataTrigger Binding="{Binding IsInProgress}" Value="True">
@@ -121,33 +119,25 @@
                                     <Setter TargetName="btnPause" Property="Visibility" Value="Visible"/>
                                     <Setter TargetName="btnCancel" Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
-                                <DataTrigger Binding="{Binding HasKnownSize}" Value="False">
+                                <!-- Nur solange er läuft: Die Bewegung liefe sonst auch unsichtbar endlos weiter -->
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsInProgress}" Value="True"/>
+                                        <Condition Binding="{Binding IsPaused}" Value="False"/>
+                                        <Condition Binding="{Binding HasKnownSize}" Value="False"/>
+                                    </MultiDataTrigger.Conditions>
                                     <Setter TargetName="progress" Property="IsIndeterminate" Value="True"/>
-                                </DataTrigger>
+                                </MultiDataTrigger>
                                 <DataTrigger Binding="{Binding IsPaused}" Value="True">
                                     <Setter TargetName="pathPause" Property="Data" Value="M8 5v14l11-7z"/>
                                     <Setter TargetName="btnPause" Property="ToolTip" Value="{loc:Loc Downloads_Resume}"/>
-                                    <Setter TargetName="progress" Property="IsIndeterminate" Value="False"/>
                                     <Setter TargetName="progress" Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
                                 </DataTrigger>
-                                <!-- Fertig: im Ordner zeigen, entfernen; Klick auf den Namen öffnet -->
+                                <!-- Fertig: öffnen, im Ordner zeigen, entfernen, Erweiterung installieren -->
                                 <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                    <Setter TargetName="btnOpen" Property="IsEnabled" Value="True"/>
                                     <Setter TargetName="btnShowInFolder" Property="Visibility" Value="Visible"/>
                                     <Setter TargetName="btnRemove" Property="Visibility" Value="Visible"/>
-                                    <Setter TargetName="txtName" Property="Cursor" Value="Hand"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding IsFileMissing}" Value="True">
-                                    <Setter TargetName="btnShowInFolder" Property="Visibility" Value="Collapsed"/>
-                                    <Setter TargetName="txtName" Property="TextDecorations" Value="Strikethrough"/>
-                                    <Setter TargetName="txtName" Property="Cursor" Value="Arrow"/>
-                                </DataTrigger>
-                                <!-- Abgebrochen: erneut versuchen, entfernen -->
-                                <DataTrigger Binding="{Binding IsCancelled}" Value="True">
-                                    <Setter TargetName="btnRemove" Property="Visibility" Value="Visible"/>
-                                    <Setter TargetName="card" Property="Opacity" Value="0.75"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding CanRetry}" Value="True">
-                                    <Setter TargetName="btnRetry" Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
                                 <MultiDataTrigger>
                                     <MultiDataTrigger.Conditions>
@@ -156,11 +146,24 @@
                                     </MultiDataTrigger.Conditions>
                                     <Setter TargetName="btnInstall" Property="Visibility" Value="Visible"/>
                                 </MultiDataTrigger>
+                                <DataTrigger Binding="{Binding IsFileMissing}" Value="True">
+                                    <Setter TargetName="btnOpen" Property="IsEnabled" Value="False"/>
+                                    <Setter TargetName="btnShowInFolder" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="btnInstall" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="txtName" Property="TextDecorations" Value="Strikethrough"/>
+                                </DataTrigger>
+                                <!-- Abgebrochen: erneut versuchen, entfernen -->
+                                <DataTrigger Binding="{Binding IsCancelled}" Value="True">
+                                    <Setter TargetName="btnRemove" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding CanRetry}" Value="True">
+                                    <Setter TargetName="btnRetry" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
-        </StackPanel>
+        </Grid>
     </Border>
 </UserControl>

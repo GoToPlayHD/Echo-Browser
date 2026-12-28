@@ -7,6 +7,7 @@ using System.Windows.Shell;
 using System.Windows.Threading;
 using EchoBrowser.Models;
 using EchoBrowser.Services;
+using EchoBrowser.Views.Controls;
 
 namespace EchoBrowser
 {
@@ -115,7 +116,7 @@ namespace EchoBrowser
         }
 
         /// <summary>Die sichtbare Tab-Leiste (oben oder links) – z.B. um ein Popup an einem Gruppenkopf auszurichten.</summary>
-        private ItemsControl VisibleTabItems => IsVerticalTabs ? itemsVerticalTabs : itemsTabs;
+        private TabStrip VisibleTabItems => IsVerticalTabs ? itemsVerticalTabs : itemsTabs;
 
         #endregion
     }

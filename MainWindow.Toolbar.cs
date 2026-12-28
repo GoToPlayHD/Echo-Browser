@@ -55,14 +55,11 @@ namespace EchoBrowser
         private ContextMenu CreateToolbarContextMenu(string? hideTag)
         {
             var menu = new ContextMenu();
-            menu.SetResourceReference(BackgroundProperty, "SurfaceBrush");
-            menu.SetResourceReference(BorderBrushProperty, "BorderBrush");
-            menu.SetResourceReference(ForegroundProperty, "TextPrimaryBrush");
 
             if (hideTag != null)
             {
                 menu.Items.Add(CreateLocMenuItem("Toolbar_HideButton", hideTag, MenuHideToolbarButton_Click));
-                menu.Items.Add(CreateMenuSeparator());
+                menu.Items.Add(new Separator());
             }
 
             var customize = CreateLocMenuItem("Toolbar_Customize");
@@ -75,13 +72,13 @@ namespace EchoBrowser
 
                 if (button.Tag == LastNavigationButtonTag)
                 {
-                    customize.Items.Add(CreateMenuSeparator());
+                    customize.Items.Add(new Separator());
                 }
             }
             menu.Items.Add(customize);
 
             menu.Items.Add(CreateLocMenuItem("Toolbar_ShowAll", null, MenuShowAllToolbarButtons_Click));
-            menu.Items.Add(CreateMenuSeparator());
+            menu.Items.Add(new Separator());
             menu.Items.Add(CreateLocMenuItem("Toolbar_OpenSettings", null, MenuOpenToolbarSettings_Click));
             return menu;
         }
@@ -100,13 +97,6 @@ namespace EchoBrowser
                 item.Click += click;
             }
             return item;
-        }
-
-        private static Separator CreateMenuSeparator()
-        {
-            var separator = new Separator();
-            separator.SetResourceReference(BackgroundProperty, "BorderSubtleBrush");
-            return separator;
         }
 
         public void ApplyToolbarButtonVisibilities()
@@ -162,8 +152,7 @@ namespace EchoBrowser
             {
                 button.SetVisible(s, true);
             }
-            AppSettingsService.Instance.Save();
-            ApplyToolbarButtonVisibilities();
+            AppSettingsService.Instance.Changed(nameof(AppSettings.ShowBackButton)); // gilt für alle Fenster
         }
 
         private void MenuOpenToolbarSettings_Click(object sender, RoutedEventArgs e)

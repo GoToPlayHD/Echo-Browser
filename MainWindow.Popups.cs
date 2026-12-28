@@ -3,7 +3,6 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Media;
 using EchoBrowser.Models;
 using EchoBrowser.Services;
 
@@ -26,9 +25,6 @@ namespace EchoBrowser
 
             var menu = new ContextMenu
             {
-                Background = (Brush)FindResource("SurfaceBrush"),
-                BorderBrush = (Brush)FindResource("BorderBrush"),
-                Foreground = (Brush)FindResource("TextPrimaryBrush"),
                 PlacementTarget = btnPopupBlocked,
                 Placement = PlacementMode.Bottom
             };
@@ -39,7 +35,7 @@ namespace EchoBrowser
                 FontWeight = FontWeights.Bold,
                 IsEnabled = false
             });
-            menu.Items.Add(new Separator { Background = (Brush)FindResource("BorderSubtleBrush") });
+            menu.Items.Add(new Separator());
 
             foreach (string url in tab.BlockedPopups.Urls.ToList())
             {
@@ -62,7 +58,7 @@ namespace EchoBrowser
             string pageUrl = CommittedUrl(tab);
             if (NavigationPolicy.IsWebUrl(pageUrl) && UrlHelper.HostOf(pageUrl) is { } siteHost)
             {
-                menu.Items.Add(new Separator { Background = (Brush)FindResource("BorderSubtleBrush") });
+                menu.Items.Add(new Separator());
                 var allow = new MenuItem { Header = new TextBlock { Text = Tr.Format("Popup_AlwaysAllow", siteHost) } };
                 allow.Click += (s, args) => AllowPopupsForSite(tab, pageUrl);
                 menu.Items.Add(allow);

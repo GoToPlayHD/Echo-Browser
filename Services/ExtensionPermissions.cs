@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -27,7 +28,8 @@ namespace EchoBrowser.Services
     /// </summary>
     public static class ExtensionPermissions
     {
-        private const int MaxSitesShown = 5;
+        private const int MaxEntriesShown = 5;
+        private const int MaxEntryLength = 48;
 
         // Berechtigungen mit Warnung in Chrome; mehrere können denselben Text haben
         internal static readonly IReadOnlyDictionary<string, string> WarningKeyByPermission = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -130,12 +132,8 @@ namespace EchoBrowser.Services
             }
             else if (summary.Sites.Count > 0)
             {
-                string list = string.Join(", ", summary.Sites.Take(MaxSitesShown));
-                if (summary.Sites.Count > MaxSitesShown)
-                {
-                    list += " " + Tr.Format("Ext_Perm_MoreSites", summary.Sites.Count - MaxSitesShown);
-                }
-                Line(Tr.Format("Ext_Perm_Sites", list));
+                // Bei langen Adressen das Ende zeigen: Es entscheidet, wem die Website gehört
+                Line(Tr.Format("Ext_Perm_Sites", Enumerate(summary.Sites, keepEnd: true)));
             }
 
             foreach (string key in summary.WarningKeys)
@@ -145,10 +143,37 @@ namespace EchoBrowser.Services
 
             if (summary.OtherPermissions.Count > 0)
             {
-                Line(Tr.Format("Ext_Perm_Other", string.Join(", ", summary.OtherPermissions)));
+                Line(Tr.Format("Ext_Perm_Other", Enumerate(summary.OtherPermissions)));
             }
             return text.ToString();
         }
+
+        /// <summary>»a, b, c und 12 weitere« – ein Paket kann beliebig viele Einträge enthalten.</summary>
+        private static string Enumerate(IReadOnlyList<string> entries, bool keepEnd = false)
+        {
+            string list = string.Join(", ", entries.Take(MaxEntriesShown).Select(entry => Clean(entry, keepEnd)));
+            return entries.Count > MaxEntriesShown
+                ? list + " " + Tr.Format("Ext_Perm_MoreSites", entries.Count - MaxEntriesShown)
+                : list;
+        }
+
+        /// <summary>
+        /// Text aus einem Paket für die Anzeige: gekürzt und ohne Steuer-, Richtungs- und unsichtbare Zeichen. Sonst könnte
+        /// eine erfundene Berechtigung Zeilen vortäuschen (»• Keine besonderen Berechtigungen«) oder Text umdrehen.
+        /// </summary>
+        internal static string Clean(string text, bool keepEnd = false)
+        {
+            var visible = text.EnumerateRunes().Where(IsVisible).ToList();
+            if (visible.TrueForAll(Rune.IsWhiteSpace)) return "?";
+            if (visible.Count <= MaxEntryLength) return string.Concat(visible);
+            return keepEnd
+                ? "…" + string.Concat(visible.TakeLast(MaxEntryLength))
+                : string.Concat(visible.Take(MaxEntryLength)) + "…";
+        }
+
+        private static bool IsVisible(Rune rune) => Rune.GetUnicodeCategory(rune) is not
+            (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or
+             UnicodeCategory.ParagraphSeparator or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned);
 
         /// <summary>Zugriff auf jede Website: &lt;all_urls&gt; oder ein Muster mit Host »*« für http(s).</summary>
         internal static bool IsAllSitesPattern(string pattern)

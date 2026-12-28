@@ -1,6 +1,10 @@
 using System;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Input;
+using EchoBrowser.Views.Controls;
 
 namespace EchoBrowser.Views.Popups
 {
@@ -25,16 +29,48 @@ namespace EchoBrowser.Views.Popups
         public void Prepare()
         {
             txtAddGroupName.Text = "";
+            SetError(false);
         }
 
-        private void BtnSaveAddGroup_Click(object sender, RoutedEventArgs e)
+        private void Submit()
         {
             string name = txtAddGroupName.Text.Trim();
             if (name.Length > 0)
             {
                 GroupCreated?.Invoke(name);
             }
+            else
+            {
+                ShowError();
+            }
         }
+
+        private void ShowError()
+        {
+            SetError(true);
+            txtAddGroupName.Focus();
+            UIElementAutomationPeer.CreatePeerForElement(txtError)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
+
+        /// <summary>Fehler am Feld; als Hilfetext hört ihn auch, wer später zum Feld zurückkehrt.</summary>
+        private void SetError(bool hasError)
+        {
+            Look.SetHasError(txtAddGroupName, hasError);
+            AutomationProperties.SetHelpText(txtAddGroupName, hasError ? txtError.Text : "");
+        }
+
+        private void TxtAddGroupName_TextChanged(object sender, TextChangedEventArgs e) => SetError(false);
+
+        /// <summary>Enter bestätigt (IsDefault wirkt in einem Popup nicht zuverlässig); Knöpfe behandeln es selbst.</summary>
+        private void Form_KeyDown(object sender, KeyEventArgs e)
+        {
+            // Wiederholung: Das Enter, das dieses Formular geöffnet hat, ist noch gedrückt
+            if (e.Key != Key.Enter || e.IsRepeat) return;
+            Submit();
+            e.Handled = true;
+        }
+
+        private void BtnSaveAddGroup_Click(object sender, RoutedEventArgs e) => Submit();
 
         private void BtnCancelAddGroup_Click(object sender, RoutedEventArgs e) => Cancelled?.Invoke();
     }

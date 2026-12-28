@@ -197,7 +197,7 @@ namespace EchoBrowser
         /// <summary>Name, Farbe und Aktionen einer Gruppe – unter ihrem Kopf.</summary>
         private void OpenGroupEditor(TabGroup group, bool focusName, FrameworkElement? header = null)
         {
-            header ??= VisibleTabItems.ItemContainerGenerator.ContainerFromItem(group) as FrameworkElement;
+            header ??= VisibleTabItems.ItemFor(group);
             if (header == null) return;
 
             _editedGroup = group;

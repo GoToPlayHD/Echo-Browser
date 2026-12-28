@@ -1,7 +1,10 @@
 using System;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using EchoBrowser.Services;
 
 namespace EchoBrowser.Views.Popups
@@ -15,9 +18,20 @@ namespace EchoBrowser.Views.Popups
         public event Action? PreviousRequested;
         public event Action? CloseRequested;
 
+        /// <summary>
+        /// Beim Tippen und auf langen Seiten ändert sich die Anzeige mehrmals kurz hintereinander, auch über »Keine
+        /// Treffer« hinweg. Ein Screenreader soll nur das Ergebnis vorlesen.
+        /// </summary>
+        private readonly DispatcherTimer _announceTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+
         public FindBar()
         {
             InitializeComponent();
+            _announceTimer.Tick += (s, e) =>
+            {
+                _announceTimer.Stop();
+                if (IsVisible) UIElementAutomationPeer.CreatePeerForElement(txtResult)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            };
         }
 
         public string SearchText => txtFind.Text;
@@ -30,21 +44,20 @@ namespace EchoBrowser.Views.Popups
         /// <summary>Trefferanzeige: "3/12", "Keine Treffer" oder leer (kein Suchbegriff).</summary>
         public void ShowResult(int activeIndex, int count)
         {
+            _announceTimer.Stop();
             if (string.IsNullOrEmpty(txtFind.Text))
             {
                 txtResult.Text = "";
-            }
-            else if (count <= 0)
-            {
-                txtResult.Text = Tr.Get("Find_NoResults");
-                txtResult.SetResourceReference(TextBlock.ForegroundProperty, "StatusDangerBrush");
                 return;
             }
-            else
-            {
-                txtResult.Text = $"{Math.Max(activeIndex, 1)}/{count}";
-            }
-            txtResult.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+
+            int active = Math.Max(activeIndex, 1);
+            bool hasHits = count > 0;
+            txtResult.Text = hasHits ? $"{active}/{count}" : Tr.Get("Find_NoResults");
+            txtResult.SetResourceReference(TextBlock.ForegroundProperty, hasHits ? "TextMutedBrush" : "StatusDangerBrush");
+            // »3/12« klänge vorgelesen wie ein Bruch oder ein Datum
+            AutomationProperties.SetName(txtResult, hasHits ? Tr.Format("Find_ResultFormat", active, count) : txtResult.Text);
+            _announceTimer.Start();
         }
 
         private void TxtFind_TextChanged(object sender, TextChangedEventArgs e) =>
@@ -53,19 +66,23 @@ namespace EchoBrowser.Views.Popups
         private void BtnMatchCase_Click(object sender, RoutedEventArgs e) =>
             SearchChanged?.Invoke(txtFind.Text, MatchCase);
 
-        private void TxtFind_PreviewKeyDown(object sender, KeyEventArgs e)
+        /// <summary>Esc schließt von überall in der Leiste; Enter sucht nur im Eingabefeld weiter, sonst löst es den Knopf aus.</summary>
+        private void Bar_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter)
+            if (e.Key == Key.Escape)
+            {
+                CloseRequested?.Invoke();
+            }
+            else if (e.Key == Key.Enter && txtFind.IsKeyboardFocused)
             {
                 if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) PreviousRequested?.Invoke();
                 else NextRequested?.Invoke();
-                e.Handled = true;
             }
-            else if (e.Key == Key.Escape)
+            else
             {
-                CloseRequested?.Invoke();
-                e.Handled = true;
+                return;
             }
+            e.Handled = true;
         }
 
         private void BtnPrevious_Click(object sender, RoutedEventArgs e) => PreviousRequested?.Invoke();

@@ -7,201 +7,133 @@
         Background="Transparent"
         ResizeMode="NoResize"
         SizeToContent="Height"
-        Width="440"
+        Width="488"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         FontFamily="{StaticResource UiFont}"
         UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Display">
 
-    <Border Background="{DynamicResource SurfaceBrush}" 
-            BorderBrush="{DynamicResource SurfaceBorderBrush}" 
-            BorderThickness="1" 
-            CornerRadius="12" 
-            Margin="16"
-            Padding="22">
-        <Border.Effect>
-            <DynamicResource ResourceKey="ElevationShadowStrong"/>
-        </Border.Effect>
+    <Window.Resources>
+        <!-- Jede Art von Meldung hat eine eigene Form, nicht nur eine eigene Farbe -->
+        <Geometry x:Key="IconInfo">M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z</Geometry>
+        <Geometry x:Key="IconError">M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12z</Geometry>
+        <Geometry x:Key="IconExtension">M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5s-1.12-2.5-2.5-2.5z</Geometry>
+        <Geometry x:Key="IconDelete">M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z</Geometry>
+    </Window.Resources>
 
-        <StackPanel>
-            <!-- Title Bar / Header (Draggable) -->
-            <DockPanel LastChildFill="True" MouseLeftButtonDown="Header_MouseLeftButtonDown" Margin="0,0,0,16">
-                <!-- Close Button -->
-                <Button DockPanel.Dock="Right" 
-                        Style="{DynamicResource ChromeCloseButtonStyle}" 
-                        Width="26" Height="26" 
-                        Click="BtnClose_Click" 
-                        ToolTip="{loc:Loc Common_Close}">
-                    <Path Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" 
-                          Fill="{DynamicResource AccentSilverBrush}" 
-                          Width="10" Height="10" Stretch="Uniform"/>
-                </Button>
+    <Window.CommandBindings>
+        <CommandBinding Command="Copy" Executed="Copy_Executed"/>
+    </Window.CommandBindings>
 
-                <!-- Brand / Icon + Dialog Title -->
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <!-- Echo-Logo statt festem Erweiterungs-Symbol: der Dialog wird für alles Mögliche genutzt -->
-                    <Image Source="pack://application:,,,/app.png" Width="16" Height="16" Margin="0,0,8,0"
-                           VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-                    <TextBlock x:Name="txtDialogTitle" 
-                               Text="Echo" 
-                               FontWeight="SemiBold" 
-                               FontSize="12" 
-                               Foreground="{DynamicResource TextMutedBrush}" 
-                               VerticalAlignment="Center"/>
-                </StackPanel>
-            </DockPanel>
+    <!-- Der Rand lässt Platz für den Schatten; verschieben lässt sich der Dialog an jeder freien Stelle -->
+    <Border Style="{DynamicResource FlyoutCardStyle}"
+            CornerRadius="{StaticResource RadiusXl}"
+            Padding="{StaticResource PaddingDialog}"
+            Effect="{DynamicResource ElevationShadowStrong}"
+            Margin="24"
+            MouseLeftButtonDown="Card_MouseLeftButtonDown">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-            <!-- Main Content Area -->
-            <Grid Margin="0,0,0,18">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
+            <Path x:Name="pathStatusIcon"
+                  Width="24" Height="24"
+                  Stretch="Uniform"
+                  Margin="0,0,16,0"
+                  VerticalAlignment="Top"/>
+            <!-- Namen von Erweiterungen und Webseiten sind beliebig lang -->
+            <TextBlock x:Name="txtHeadline"
+                       Grid.Column="1"
+                       Style="{DynamicResource PanelTitleStyle}"
+                       TextWrapping="Wrap"
+                       TextTrimming="CharacterEllipsis"
+                       MinHeight="24" MaxHeight="76"
+                       Padding="0,3,0,0"
+                       Margin="0,0,32,0"/>
 
-                <!-- Status / Type Icon -->
-                <Border Grid.Column="0" 
-                        Width="44" Height="44" 
-                        CornerRadius="22" 
-                        Background="{DynamicResource TabBackgroundBrush}" 
-                        BorderBrush="{DynamicResource BorderBrush}" 
-                        BorderThickness="1" 
-                        Margin="0,0,16,0" 
-                        VerticalAlignment="Top">
-                    <Path x:Name="pathStatusIcon" 
-                          Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" 
-                          Fill="{DynamicResource ShieldActiveBrush}" 
-                          Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-
-                <!-- Headline and Description -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock x:Name="txtHeadline" 
-                               Text="{loc:Loc Ext_InstallTitle}" 
-                               FontWeight="Bold" 
-                               FontSize="15" 
-                               Foreground="{DynamicResource TextPrimaryBrush}" 
-                               TextWrapping="Wrap" 
-                               Margin="0,0,0,6"/>
-                    <TextBlock x:Name="txtMessage" 
-                               Text="{loc:Loc Ext_InstallQuestion}" 
-                               FontSize="12.5" 
-                               Foreground="{DynamicResource TextSecondaryBrush}" 
-                               TextWrapping="Wrap" 
+            <!-- Lange Texte scrollen, die Knöpfe bleiben sichtbar. Nur dann ist der Bereich ein Halt für die Tab-Taste. -->
+            <ScrollViewer x:Name="scrollBody"
+                          Grid.Row="1" Grid.Column="1"
+                          MaxHeight="400"
+                          Margin="0,8,-16,0"
+                          VerticalScrollBarVisibility="Auto"
+                          AutomationProperties.LabeledBy="{Binding ElementName=txtHeadline}">
+                <ScrollViewer.Style>
+                    <Style TargetType="ScrollViewer">
+                        <Setter Property="Focusable" Value="False"/>
+                        <Setter Property="FocusVisualStyle" Value="{DynamicResource EchoFocusVisualInside}"/>
+                        <Style.Triggers>
+                            <Trigger Property="ComputedVerticalScrollBarVisibility" Value="Visible">
+                                <Setter Property="Focusable" Value="True"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </ScrollViewer.Style>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock x:Name="txtMessage"
+                               Style="{DynamicResource SecondaryTextStyle}"
                                LineHeight="18"/>
+                    <Border x:Name="borderDetails"
+                            Background="{DynamicResource TabBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource RadiusMd}"
+                            Padding="12"
+                            Margin="0,16,0,0"
+                            Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock x:Name="txtDetailsLabel"
+                                       Style="{DynamicResource CaptionTextStyle}"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,4"/>
+                            <TextBlock x:Name="txtDetailsContent"
+                                       Style="{DynamicResource BodyTextStyle}"
+                                       LineHeight="18"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Grid>
+            </ScrollViewer>
 
-            <!-- Optional Details / Metadata Box -->
-            <Border x:Name="borderDetails" 
-                    Background="{DynamicResource TabBackgroundBrush}" 
-                    BorderBrush="{DynamicResource BorderBrush}" 
-                    BorderThickness="1" 
-                    CornerRadius="8" 
-                    Padding="12,10" 
-                    Margin="0,0,0,18" 
-                    Visibility="Collapsed">
-                <StackPanel>
-                    <TextBlock x:Name="txtDetailsLabel" 
-                               Text="{loc:Loc Ext_PermissionsDetails}" 
-                               FontSize="11" 
-                               FontWeight="SemiBold" 
-                               Foreground="{DynamicResource TextMutedBrush}" 
-                               Margin="0,0,0,4"/>
-                    <TextBlock x:Name="txtDetailsContent" 
-                               Text="" 
-                               FontSize="11.5" 
-                               Foreground="{DynamicResource TextPrimaryBrush}" 
-                               TextWrapping="Wrap"/>
-                </StackPanel>
-            </Border>
+            <!-- Von rechts nach links gefüllt: Passen die Knöpfe nicht nebeneinander, steht die Hauptaktion rechtsbündig über der anderen -->
+            <WrapPanel Grid.Row="2" Grid.ColumnSpan="2"
+                       FlowDirection="RightToLeft"
+                       Margin="0,16,0,0">
+                <Button x:Name="btnPrimary"
+                        Style="{DynamicResource PrimaryButtonStyle}"
+                        FlowDirection="LeftToRight"
+                        MinWidth="96"
+                        Margin="0,8,8,0"
+                        TabIndex="2"
+                        Click="BtnPrimary_Click"/>
+                <Button x:Name="btnSecondary"
+                        Style="{DynamicResource FlyoutActionButtonStyle}"
+                        FlowDirection="LeftToRight"
+                        MinWidth="96"
+                        Margin="0,8,0,0"
+                        TabIndex="1"
+                        IsCancel="True"/>
+            </WrapPanel>
 
-            <!-- Buttons Bar -->
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <!-- Cancel / Secondary Button -->
-                <Button x:Name="btnSecondary" 
-                        Content="{loc:Loc Dialog_Cancel}" 
-                        Height="32" 
-                        MinWidth="85" 
-                        Padding="12,0" 
-                        Margin="0,0,8,0"
-                        Cursor="Hand"
-                        Click="BtnSecondary_Click">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Setter Property="FocusVisualStyle" Value="{DynamicResource EchoFocusVisual}"/>
-                            <Setter Property="Background" Value="{DynamicResource TabBackgroundBrush}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
-                            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-                            <Setter Property="BorderThickness" Value="1"/>
-                            <Setter Property="FontSize" Value="12"/>
-                            <Setter Property="FontWeight" Value="SemiBold"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="b" Background="{TemplateBinding Background}" 
-                                                BorderBrush="{TemplateBinding BorderBrush}" 
-                                                BorderThickness="{TemplateBinding BorderThickness}" 
-                                                CornerRadius="{StaticResource RadiusMd}">
-                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsEnabled" Value="False">
-                                                <Setter Property="Opacity" Value="0.45"/>
-                                            </Trigger>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="b" Property="Background" Value="{DynamicResource ButtonHoverBackgroundBrush}"/>
-                                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </Button.Style>
-                </Button>
-
-                <!-- Primary Action Button -->
-                <Button x:Name="btnPrimary" 
-                        Content="{loc:Loc Ext_Install}" 
-                        Height="32" 
-                        MinWidth="95" 
-                        Padding="14,0" 
-                        Cursor="Hand"
-                        Click="BtnPrimary_Click">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Setter Property="FocusVisualStyle" Value="{DynamicResource EchoFocusVisual}"/>
-                            <Setter Property="Background" Value="{DynamicResource AccentSilverBrush}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
-                            <Setter Property="BorderThickness" Value="0"/>
-                            <Setter Property="FontSize" Value="12"/>
-                            <Setter Property="FontWeight" Value="Bold"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="b" Background="{TemplateBinding Background}" 
-                                                CornerRadius="{StaticResource RadiusMd}">
-                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsEnabled" Value="False">
-                                                <Setter Property="Opacity" Value="0.45"/>
-                                            </Trigger>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="b" Property="Background" Value="{DynamicResource AccentSilverBrightBrush}"/>
-                                            </Trigger>
-                                            <Trigger Property="IsPressed" Value="True">
-                                                <Setter TargetName="b" Property="Background" Value="{DynamicResource AccentSilverDimBrush}"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </Button.Style>
-                </Button>
-            </StackPanel>
-        </StackPanel>
+            <Button Grid.Column="1"
+                    Style="{DynamicResource IconButtonStyle}"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,-8,-8,0"
+                    TabIndex="3"
+                    Click="BtnClose_Click"
+                    ToolTip="{loc:Loc Common_Close}">
+                <Path Data="{StaticResource IconClose}"
+                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      Width="10" Height="10" Stretch="Uniform"/>
+            </Button>
+        </Grid>
     </Border>
 </Window>

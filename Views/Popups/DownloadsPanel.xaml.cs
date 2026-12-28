@@ -1,12 +1,14 @@
 using System;
-using System.Collections.Specialized;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Data;
-using System.Windows.Input;
+using System.Windows.Documents;
+using System.Windows.Threading;
 using EchoBrowser.Models;
 using EchoBrowser.Services;
 
@@ -35,18 +37,32 @@ namespace EchoBrowser.Views.Popups
                 listDownloads.ItemsSource = _view;
                 DownloadService.Instance.Items.CollectionChanged += OnItemsChanged;
                 UpdateEmptyState();
+                _lastTick = Environment.TickCount64;
+                _clock.Start();
+                // Gleich nach dem Aufbau der Zeilen, damit das Tempo schon nach einer Sekunde dasteht
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, FollowDownloads);
             };
             Unloaded += (s, e) =>
             {
+                _clock.Stop();
+                _samples.Clear();
                 DownloadService.Instance.Items.CollectionChanged -= OnItemsChanged;
                 listDownloads.ItemsSource = null;
                 _view?.DetachFromSourceCollection();
                 _view = null;
             };
+            _clock.Tick += (s, e) => FollowDownloads();
             UpdateEmptyState();
         }
 
         private ListCollectionView? _view;
+
+        /// <summary>Stand eines Downloads beim letzten Takt: Daraus ergeben sich Tempo und Zustandswechsel.</summary>
+        private sealed record Sample(long Bytes, double BytesPerSecond, bool IsInProgress, bool IsPaused);
+
+        private readonly Dictionary<DownloadItem, Sample> _samples = new();
+        private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
+        private long _lastTick;
 
         /// <summary>
         /// Zu welcher Fensterart das Panel gehört: Normale Fenster zeigen keine Inkognito-Downloads – »Erneut versuchen«
@@ -68,12 +84,84 @@ namespace EchoBrowser.Views.Popups
 
         private void UpdateEmptyState()
         {
-            bool empty = !DownloadService.Instance.Items.Any(i => i.IsIncognito == IsIncognito);
-            txtEmptyDownloads.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-            btnClearFinished.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+            var items = DownloadService.Instance.Items.Where(i => i.IsIncognito == IsIncognito).ToList();
+            txtEmptyDownloads.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            btnClearFinished.Visibility = items.Any(i => !i.IsInProgress) ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private static DownloadItem? ItemOf(object sender) => (sender as FrameworkElement)?.Tag as DownloadItem;
+        /// <summary>
+        /// Jede Sekunde, solange das Flyout offen ist: Tempo zeigen, neue Downloads und Zustandswechsel ansagen. Den
+        /// Fortschritt meldet der Balken – jeden Zwischenstand vorzulesen, würde alles andere übertönen.
+        /// </summary>
+        private void FollowDownloads()
+        {
+            if (_view == null) return;
+            long now = Environment.TickCount64;
+            double seconds = Math.Max(0.1, (now - _lastTick) / 1000.0);
+            _lastTick = now;
+
+            foreach (DownloadItem item in _view)
+            {
+                var last = _samples.GetValueOrDefault(item);
+                bool isRunning = item.IsInProgress && !item.IsPaused;
+                bool wasRunning = last is { IsInProgress: true, IsPaused: false };
+
+                double speed = 0;
+                if (isRunning && wasRunning)
+                {
+                    // Geglättet: WebView2 meldet den Stand in unregelmäßigen Schüben
+                    speed = Math.Max(0, item.BytesReceived - last!.Bytes) / seconds;
+                    if (last.BytesPerSecond > 0) speed = (speed + last.BytesPerSecond) / 2;
+                }
+                if ((isRunning || wasRunning) && PartOf<Run>(item, "runSpeed") is { } speedText)
+                {
+                    speedText.Text = isRunning && wasRunning ? $" · {DownloadItem.FormatBytes((long)speed)}/s" : "";
+                }
+
+                if (last == null ? item.IsInProgress : (last.IsInProgress, last.IsPaused) != (item.IsInProgress, item.IsPaused))
+                {
+                    AnnounceStatus(item);
+                    UpdateEmptyState();
+                }
+                _samples[item] = new Sample(item.BytesReceived, speed, item.IsInProgress, item.IsPaused);
+            }
+        }
+
+        /// <summary>Benanntes Element in der Zeile eines Downloads.</summary>
+        private T? PartOf<T>(DownloadItem item, string name) where T : class
+        {
+            if (listDownloads.ItemContainerGenerator.ContainerFromItem(item) is not ContentPresenter row) return null;
+            row.ApplyTemplate();
+            return listDownloads.ItemTemplate.FindName(name, row) as T;
+        }
+
+        private void AnnounceStatus(DownloadItem item)
+        {
+            if (PartOf<TextBlock>(item, "txtStatus") is { } status) Announce(status);
+        }
+
+        private static void Announce(UIElement element) =>
+            UIElementAutomationPeer.CreatePeerForElement(element)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+
+        /// <summary>
+        /// Fokus in die Zeile, wenn der gedrückte Knopf verschwunden ist – auf einen Knopf, bei dem ein zweites Enter nichts
+        /// verdirbt (Entfernen löscht nur den Eintrag, nicht die Datei).
+        /// </summary>
+        private void FocusRow(DownloadItem item)
+        {
+            if (PartOf<Button>(item, "btnRemove") is not { } remove || !remove.Focus()) PartOf<Button>(item, "btnPause")?.Focus();
+        }
+
+        private static DownloadItem? ItemOf(object sender) => (sender as FrameworkElement)?.DataContext as DownloadItem;
+
+        /// <summary>Ist die Datei inzwischen weg, sagt das die Statuszeile, statt dass der Klick einfach nichts tut.</summary>
+        private bool IsFileThere(DownloadItem item)
+        {
+            if (File.Exists(item.FilePath)) return true;
+            item.RefreshFileState();
+            AnnounceStatus(item);
+            return false;
+        }
 
         private void BtnOpenDownloadsFolder_Click(object sender, RoutedEventArgs e)
         {
@@ -92,11 +180,17 @@ namespace EchoBrowser.Views.Popups
             }
         }
 
-        private void BtnClearFinished_Click(object sender, RoutedEventArgs e) => DownloadService.Instance.ClearFinished(IsIncognito);
-
-        private void FileName_Click(object sender, MouseButtonEventArgs e)
+        private void BtnClearFinished_Click(object sender, RoutedEventArgs e)
         {
-            if (ItemOf(sender) is not { IsCompleted: true } item || !File.Exists(item.FilePath)) return;
+            // Der Knopf verschwindet mit den Einträgen
+            btnOpenFolder.Focus();
+            DownloadService.Instance.ClearFinished(IsIncognito);
+            if (txtEmptyDownloads.IsVisible) Announce(txtEmptyDownloads);
+        }
+
+        private void BtnOpen_Click(object sender, RoutedEventArgs e)
+        {
+            if (ItemOf(sender) is not { IsCompleted: true } item || !IsFileThere(item)) return;
 
             if (item.IsCrx)
             {
@@ -133,12 +227,12 @@ namespace EchoBrowser.Views.Popups
             string source = item.InitiatedBy.Length > 0 ? item.InitiatedBy : UrlHelper.HostOf(item.SourceUrl) ?? Tr.Get("Downloads_UnknownSource");
             return ThemedDialogWindow.ShowConfirm(Window.GetWindow(this)!, Tr.Get("Downloads_RiskyTitle"),
                 Tr.Format("Downloads_RiskyMessage", item.FileName, Path.GetExtension(item.FileName), source),
-                Tr.Get("Downloads_RiskyOpen"), Tr.Get("Dialog_Cancel"));
+                Tr.Get("Downloads_RiskyOpen"), Tr.Get("Dialog_Cancel"), isDestructive: true);
         }
 
         private void BtnShowInFolder_Click(object sender, RoutedEventArgs e)
         {
-            if (ItemOf(sender) is not { } item || !File.Exists(item.FilePath)) return;
+            if (ItemOf(sender) is not { } item || !IsFileThere(item)) return;
             try
             {
                 Process.Start("explorer.exe", $"/select,\"{item.FilePath}\"");
@@ -151,7 +245,7 @@ namespace EchoBrowser.Views.Popups
 
         private void BtnInstall_Click(object sender, RoutedEventArgs e)
         {
-            if (ItemOf(sender) is { } item && File.Exists(item.FilePath))
+            if (ItemOf(sender) is { } item && IsFileThere(item))
             {
                 InstallExtensionRequested?.Invoke(item.FilePath);
             }
@@ -192,6 +286,7 @@ namespace EchoBrowser.Views.Popups
             }
             item.IsPaused = false;
             item.IsCancelled = true;
+            FocusRow(item);
         }
 
         private void BtnRetry_Click(object sender, RoutedEventArgs e)
@@ -203,9 +298,18 @@ namespace EchoBrowser.Views.Popups
 
         private void BtnRemove_Click(object sender, RoutedEventArgs e)
         {
-            if (ItemOf(sender) is { } item)
+            if (ItemOf(sender) is not { } item || _view == null) return;
+
+            int index = _view.IndexOf(item);
+            DownloadService.Instance.Remove(item);
+            if (_view.Count > 0)
             {
-                DownloadService.Instance.Remove(item);
+                FocusRow((DownloadItem)_view.GetItemAt(Math.Min(index, _view.Count - 1)));
+            }
+            else
+            {
+                btnOpenFolder.Focus();
+                Announce(txtEmptyDownloads);
             }
         }
     }

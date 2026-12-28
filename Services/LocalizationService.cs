@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -58,6 +59,16 @@ namespace EchoBrowser.Services
         }
 
         public void SetLanguage(string lang) => CurrentLanguage = lang;
+
+        /// <summary>Anzeigesprache von Windows, soweit Echo sie kennt (auch »de« für »de-AT«), sonst Englisch.</summary>
+        public static string PreferredLanguage(CultureInfo windowsLanguage, IEnumerable<string> available)
+        {
+            for (var culture = windowsLanguage; culture.Name.Length > 0; culture = culture.Parent)
+            {
+                if (available.FirstOrDefault(code => code.Equals(culture.Name, StringComparison.OrdinalIgnoreCase)) is { } match) return match;
+            }
+            return "en";
+        }
 
         /// <summary>Indexer für XAML-Bindings: LocalizationService.Instance["Key"].</summary>
         public string this[string key] => GetString(key);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using EchoBrowser.Services;
 using Xunit;
 
@@ -14,6 +15,16 @@ public class LocalizationCollection { }
 public class LocalizationServiceTests : IDisposable
 {
     private readonly string _previousLanguage = LocalizationService.Instance.CurrentLanguage;
+
+    [Theory]
+    [InlineData("de-AT", "de")]
+    [InlineData("fr-CA", "fr")]
+    [InlineData("es-MX", "es")]
+    [InlineData("en-US", "en")]
+    [InlineData("pt-BR", "en")]
+    [InlineData("", "en")]
+    public void PreferredLanguage_FollowsWindows(string windows, string expected) =>
+        Assert.Equal(expected, LocalizationService.PreferredLanguage(new CultureInfo(windows), new[] { "de", "en", "fr", "es" }));
 
     public void Dispose() => LocalizationService.Instance.SetLanguage(_previousLanguage);
 

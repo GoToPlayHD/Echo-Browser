@@ -64,7 +64,7 @@ namespace EchoBrowser
                 asking.Count == 1
                     ? Tr.Format("Leave_MessageOne", asking[0].Title)
                     : Tr.Format("Leave_MessageMany", asking.Count, asking[0].Title),
-                Tr.Get("Leave_Confirm"), Tr.Get("Leave_Stay"));
+                Tr.Get("Leave_Confirm"), Tr.Get("Leave_Stay"), isDestructive: true);
         }
 
         private static bool MayHaveUnsavedChanges(BrowserTab tab) =>
@@ -150,7 +150,7 @@ namespace EchoBrowser
             if (ActiveDownloadCount is int downloads and > 0 &&
                 !ThemedDialogWindow.ShowConfirm(this, Tr.Get("Dialog_CloseBrowserTitle"),
                     Tr.Format("Dialog_DownloadsRunningMessage", downloads),
-                    Tr.Get("Dialog_CloseAnyway"), Tr.Get("Dialog_Cancel")))
+                    Tr.Get("Dialog_CloseAnyway"), Tr.Get("Dialog_Cancel"), isDestructive: true))
             {
                 return false;
             }
@@ -271,7 +271,7 @@ namespace EchoBrowser
             var windows = Application.Current.Windows.OfType<MainWindow>().ToList();
             int downloads = windows.Sum(w => w.ActiveDownloadCount);
             if (downloads > 0 && !ThemedDialogWindow.ShowConfirm(this, Tr.Get("Update_PromptHeadline"),
-                    Tr.Format("Update_DownloadsRunning", downloads), Tr.Get("Update_RestartNow"), Tr.Get("Update_Later")))
+                    Tr.Format("Update_DownloadsRunning", downloads), Tr.Get("Update_RestartNow"), Tr.Get("Update_Later"), isDestructive: true))
             {
                 return;
             }

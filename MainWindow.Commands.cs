@@ -19,6 +19,7 @@ namespace EchoBrowser
         private const int PaletteMaxPages = 8;
         private const int PaletteMaxTabsWhenEmpty = 6;
         private const string SettingsCommandPrefix = "settings:";
+        private const string AddToGroupCommandPrefix = "groupTab:";
 
         private Dictionary<string, Action>? _commandActions;
 
@@ -34,9 +35,16 @@ namespace EchoBrowser
             ["duplicateTab"] = () => { if (ActiveTab != null) DuplicateTab(ActiveTab); },
             ["muteTab"] = () => { if (ActiveTab != null) ToggleMute(ActiveTab); },
             ["closeOtherTabs"] = () => { if (ActiveTab != null) CloseOtherTabs(ActiveTab); },
+            ["closeTabsToRight"] = () => { if (ActiveTab != null) CloseTabsToRight(ActiveTab); },
+            ["moveTabToNewWindow"] = () => { if (ActiveTab != null) MoveTabToNewWindow(ActiveTab); },
             ["pinTab"] = () => { if (ActiveTab != null) TogglePin(ActiveTab); },
             ["splitView"] = ToggleSplitView,
             ["groupTab"] = () => { if (ActiveTab != null) AddTabToNewGroup(ActiveTab); },
+            ["ungroupTab"] = () => { if (ActiveTab?.Group != null) RemoveFromGroup(ActiveTab); },
+            ["editGroup"] = () => { if (ActiveTab?.Group is { } group) OpenGroupEditor(group, focusName: true); },
+            ["collapseGroup"] = () => { if (ActiveTab?.Group is { } group) ToggleGroupCollapsed(group); },
+            ["dissolveGroup"] = () => { if (ActiveTab?.Group is { } group) Ungroup(group); },
+            ["closeGroup"] = () => { if (ActiveTab?.Group is { } group) CloseGroup(group); },
             ["commandPalette"] = ToggleCommandPalette,
 
             // Navigation
@@ -58,11 +66,17 @@ namespace EchoBrowser
             ["devTools"] = () => ActiveTab?.WebView?.CoreWebView2?.OpenDevToolsWindow(),
 
             // Browser
+            ["mainMenu"] = ToggleMainMenu,
             ["bookmarkPage"] = () => BtnBookmark_Click(this, new RoutedEventArgs()),
+            ["newBookmarkGroup"] = () => MenuAddGroup_Click(this, new RoutedEventArgs()),
             ["toggleBookmarksBar"] = () => MenuToggleBookmarksBar_Click(this, new RoutedEventArgs()),
             ["toggleSidebar"] = () => BtnToggleSidebar_Click(this, new RoutedEventArgs()),
             ["toggleVerticalTabs"] = ToggleVerticalTabs,
-            ["downloads"] = () => popupDownloads.IsOpen = !popupDownloads.IsOpen,
+            ["downloads"] = () =>
+            {
+                if (popupDownloads.IsOpen) popupDownloads.IsOpen = false;
+                else BtnDownloads_Click(this, new RoutedEventArgs());
+            },
             ["history"] = () => ToggleHistoryPopup(new RoutedEventArgs()),
             ["settings"] = () => OpenSettingsTab(),
             ["clearData"] = () => OpenSettingsSection("section-privacy"),
@@ -78,12 +92,30 @@ namespace EchoBrowser
             ["themeCobalt"] = () => ThemeManager.Instance.ApplyAndSavePreset(nameof(ThemePreset.CobaltSlate)),
         };
 
-        /// <summary>Befehl ausführen – eine Id aus <see cref="CommandCatalog"/> oder "settings:&lt;Bereich&gt;".</summary>
+        /// <summary>Befehle, die gerade nichts bewirken würden, bietet die Palette nicht an.</summary>
+        private bool IsCommandAvailable(string id) => id switch
+        {
+            "closeOtherTabs" or "moveTabToNewWindow" => Tabs.Count > 1,
+            "closeTabsToRight" => ActiveTab != null && Tabs.IndexOf(ActiveTab) < Tabs.Count - 1,
+            "reopenClosedTab" => _closedTabs.Count > 0,
+            "ungroupTab" or "editGroup" or "collapseGroup" or "dissolveGroup" or "closeGroup" => ActiveTab?.Group != null,
+            "commandPalette" => false,
+            _ => true
+        };
+
+        /// <summary>
+        /// Befehl ausführen – eine Id aus <see cref="CommandCatalog"/>, "settings:&lt;Bereich&gt;" oder "groupTab:&lt;Gruppe&gt;".
+        /// </summary>
         private void ExecuteCommand(string id)
         {
             if (id.StartsWith(SettingsCommandPrefix, StringComparison.Ordinal))
             {
                 OpenSettingsSection(id[SettingsCommandPrefix.Length..]);
+            }
+            else if (id.StartsWith(AddToGroupCommandPrefix, StringComparison.Ordinal))
+            {
+                var group = GroupsInUse().FirstOrDefault(g => g.Id == id[AddToGroupCommandPrefix.Length..]);
+                if (group != null && ActiveTab != null) AddTabToGroup(ActiveTab, group);
             }
             else if (CommandActions.TryGetValue(id, out var action))
             {
@@ -193,17 +225,19 @@ namespace EchoBrowser
         /// <summary>Englische Kennung als Zusatz-Suchbegriff ("zoom" findet "Vergrößern") – nur bei gutem Treffer.</summary>
         private static int IdScore(string text, string commandId)
         {
-            if (commandId.StartsWith(SettingsCommandPrefix, StringComparison.Ordinal)) return 0;
+            if (commandId.Contains(':')) return 0;
             int score = FuzzyMatcher.Score(text, commandId);
             return FuzzyMatcher.IsStrong(text, score) ? score * 3 / 4 : 0;
         }
 
-        private static List<PaletteItem> PaletteCommands()
+        private List<PaletteItem> PaletteCommands()
         {
             var items = CommandCatalog.All
-                .Where(c => c.Id != "commandPalette")
+                .Where(c => IsCommandAvailable(c.Id))
                 .Select(c => new PaletteItem(PaletteItemKind.Command, Tr.Get(c.TitleKey), Chip: c.GestureText) { CommandId = c.Id })
                 .ToList();
+            items.AddRange(GroupsInUse().Where(g => g != ActiveTab?.Group).Select(g =>
+                new PaletteItem(PaletteItemKind.Command, Tr.Format("Cmd_AddTabToGroup", g.HasName ? g.Name : Tr.Get("Group_Unnamed"))) { CommandId = AddToGroupCommandPrefix + g.Id }));
 
             string settings = Tr.Get("Cmd_Settings");
             items.AddRange(CommandCatalog.SettingsSections.Select(s =>

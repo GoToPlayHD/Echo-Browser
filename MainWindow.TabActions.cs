@@ -156,30 +156,36 @@ namespace EchoBrowser
             }
         }
 
-        private void ShowTabContextMenu(BrowserTab tab, FrameworkElement placementTarget)
+        private void ShowTabContextMenu(BrowserTab tab, FrameworkElement placementTarget, PlacementMode placement = PlacementMode.MousePoint)
         {
             int index = Tabs.IndexOf(tab);
-            var menu = new ContextMenu { PlacementTarget = placementTarget, Placement = PlacementMode.MousePoint };
+            var menu = new ContextMenu { PlacementTarget = placementTarget, Placement = placement };
 
             menu.Items.Add(MenuEntry(Tr.Get("Tab_NewTabRight"), () => AddNewTabAt(index + 1, StartPageService.StartPageUrl)));
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry(Tr.Get("Tab_Reload"), () => ReloadTab(tab), "Ctrl+R"));
+            menu.Items.Add(MenuEntry(Tr.Get("Tab_Reload"), () => ReloadTab(tab), GestureOf("reload")));
             menu.Items.Add(MenuEntry(Tr.Get("Tab_Duplicate"), () => DuplicateTab(tab)));
             menu.Items.Add(MenuEntry(Tr.Get(tab.IsMuted ? "Tab_Unmute" : "Tab_Mute"), () => ToggleMute(tab)));
             menu.Items.Add(new Separator());
             AddPinAndGroupMenuItems(menu, tab);
             menu.Items.Add(new Separator());
             AddSplitMenuItems(menu, tab);
-            menu.Items.Add(MenuEntry(Tr.Get("Tab_MoveToNewWindow"), () => MoveTabToNewWindow(tab), enabled: Tabs.Count > 1));
+            var move = new MenuItem { Header = new TextBlock { Text = Tr.Get("Tab_Move") }, IsEnabled = Tabs.Count > 1 };
+            move.Items.Add(MenuEntry(Tr.Get(IsVerticalTabs ? "Tab_MoveUp" : "Tab_MoveLeft"), () => MoveTab(tab, -1), enabled: index > 0));
+            move.Items.Add(MenuEntry(Tr.Get(IsVerticalTabs ? "Tab_MoveDown" : "Tab_MoveRight"), () => MoveTab(tab, +1), enabled: index < Tabs.Count - 1));
+            move.Items.Add(MenuEntry(Tr.Get("Tab_MoveToNewWindow"), () => MoveTabToNewWindow(tab)));
+            menu.Items.Add(move);
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry(Tr.Get("Tab_Close"), () => RequestCloseTab(tab), "Ctrl+W"));
+            menu.Items.Add(MenuEntry(Tr.Get("Tab_Close"), () => RequestCloseTab(tab), GestureOf("closeTab")));
             menu.Items.Add(MenuEntry(Tr.Get("Tab_CloseOthers"), () => CloseOtherTabs(tab), enabled: Tabs.Count > 1));
             menu.Items.Add(MenuEntry(Tr.Get("Tab_CloseRight"), () => CloseTabsToRight(tab), enabled: index < Tabs.Count - 1));
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry(Tr.Get("Tab_ReopenClosed"), ReopenClosedTab, "Ctrl+Shift+T", enabled: _closedTabs.Count > 0));
+            menu.Items.Add(MenuEntry(Tr.Get("Tab_ReopenClosed"), ReopenClosedTab, GestureOf("reopenClosedTab"), enabled: _closedTabs.Count > 0));
 
             menu.IsOpen = true;
         }
+
+        private static string GestureOf(string commandId) => CommandCatalog.Find(commandId)?.GestureText ?? "";
 
         private static MenuItem MenuEntry(string header, Action action, string? gesture = null, bool enabled = true)
         {
@@ -268,8 +274,12 @@ namespace EchoBrowser
         /// <summary>Strg+Umschalt+Bild auf/ab: aktiven Tab nach links/rechts verschieben (angeheftete und Gruppen bleiben zusammen).</summary>
         private void MoveActiveTab(int direction)
         {
-            if (ActiveTab == null) return;
-            int index = Tabs.IndexOf(ActiveTab);
+            if (ActiveTab != null) MoveTab(ActiveTab, direction);
+        }
+
+        private void MoveTab(BrowserTab tab, int direction)
+        {
+            int index = Tabs.IndexOf(tab);
             int target = index + direction;
             if (index < 0 || target < 0 || target >= Tabs.Count) return;
 

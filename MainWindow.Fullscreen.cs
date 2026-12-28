@@ -149,27 +149,59 @@ namespace EchoBrowser
         #region Hinweis-Toast
 
         /// <summary>Kurzer Hinweis oben in der Mitte des Fensters, verschwindet nach einigen Sekunden.</summary>
-        private void ShowToast(string message, double seconds = 3.5)
+        private void ShowToast(string message, double seconds = 3.5) => ShowToast(message, null, null, seconds);
+
+        /// <summary>Hinweis mit einer Aktion (z.B. »Rückgängig«) – per Maus oder mit F6 erreichbar, bleibt länger stehen.</summary>
+        private void ShowToast(string message, string? actionText, Action? action, double seconds = 10)
         {
             txtToast.Text = message;
+            btnToastAction.Content = actionText;
+            btnToastAction.Visibility = action != null ? Visibility.Visible : Visibility.Collapsed;
+            _toastAction = action;
             popupToast.HorizontalOffset = 0;
             popupToast.IsOpen = true;
+            Announce(action != null ? Tr.Format("Toast_WithAction", message, actionText) : message);
 
-            _toastTimer ??= new DispatcherTimer();
+            if (_toastTimer == null)
+            {
+                _toastTimer = new DispatcherTimer();
+                _toastTimer.Tick += ToastTimer_Tick;
+            }
             _toastTimer.Stop();
             _toastTimer.Interval = TimeSpan.FromSeconds(seconds);
-            _toastTimer.Tick -= ToastTimer_Tick;
-            _toastTimer.Tick += ToastTimer_Tick;
             _toastTimer.Start();
         }
 
-        private void ToastTimer_Tick(object? sender, EventArgs e) => HideToast();
+        private Action? _toastAction;
+
+        private void ToastTimer_Tick(object? sender, EventArgs e)
+        {
+            // Wer den Hinweis gerade liest oder bedient, behält ihn
+            if (popupToast.Child is { } content && (content.IsMouseOver || content.IsKeyboardFocusWithin)) return;
+            HideToast();
+        }
+
+        private void BtnToastAction_Click(object sender, RoutedEventArgs e)
+        {
+            var action = _toastAction;
+            bool fromKeyboard = btnToastAction.IsKeyboardFocused;
+            HideToast();
+            action?.Invoke();
+            if (fromKeyboard && !IsAnyFlyoutOpen) ActiveTab?.WebView?.Focus();
+        }
 
         private void HideToast()
         {
             _toastTimer?.Stop();
+            _toastAction = null;
             popupToast.IsOpen = false;
         }
+
+        /// <summary>Screenreader sprechen den Text, ohne dass der Fokus wandert.</summary>
+        private void Announce(string text) =>
+            System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(this)?.RaiseNotificationEvent(
+                System.Windows.Automation.AutomationNotificationKind.Other,
+                System.Windows.Automation.AutomationNotificationProcessing.MostRecent, text, "echo");
 
         #endregion
 

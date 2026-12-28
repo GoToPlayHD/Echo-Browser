@@ -29,6 +29,7 @@ namespace EchoBrowser
 
         private void BtnShield_Click(object sender, RoutedEventArgs e)
         {
+            if (ClosedByThisClick(popupShield)) return;
             popupShield.IsOpen = true;
             UpdateShieldUi();
         }
@@ -54,14 +55,7 @@ namespace EchoBrowser
                 borderShieldBadge.Visibility = Visibility.Collapsed;
             }
 
-            if (shieldActive)
-            {
-                pathShieldIcon.Fill = FindResource("ShieldActiveBrush") as Brush ?? Brushes.CornflowerBlue;
-            }
-            else
-            {
-                pathShieldIcon.Fill = FindResource("TextMutedBrush") as Brush ?? Brushes.Gray;
-            }
+            pathShieldIcon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, shieldActive ? "ShieldActiveBrush" : "TextMutedBrush");
         }
 
         private void InitializeShieldPanel()

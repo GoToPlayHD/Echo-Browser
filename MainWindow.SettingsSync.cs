@@ -1,5 +1,8 @@
 using System;
+using System.Linq;
+using System.Text.Json;
 using System.Windows;
+using System.Windows.Threading;
 using EchoBrowser.Services;
 using Microsoft.Web.WebView2.Core;
 
@@ -14,7 +17,42 @@ namespace EchoBrowser
         private void AttachSettingsSync()
         {
             AppSettingsService.Instance.SettingChanged += OnSettingChanged;
-            Closed += (s, e) => AppSettingsService.Instance.SettingChanged -= OnSettingChanged;
+            AppSettingsService.Instance.SettingsChanged += OnSettingsSaved;
+            Closed += (s, e) =>
+            {
+                AppSettingsService.Instance.SettingChanged -= OnSettingChanged;
+                AppSettingsService.Instance.SettingsChanged -= OnSettingsSaved;
+            };
+        }
+
+        private bool _isSettingsPageUpdateQueued;
+
+        /// <summary>
+        /// Geändert im Menü, in der Farbauswahl oder in einem anderen Fenster: Offene Einstellungsseiten zeigen den neuen
+        /// Stand. Zusammengefasst, weil Schieberegler sehr oft speichern.
+        /// </summary>
+        private void OnSettingsSaved()
+        {
+            if (_isSettingsPageUpdateQueued) return;
+            _isSettingsPageUpdateQueued = true;
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, async () =>
+            {
+                _isSettingsPageUpdateQueued = false;
+                string json = JsonSerializer.Serialize(AppSettingsService.Instance.Settings);
+                foreach (var tab in Tabs.ToList())
+                {
+                    if (tab.WebView?.CoreWebView2 is not { } core || !WebMessageContext.IsSameOrigin(core.Source, SettingsPageService.SettingsPageUrl)) continue;
+                    try
+                    {
+                        await core.ExecuteScriptAsync($"window.onSettingUpdatedFromHost && window.onSettingUpdatedFromHost({json});");
+                    }
+                    catch (Exception ex)
+                    {
+                        // Tab wird gerade geschlossen oder sein Prozess ist beendet
+                        Log.Warn("Einstellungsseite konnte nicht aktualisiert werden", ex);
+                    }
+                }
+            });
         }
 
         private void OnSettingChanged(string key)
@@ -36,6 +74,7 @@ namespace EchoBrowser
                 case nameof(settings.ShowForwardButton):
                 case nameof(settings.ShowReloadButton):
                 case nameof(settings.ShowSearchEngineSelector):
+                case nameof(settings.ShowSplitViewButton):
                 case nameof(settings.ShowExtensionsButton):
                 case nameof(settings.ShowDownloadsButton):
                     ApplyToolbarButtonVisibilities();

@@ -845,11 +845,31 @@ namespace EchoBrowser.Services
             return null;
         }
 
+        /// <summary>
+        /// Skript für die Seiten des Chrome Web Store: Banner »In Echo installieren« zur angezeigten Erweiterung. Es läuft in
+        /// einer fremden Seite – Farben und Texte von Echo gehen deshalb als Werte mit, und das Banner liegt in einem
+        /// eigenen Schattenbaum, in den die Gestaltung der Seite nicht hineinwirkt.
+        /// </summary>
         public static string GetWebStoreHelperScript()
         {
-            return @"
+            // :root gibt es im Schattenbaum nicht, dort heißt die Wurzel :host
+            string css = ":host" + ThemeManager.Instance.GetCssVariables()[":root".Length..] + WebStoreBannerCss;
+            string texts = JsonSerializer.Serialize(new
+            {
+                region = Tr.Get("Ext_InstallTitle"),
+                install = Tr.Get("Ext_StoreInstall"),
+                busy = Tr.Get("Ext_StoreDownloading"),
+                done = Tr.Get("Ext_StoreInstalled"),
+                failed = Tr.Get("Ext_InstallError"),
+                retry = Tr.Get("Downloads_Retry")
+            });
+
+            return $$"""
 (function() {
     if (!location.hostname.includes('chromewebstore.google.com')) return;
+
+    const texts = {{texts}};
+    const css = {{JsonSerializer.Serialize(css)}};
 
     function getExtensionId() {
         const match = location.pathname.match(/\/detail\/(?:[^\/]+\/)?([a-p]{32})/i);
@@ -862,124 +882,88 @@ namespace EchoBrowser.Services
         return document.title.replace('- Chrome Web Store', '').trim();
     }
 
-    let banner = null;
+    let banner = null, box, title, status, button;
+    let shownId = null;    // Erweiterung, zu der das Banner gerade gehört
+    let pendingId = null;  // Erweiterung, deren Installation läuft
+
+    function createBanner() {
+        banner = document.createElement('div');
+        const root = banner.attachShadow({ mode: 'closed' });
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(css);
+        root.adoptedStyleSheets = [sheet];
+
+        box = document.createElement('section');
+        box.setAttribute('aria-label', texts.region);
+        const info = document.createElement('div');
+        title = document.createElement('strong');
+        status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        button = document.createElement('button');
+        button.type = 'button';
+        button.addEventListener('click', install);
+
+        info.append(title, status);
+        box.append(info, button);
+        root.append(box);
+    }
+
+    function show(state, message) {
+        box.className = state;
+        status.textContent =
+            state === 'busy' ? texts.busy :
+            state === 'done' ? '✓ ' + texts.done :
+            state === 'failed' ? texts.failed.replace('{0}', () => message) : '';
+        button.textContent = state === 'failed' ? texts.retry : texts.install;
+        // Nicht »disabled«: Der Knopf verlöre dabei den Tastaturfokus
+        button.setAttribute('aria-disabled', state === 'busy');
+    }
 
     function updateBanner() {
         const extId = getExtensionId();
         if (!extId) {
-            if (banner) { banner.remove(); banner = null; }
+            if (banner) banner.remove();
+            shownId = null;
             return;
         }
+        if (!document.body) return;
 
-        if (document.getElementById('echo-ext-install-banner')) return;
-
-        banner = document.createElement('div');
-        banner.id = 'echo-ext-install-banner';
-        banner.style.cssText = `
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            z-index: 9999999;
-            background: linear-gradient(135deg, #18191D, #22252B);
-            border: 1px solid #484D58;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 15px rgba(214,217,222,0.15);
-            border-radius: 12px;
-            padding: 14px 20px;
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            color: #E2E5EB;
-            backdrop-filter: blur(12px);
-            animation: echoSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-        `;
-
-        banner.innerHTML = `
-            <style>
-                @keyframes echoSlideIn { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-                @keyframes echoSpin { to { transform: rotate(360deg); } }
-                .echo-install-btn {
-                    background: linear-gradient(135deg, #2D3139, #3B404B);
-                    border: 1px solid #606775;
-                    color: #FFFFFF;
-                    font-weight: 600;
-                    font-size: 13px;
-                    padding: 8px 16px;
-                    border-radius: 8px;
-                    cursor: pointer;
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 8px;
-                    transition: all 0.2s ease;
-                }
-                .echo-install-btn:hover {
-                    background: linear-gradient(135deg, #3B404B, #4B5260);
-                    border-color: #D6D9DE;
-                    box-shadow: 0 4px 12px rgba(255,255,255,0.1);
-                    transform: translateY(-1px);
-                }
-                .echo-install-btn:active { transform: translateY(0); }
-                .echo-install-btn.success {
-                    background: #1B4728 !important;
-                    border-color: #2EA043 !important;
-                    color: #56D364 !important;
-                }
-            </style>
-            <div style=""display:flex; align-items:center; gap:10px;"">
-                <div style=""width:28px; height:28px; border-radius:6px; background:#2D3139; display:flex; align-items:center; justify-content:center; border:1px solid #484D58;"">
-                    <svg width=""16"" height=""16"" viewBox=""0 0 24 24"" fill=""none"" stroke=""#D6D9DE"" stroke-width=""2"" stroke-linecap=""round"" stroke-linejoin=""round"">
-                        <polygon points=""12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2""/>
-                    </svg>
-                </div>
-                <div>
-                    <div style=""font-size:13px; font-weight:600; color:#FFFFFF; max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"" id=""echo-ext-install-title""></div>
-                    <div style=""font-size:11px; color:#9BA1AC;"">Echo-Erweiterung</div>
-                </div>
-            </div>
-            <button id=""echo-btn-install"" class=""echo-install-btn"">
-                <svg width=""14"" height=""14"" viewBox=""0 0 24 24"" fill=""none"" stroke=""currentColor"" stroke-width=""2""><path d=""M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4""/><polyline points=""7 10 12 15 17 10""/><line x1=""12"" y1=""15"" x2=""12"" y2=""3""/></svg>
-                In Echo installieren
-            </button>
-        `;
-
+        if (!banner) createBanner();
+        if (!banner.isConnected) document.body.appendChild(banner);
+        // Der Store wechselt ohne Neuladen zur nächsten Erweiterung
+        if (shownId !== extId) {
+            shownId = extId;
+            show(pendingId ? 'busy' : 'idle');
+        }
         // Name kommt vom Entwickler der Erweiterung – nur als Text einsetzen, nie als HTML
-        banner.querySelector('#echo-ext-install-title').textContent = getExtensionTitle();
-        document.body.appendChild(banner);
+        const name = getExtensionTitle();
+        if (title.textContent !== name) title.textContent = name;
+    }
 
-        const btn = document.getElementById('echo-btn-install');
-        btn.addEventListener('click', function() {
-            btn.innerHTML = `<span style=""display:inline-block; animation:echoSpin 1s linear infinite;"">⏳</span> Wird heruntergeladen...`;
-            btn.disabled = true;
-            window.chrome.webview.postMessage({
-                type: 'installExtensionFromWebStore',
-                extensionId: extId,
-                extensionName: getExtensionTitle()
-            });
+    function install() {
+        updateBanner();
+        if (!shownId || pendingId) return;
+        pendingId = shownId;
+        show('busy');
+        window.chrome.webview.postMessage({
+            type: 'installExtensionFromWebStore',
+            extensionId: shownId,
+            extensionName: getExtensionTitle()
         });
     }
 
-    // Intercept clicks on Google's own install buttons on the page
+    // Googles eigener Installationsknopf wirkt in Echo nicht: Klicks darauf übernimmt das Banner
+    const storeButtonTexts = ['hinzufügen', 'add to', 'install', 'ajouter à chrome', 'añadir a chrome'];
     document.addEventListener('click', function(e) {
-        const extId = getExtensionId();
-        if (!extId) return;
+        if (!getExtensionId()) return;
 
         const targetBtn = e.target.closest('button');
-        if (targetBtn && targetBtn.id !== 'echo-btn-install') {
-            const txt = (targetBtn.innerText || targetBtn.textContent || '').trim().toLowerCase();
-            if (txt.includes('hinzufügen') || txt.includes('add to') || txt.includes('install')) {
-                e.preventDefault();
-                e.stopPropagation();
-                const echoBtn = document.getElementById('echo-btn-install');
-                if (echoBtn) {
-                    echoBtn.click();
-                } else {
-                    window.chrome.webview.postMessage({
-                        type: 'installExtensionFromWebStore',
-                        extensionId: extId,
-                        extensionName: getExtensionTitle()
-                    });
-                }
-            }
+        if (!targetBtn) return;
+        const txt = (targetBtn.innerText || targetBtn.textContent || '').trim().toLowerCase();
+        if (storeButtonTexts.some(t => txt.includes(t))) {
+            e.preventDefault();
+            e.stopPropagation();
+            install();
         }
     }, true);
 
@@ -987,20 +971,47 @@ namespace EchoBrowser.Services
     window.addEventListener('popstate', updateBanner);
 
     window.onEchoExtensionInstallResult = function(success, message) {
-        const btn = document.getElementById('echo-btn-install');
-        if (btn) {
-            btn.disabled = false;
-            if (success) {
-                btn.className = 'echo-install-btn success';
-                btn.innerHTML = `✓ Installiert`;
-            } else {
-                btn.className = 'echo-install-btn';
-                btn.textContent = `Fehler: ${message || 'Wiederholen'}`;
-            }
-        }
+        if (!banner) return;
+        const isShown = pendingId === shownId;
+        pendingId = null;
+        // Ohne Meldung hat der Nutzer selbst abgebrochen – das ist kein Fehler
+        show(!isShown ? 'idle' : success ? 'done' : message ? 'failed' : 'idle', message);
     };
 })();
-";
+""";
         }
+
+        // Maße wie .dialog und .btn-primary in InternalPages/components.css
+        private const string WebStoreBannerCss = """
+section {
+    position: fixed; right: var(--echo-space-5); bottom: var(--echo-space-5); z-index: 9999999; box-sizing: border-box;
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--echo-space-3) var(--echo-space-4);
+    max-width: min(440px, calc(100vw - 2 * var(--echo-space-5))); padding: var(--echo-space-4);
+    border: 1px solid var(--echo-border); border-top-color: var(--echo-edge); border-radius: var(--echo-radius-xl);
+    background: var(--echo-surface); color: var(--echo-text);
+    box-shadow: 0 16px 40px rgb(0 0 0 / calc(0.5 * var(--echo-shadow-k)));
+    font: 400 var(--echo-size-body)/1.5 var(--echo-font-ui);
+    animation: enter var(--echo-motion-base) ease-out;
+}
+div { flex: 1 1 180px; min-width: 0; }
+strong { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+p { margin: 0; color: var(--echo-text-secondary); font-size: var(--echo-size-caption); white-space: pre-line; overflow-wrap: anywhere; }
+.done p { color: var(--echo-success); }
+.failed p { color: var(--echo-danger); }
+button {
+    min-height: 34px; padding: 6px 14px;
+    border: 1px solid var(--echo-accent); border-radius: var(--echo-radius-md);
+    background: var(--echo-accent); color: var(--echo-accent-foreground); font: inherit; font-weight: 600; cursor: pointer;
+    transition: background-color var(--echo-motion-fast), color var(--echo-motion-fast);
+}
+button:hover { background: var(--echo-accent-bright); border-color: var(--echo-accent-bright); color: var(--echo-accent-bright-foreground); }
+button:focus-visible { outline: 2px solid var(--echo-focus); outline-offset: 2px; }
+button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+/* Schon installiert: keine Hauptaktion mehr */
+.done button { background: var(--echo-surface); border-color: var(--echo-control-border); color: var(--echo-text); }
+.done button:hover { background: var(--echo-surface-hover); }
+@keyframes enter { from { transform: translateY(12px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { section { animation: none; } button { transition: none; } }
+""";
     }
 }

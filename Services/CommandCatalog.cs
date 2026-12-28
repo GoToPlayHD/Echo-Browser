@@ -13,7 +13,7 @@ namespace EchoBrowser.Services
 
         public bool Matches(Key key, ModifierKeys modifiers) => HasGesture && Key == key && Modifiers == modifiers;
 
-        /// <summary>Kürzel zum Anzeigen, z.B. "Ctrl+Shift+T" (wie die übrigen Menüs von Echo).</summary>
+        /// <summary>Kürzel zum Anzeigen in der gewählten Sprache, z.B. "Strg+Umschalt+T".</summary>
         public string GestureText => HasGesture ? CommandCatalog.FormatGesture(Key, Modifiers) : "";
     }
 
@@ -34,9 +34,16 @@ namespace EchoBrowser.Services
             new("duplicateTab", "Cmd_DuplicateTab"),
             new("muteTab", "Cmd_MuteTab"),
             new("closeOtherTabs", "Cmd_CloseOtherTabs"),
+            new("closeTabsToRight", "Cmd_CloseTabsToRight"),
+            new("moveTabToNewWindow", "Cmd_MoveTabToNewWindow"),
             new("pinTab", "Cmd_PinTab"),
             new("splitView", "Cmd_SplitView"),
             new("groupTab", "Cmd_GroupTab"),
+            new("ungroupTab", "Cmd_UngroupTab"),
+            new("editGroup", "Cmd_EditGroup"),
+            new("collapseGroup", "Cmd_CollapseGroup"),
+            new("dissolveGroup", "Cmd_DissolveGroup"),
+            new("closeGroup", "Cmd_CloseGroup"),
             new("commandPalette", "Cmd_CommandPalette", Key.K, ModifierKeys.Control),
 
             // Navigation
@@ -58,7 +65,9 @@ namespace EchoBrowser.Services
             new("devTools", "Cmd_DevTools", Key.F12),
 
             // Browser
+            new("mainMenu", "Cmd_MainMenu", Key.F, ModifierKeys.Alt),
             new("bookmarkPage", "Cmd_BookmarkPage", Key.D, ModifierKeys.Control),
+            new("newBookmarkGroup", "Cmd_NewBookmarkGroup"),
             new("toggleBookmarksBar", "Cmd_ToggleBookmarksBar", Key.B, ModifierKeys.Control | ModifierKeys.Shift),
             new("toggleSidebar", "Cmd_ToggleSidebar"),
             new("toggleVerticalTabs", "Cmd_ToggleVerticalTabs"),
@@ -92,11 +101,13 @@ namespace EchoBrowser.Services
 
         public static CommandDefinition? Find(string id) => All.FirstOrDefault(c => c.Id == id);
 
-        public static string FormatGesture(Key key, ModifierKeys modifiers)
+        /// <param name="keyName">Übersetzung der Tastennamen (Key_…), null = gewählte Sprache.</param>
+        public static string FormatGesture(Key key, ModifierKeys modifiers, Func<string, string>? keyName = null)
         {
+            keyName ??= Tr.Get;
             var text = new StringBuilder();
-            if (modifiers.HasFlag(ModifierKeys.Control)) text.Append("Ctrl+");
-            if (modifiers.HasFlag(ModifierKeys.Shift)) text.Append("Shift+");
+            if (modifiers.HasFlag(ModifierKeys.Control)) text.Append(keyName("Key_Ctrl")).Append('+');
+            if (modifiers.HasFlag(ModifierKeys.Shift)) text.Append(keyName("Key_Shift")).Append('+');
             if (modifiers.HasFlag(ModifierKeys.Alt)) text.Append("Alt+");
             text.Append(key switch
             {
@@ -106,7 +117,8 @@ namespace EchoBrowser.Services
                 Key.OemComma => ",",
                 Key.Left => "←",
                 Key.Right => "→",
-                Key.Delete => "Del",
+                Key.Delete => keyName("Key_Delete"),
+                Key.Home => keyName("Key_Home"),
                 _ => key.ToString()
             });
             return text.ToString();

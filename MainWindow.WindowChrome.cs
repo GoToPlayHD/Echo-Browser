@@ -19,6 +19,11 @@ namespace EchoBrowser
         private const int WmNcMouseLeave = 0x02A2;
         private const int WmNcLButtonDown = 0x00A1;
         private const int WmNcLButtonUp = 0x00A2;
+        private const int WmNcRButtonUp = 0x00A5;
+        private const int WmSysCommand = 0x0112;
+        private const int ScSize = 0xF000;
+        private const int ScMove = 0xF010;
+        private const int HtCaption = 2;
         private const int HtMaxButton = 9;
 
         private bool _isMaximizeButtonHot;
@@ -111,6 +116,12 @@ namespace EchoBrowser
                     BtnMaximize_Click(this, new RoutedEventArgs());
                     break;
 
+                case WmNcRButtonUp when wParam.ToInt32() == HtCaption:
+                    handled = true;
+                    long position = lParam.ToInt64();
+                    ShowSystemMenu(new Point(unchecked((short)(position & 0xFFFF)), unchecked((short)((position >> 16) & 0xFFFF))));
+                    break;
+
                 case WmNcMouseLeave:
                     SetMaximizeButtonHot(false);
                     break;
@@ -148,6 +159,42 @@ namespace EchoBrowser
                 btnMaximize.ClearValue(ForegroundProperty);
             }
         }
+
+        /// <summary>
+        /// Fenstermenü (Alt+Leertaste, Rechtsklick auf die Titelzeile). Ein eigenes, weil das von Windows mit Mica fehlt:
+        /// Dafür ist der Systemmenü-Stil des Fensters abgeschaltet (<see cref="ApplyWindowEffects"/>).
+        /// </summary>
+        /// <param name="screenPx">Linke obere Ecke in Bildschirmpixeln.</param>
+        private void ShowSystemMenu(Point screenPx)
+        {
+            if (_isFullscreen) return;
+            bool maximized = WindowState == WindowState.Maximized;
+
+            var menu = new ContextMenu
+            {
+                PlacementTarget = rootGrid,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.RelativePoint
+            };
+            Point inWindow = rootGrid.PointFromScreen(screenPx);
+            menu.HorizontalOffset = inWindow.X;
+            menu.VerticalOffset = inWindow.Y;
+
+            menu.Items.Add(MenuEntry(Tr.Get("Window_Restore"), () => WindowState = WindowState.Normal, enabled: maximized));
+            menu.Items.Add(MenuEntry(Tr.Get("Window_Move"), () => SendSystemCommand(ScMove), enabled: !maximized));
+            menu.Items.Add(MenuEntry(Tr.Get("Window_Size"), () => SendSystemCommand(ScSize), enabled: !maximized));
+            menu.Items.Add(MenuEntry(Tr.Get("Window_Minimize"), () => WindowState = WindowState.Minimized));
+            menu.Items.Add(MenuEntry(Tr.Get("Window_Maximize"), () => WindowState = WindowState.Maximized, enabled: !maximized));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(MenuEntry(Tr.Get("Common_Close"), Close, "Alt+F4"));
+            menu.IsOpen = true;
+        }
+
+        /// <summary>Verschieben und Größe ändern mit den Pfeiltasten übernimmt Windows selbst.</summary>
+        private void SendSystemCommand(int command) =>
+            PostMessage(new WindowInteropHelper(this).Handle, WmSysCommand, new IntPtr(command), IntPtr.Zero);
+
+        [DllImport("user32.dll", EntryPoint = "PostMessageW")]
+        private static extern bool PostMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
 
         private void SetSystemMenuStyle(bool enabled)
         {
