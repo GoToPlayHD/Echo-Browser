@@ -95,6 +95,11 @@ namespace EchoBrowser.Services
             return palette;
         }
 
+        /// <summary>Zwei Farben für die Vorschau in der Auswahl: Hintergrund und Akzent; »System« zeigt dunkel und hell.</summary>
+        public static (Color First, Color Second) Preview(ThemePreset preset) => preset == ThemePreset.System
+            ? (For(ThemePreset.SilverAnthracite)["WindowBackgroundBrush"], For(ThemePreset.TitaniumLight)["WindowBackgroundBrush"])
+            : (For(preset)["WindowBackgroundBrush"], For(preset)["AccentSilverBrush"]);
+
         /// <summary>
         /// Windows-Kontrastdesign: ausschließlich die Farben, die der Nutzer dort gewählt hat – ohne eigene Zwischentöne.
         /// </summary>

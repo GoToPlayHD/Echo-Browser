@@ -18,20 +18,8 @@ namespace EchoBrowser.Services
             bool showFavorites = !isIncognito && settings.IsStartpageFavoritesVisible;
             string shortcutsJson = JsonSerializer.Serialize(settings.StartpageShortcuts ?? new());
 
-            string incognitoExtra = isIncognito 
-                ? @"<div class=""incognito-tag"">
-                        <svg width=""16"" height=""16"" viewBox=""0 0 24 24"" fill=""none"" stroke=""#9CA3AF"" stroke-width=""2"" stroke-linecap=""round"" stroke-linejoin=""round"">
-                            <path d=""M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z""/>
-                            <circle cx=""12"" cy=""12"" r=""3""/>
-                        </svg>
-                        <span>{{t:Start_Incognito}}</span>
-                    </div>
-                    <p class=""incognito-notice"">{{t:Start_IncognitoNotice}}</p>"
-                : "";
-
             // Erst übersetzen, dann Nutzerdaten (Verknüpfungen) einsetzen – so werden darin keine Platzhalter ersetzt
-            string html = PageTemplates.Localized(isIncognito ? "start-incognito" : "start",
-                () => PageLocalizer.Apply(RawHtmlTemplate.Replace("##INCOGNITO_EXTRA##", incognitoExtra)));
+            string html = PageTemplates.Localized("start", () => PageLocalizer.Apply(RawHtmlTemplate));
             // Theme und Token zuerst einsetzen: danach eingefügte Nutzerdaten (Adressen, Titel) dürfen keine
             // Platzhalter mehr enthalten, die noch ersetzt werden – sonst landet z.B. das Token in einer fremden URL
             html = html.Replace("##THEME_CSS##", ThemeManager.Instance.GetCssVariables());
@@ -39,8 +27,8 @@ namespace EchoBrowser.Services
             html = html.Replace("##TITLE##", System.Net.WebUtility.HtmlEncode(Tr.Get(isIncognito ? "Tab_NewTabIncognito" : "Tab_NewTab")));
             html = html.Replace("##CURRENT_ENGINE##", currentEngineJson);
             html = html.Replace("##SHOW_FAVORITES##", showFavorites ? "true" : "false");
-            html = html.Replace("##SHORTCUTS_SECTION_CLASS##", showFavorites ? "" : "hidden");
-            html = html.Replace("##TOGGLE_TEXT##", System.Net.WebUtility.HtmlEncode(Tr.Get(showFavorites ? "Start_HideShortcuts" : "Start_ShowShortcuts")));
+            html = html.Replace("##SHORTCUTS_HIDDEN##", showFavorites ? "" : "hidden");
+            html = html.Replace("##INCOGNITO_HIDDEN##", isIncognito ? "" : "hidden");
 
             // "Meistbesucht" aus dem Verlauf (nicht im Inkognito-Modus)
             var mostVisited = isIncognito

@@ -9,7 +9,8 @@ namespace EchoBrowser.Services
         public static string GetCrashPageHtml(string? originalUrl, string nonce = "")
         {
             string url = originalUrl ?? "";
-            string html = PageTemplates.Localized("crashed", () => PageLocalizer.Apply(RawHtmlTemplate));
+            string html = PageTemplates.Localized("crashed",
+                () => PageLocalizer.Apply(RawHtmlTemplate.Replace("##MESSAGE_CSS##", NetErrorPageService.MessageCss)));
             // Theme und Token zuerst einsetzen: danach eingefügte Nutzerdaten (Adressen, Titel) dürfen keine
             // Platzhalter mehr enthalten, die noch ersetzt werden – sonst landet z.B. das Token in einer fremden URL
             html = html.Replace("##THEME_CSS##", ThemeManager.Instance.GetCssVariables());

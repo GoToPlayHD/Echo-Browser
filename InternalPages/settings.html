@@ -7,1597 +7,855 @@
     <!-- Farben des aktuellen Echo-Themes (ThemeManager.GetCssVariables), werden bei Theme-Wechsel live ersetzt -->
     <style id="echo-theme">##THEME_CSS##</style>
     <style>
-        :root {
-            --bg-color: var(--echo-window);
-            --sidebar-bg: var(--echo-toolbar);
-            --surface-color: var(--echo-surface);
-            --surface-hover: var(--echo-surface-hover);
-            --surface-active: var(--echo-surface-active);
-            --border-color: var(--echo-border);
-            --border-subtle: var(--echo-border-subtle);
-            --border-focus: var(--echo-focus);
-            --text-primary: var(--echo-text);
-            --text-secondary: var(--echo-text-secondary);
-            --text-muted: var(--echo-text-muted);
-            --accent-silver: var(--echo-accent);
-            --accent-silver-bright: var(--echo-accent-bright);
-            --accent-glow: color-mix(in srgb, var(--echo-accent) 20%, transparent);
-            --accent-blue: var(--echo-shield);
-            --accent-green: var(--echo-success);
-            --danger-color: var(--echo-danger);
-            --danger-hover: #EF4444;
+        ##COMPONENTS_CSS##
+
+        /* Platz für den feststehenden Kopf: Bereiche und Fokus landen nie darunter */
+        html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+
+        /* ---------- Kopf ---------- */
+        .topbar {
+            position: sticky; top: 0; z-index: 2;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--echo-space-3) var(--echo-space-5);
+            min-height: 60px; padding: var(--echo-space-2) var(--echo-space-5);
+            background: var(--echo-toolbar); border-bottom: 1px solid var(--echo-border);
+        }
+        .brand { display: flex; align-items: center; gap: var(--echo-space-3); }
+        .brand svg { width: 32px; height: 32px; }
+        .wordmark { font-family: var(--echo-font-display); font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--echo-accent-bright); }
+        .brand .wordmark { font-size: var(--echo-size-title); }
+        .brand h1 {
+            padding-left: var(--echo-space-3); border-left: 1px solid var(--echo-border);
+            font-size: var(--echo-size-title); color: var(--echo-text-secondary);
         }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            user-select: none;
-        }
+        .search { position: relative; flex: 0 1 380px; }
+        .search svg { position: absolute; left: 14px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--echo-text-muted); pointer-events: none; }
+        .search .field { width: 100%; padding-left: 38px; border-radius: var(--echo-radius-pill); }
 
-        body {
-            background-color: var(--bg-color);
-            color: var(--text-primary);
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
+        /* ---------- Navigation ---------- */
+        .layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+        .sections {
+            position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto;
+            display: flex; flex-direction: column; gap: var(--echo-space-1); padding: var(--echo-space-4) var(--echo-space-3);
+            background: var(--echo-toolbar); border-right: 1px solid var(--echo-border);
         }
-
-        /* Top Header */
-        header {
-            height: 60px;
-            background: var(--sidebar-bg);
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 32px;
-            flex-shrink: 0;
-            z-index: 10;
-        }
-
-        .header-brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .header-brand svg {
-            width: 28px;
-            height: 28px;
-            color: var(--accent-silver);
-            filter: drop-shadow(0 2px 8px rgba(0, 0, 0, calc(0.4 * var(--echo-shadow-k))));
-        }
-
-        .brand-title {
-            font-size: 16px;
-            font-weight: 700;
-            letter-spacing: 1.5px;
-            background: linear-gradient(135deg, var(--accent-silver-bright) 0%, var(--accent-silver) 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .brand-badge {
-            font-size: 11px;
-            padding: 2px 8px;
-            border-radius: 10px;
-            background: color-mix(in srgb, var(--accent-silver) 12%, transparent);
-            color: var(--accent-silver);
-            border: 1px solid var(--border-color);
-            font-weight: 600;
-        }
-
-        /* Search Bar */
-        .search-container {
-            width: 380px;
-            position: relative;
-        }
-
-        .search-input {
-            width: 100%;
-            height: 36px;
-            background: var(--bg-color);
-            border: 1px solid var(--border-color);
-            border-radius: 18px;
-            padding: 0 16px 0 38px;
-            color: var(--text-primary);
-            font-size: 13px;
-            outline: none;
-            transition: all 0.2s ease;
-        }
-
-        .search-input:focus {
-            border-color: var(--border-focus);
-            box-shadow: 0 0 0 3px var(--accent-glow);
-            background: var(--surface-color);
-        }
-
-        .search-icon {
-            position: absolute;
-            left: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 16px;
-            height: 16px;
-            fill: var(--text-muted);
-            pointer-events: none;
-        }
-
-        /* Main Workspace: Sidebar + Content */
-        .workspace {
-            display: flex;
-            flex: 1;
-            height: calc(100vh - 60px);
-            overflow: hidden;
-        }
-
-        /* Navigation Sidebar */
-        aside {
-            width: 250px;
-            background: var(--sidebar-bg);
-            border-right: 1px solid var(--border-color);
-            padding: 20px 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            overflow-y: auto;
-            flex-shrink: 0;
-        }
-
         .nav-item {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 14px;
-            border-radius: 8px;
-            color: var(--text-secondary);
-            font-size: 13.5px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.18s ease;
-        }
-
-        .nav-item:hover {
-            background: var(--surface-color);
-            color: var(--text-primary);
-        }
-
-        .nav-item.active {
-            background: var(--surface-hover);
-            color: var(--accent-silver-bright);
-            font-weight: 600;
-        }
-
-        .nav-item svg {
-            width: 18px;
-            height: 18px;
-            fill: currentColor;
-            flex-shrink: 0;
-        }
-
-        /* Content Container */
-        main {
-            flex: 1;
-            overflow-y: auto;
-            padding: 32px 48px 80px 48px;
-            scroll-behavior: smooth;
-        }
-
-        .content-wrapper {
-            max-width: 820px;
-            margin: 0 auto;
-        }
-
-        .section-header {
-            margin-bottom: 24px;
-            padding-bottom: 12px;
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .section-title {
-            font-size: 20px;
-            font-weight: 700;
-            color: var(--text-primary);
-        }
-
-        .settings-card {
-            background: var(--surface-color);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 18px;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, calc(0.22 * var(--echo-shadow-k)));
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .settings-card:hover {
-            border-color: color-mix(in srgb, var(--border-color) 55%, var(--echo-accent-dim));
-        }
-
-        .card-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 12px 0;
-        }
-
-        .card-row:not(:last-child) {
-            border-bottom: 1px solid var(--border-subtle);
-        }
-
-        .row-info {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            padding-right: 20px;
-        }
-
-        .row-title {
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--text-primary);
-        }
-
-        .row-desc {
-            font-size: 12.5px;
-            color: var(--text-secondary);
-            line-height: 1.4;
-        }
-
-        /* Modern Toggle Switch */
-        .toggle-switch {
-            position: relative;
-            display: inline-block;
-            width: 44px;
-            height: 24px;
-            flex-shrink: 0;
-            cursor: pointer;
-        }
-
-        .toggle-switch input {
-            opacity: 0;
-            width: 0;
-            height: 0;
-        }
-
-        .toggle-slider {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background-color: var(--border-color);
-            border-radius: 24px;
-            transition: .25s ease;
-        }
-
-        .toggle-slider:before {
-            position: absolute;
-            content: "";
-            height: 18px;
-            width: 18px;
-            left: 3px;
-            bottom: 3px;
-            background-color: var(--accent-silver);
-            border-radius: 50%;
-            transition: .25s ease;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, calc(0.3 * var(--echo-shadow-k)));
-        }
-
-        input:checked + .toggle-slider {
-            background-color: var(--accent-blue);
-        }
-
-        input:checked + .toggle-slider:before {
-            transform: translateX(20px);
-            background-color: #FFFFFF;
-        }
-
-        /* Radio Options Group */
-        .radio-group {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            width: 100%;
-            margin-top: 10px;
-        }
-
-        .radio-option {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            padding: 12px 14px;
-            border-radius: 8px;
-            background: var(--bg-color);
-            border: 1px solid var(--border-color);
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .radio-option:hover {
-            border-color: var(--border-focus);
-            background: var(--surface-hover);
-        }
-
-        .radio-option.selected {
-            border-color: var(--accent-silver);
-            background: var(--surface-active);
-        }
-
-        .custom-radio {
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            border: 2px solid var(--text-muted);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            transition: all 0.2s ease;
-        }
-
-        .radio-option.selected .custom-radio {
-            border-color: var(--accent-blue);
-        }
-
-        .custom-radio:after {
-            content: "";
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: var(--accent-blue);
-            display: none;
-        }
-
-        .radio-option.selected .custom-radio:after {
-            display: block;
-        }
-
-        /* Buttons & Inputs */
-        .btn {
-            padding: 8px 16px;
-            border-radius: 6px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            border: 1px solid var(--border-color);
-            background: var(--surface-hover);
-            color: var(--text-primary);
-            transition: all 0.2s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .btn:hover {
-            background: var(--surface-active);
-            border-color: var(--border-focus);
-            color: var(--accent-silver-bright);
-        }
-
-        .btn-primary {
-            background: color-mix(in srgb, var(--accent-blue) 16%, var(--surface-color));
-            border-color: color-mix(in srgb, var(--accent-blue) 40%, var(--border-color));
-            color: var(--text-primary);
-        }
-
-        .btn-primary:hover {
-            background: color-mix(in srgb, var(--accent-blue) 26%, var(--surface-color));
-            border-color: var(--accent-blue);
-        }
-
-        .btn-danger {
-            background: rgba(248, 113, 113, 0.15);
-            border-color: rgba(248, 113, 113, 0.35);
-            color: var(--danger-color);
-        }
-
-        .btn-danger:hover {
-            background: var(--danger-color);
-            border-color: var(--danger-hover);
-            color: #FFFFFF;
-        }
-
-        .input-text {
-            height: 34px;
-            background: var(--bg-color);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            padding: 0 12px;
-            color: var(--text-primary);
-            font-size: 13px;
-            outline: none;
-            transition: all 0.2s ease;
-        }
-
-        .input-text:focus {
-            border-color: var(--border-focus);
-            box-shadow: 0 0 0 2px var(--accent-glow);
-        }
-
-        .select-input {
-            height: 34px;
-            background: var(--bg-color);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            padding: 0 12px;
-            color: var(--text-primary);
-            font-size: 13px;
-            outline: none;
-            cursor: pointer;
-        }
-
-        /* Search Engine Grid */
-        .engine-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-            gap: 12px;
-            margin-top: 12px;
-        }
-
-        .engine-card {
-            background: var(--bg-color);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 14px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .engine-card:hover {
-            border-color: var(--echo-accent-dim);
-            background: var(--surface-hover);
-        }
-
-        .engine-card.active {
-            border-color: var(--accent-blue);
-            background: var(--surface-active);
-        }
-
-        .engine-card-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .engine-name {
-            font-weight: 700;
-            font-size: 14px;
-            color: var(--text-primary);
-        }
-
-        .engine-desc {
-            font-size: 12px;
-            color: var(--text-secondary);
-            line-height: 1.35;
-        }
-
-        .badge-active {
-            font-size: 10px;
-            background: rgba(56, 189, 248, 0.2);
-            color: var(--accent-blue);
-            padding: 2px 6px;
-            border-radius: 8px;
-            font-weight: 700;
-        }
-
-        /* "Aktiv" nur bei der gewählten Suchmaschine */
-        .engine-card .badge-active { display: none; }
-        .engine-card.active .badge-active { display: inline-block; }
-
-        /* Theme Presets Grid */
-        .theme-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 14px;
-            margin-top: 14px;
-        }
-
-        .theme-card {
-            background: var(--bg-color);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 14px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            display: flex;
-            align-items: center;
-            gap: 14px;
-        }
-
-        .theme-card:hover {
-            border-color: var(--border-focus);
-            background: var(--surface-hover);
-        }
-
-        .theme-card.active {
-            border-color: var(--accent-silver);
-            background: var(--surface-active);
-            box-shadow: 0 0 0 1px var(--accent-silver);
-        }
-
-        .theme-preview-dot {
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
-            border: 2px solid color-mix(in srgb, var(--text-primary) 20%, transparent);
-            flex-shrink: 0;
-        }
-
-        /* Accent Colors Swatches */
-        .accent-palette {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-            flex-wrap: wrap;
-            margin-top: 8px;
-        }
-
-        .color-swatch {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            cursor: pointer;
-            border: 2px solid transparent;
-            transition: transform 0.2s ease, border-color 0.2s ease;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, calc(0.3 * var(--echo-shadow-k)));
-        }
-
-        .color-swatch:hover {
-            transform: scale(1.15);
-        }
-
-        .color-swatch.active {
-            border-color: var(--accent-silver-bright);
-            transform: scale(1.15);
-            box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-silver-bright) 30%, transparent);
-        }
-
-        /* Shield Protection Cards */
-        .shield-level-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 12px;
-            margin-top: 12px;
-        }
-
-        .shield-card {
-            background: var(--bg-color);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 16px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .shield-card:hover {
-            border-color: var(--echo-accent-dim);
-            background: var(--surface-hover);
-        }
-
-        .shield-card.active {
-            border-color: var(--accent-green);
-            background: var(--surface-active);
-        }
-
-        .shield-card-title {
-            font-size: 13.5px;
-            font-weight: 700;
-            color: var(--text-primary);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .shield-card-desc {
-            font-size: 11.5px;
-            color: var(--text-secondary);
-            line-height: 1.4;
-        }
-
-        /* Modal Overlay */
-        .modal-overlay {
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0, 0, 0, calc(0.65 * var(--echo-shadow-k)));
-            backdrop-filter: blur(4px);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 100;
-        }
-
-        .modal-overlay.open {
-            display: flex;
-        }
-
-        .modal-card {
-            background: var(--surface-color);
-            border: 1px solid var(--border-color);
-            border-radius: 14px;
-            padding: 24px;
-            width: 440px;
-            box-shadow: 0 16px 36px rgba(0, 0, 0, calc(0.6 * var(--echo-shadow-k)));
-        }
-
-        .modal-title {
-            font-size: 17px;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .modal-desc {
-            font-size: 13px;
-            color: var(--text-secondary);
-            margin-bottom: 18px;
-            line-height: 1.4;
-        }
-
-        .modal-checkboxes {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            margin-bottom: 24px;
-        }
-
-        .modal-cb-row {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-size: 13px;
-            cursor: pointer;
-        }
-
-        .modal-cb-row input {
-            width: 16px;
-            height: 16px;
-            accent-color: var(--accent-blue);
-            cursor: pointer;
-        }
-
-        .modal-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-        }
-
-        /* Toast Alert */
-        .toast {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            background: var(--surface-active);
-            border: 1px solid var(--accent-silver);
-            color: var(--text-primary);
-            padding: 12px 20px;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: 600;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, calc(0.4 * var(--echo-shadow-k)));
-            transform: translateY(100px);
-            opacity: 0;
-            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-            z-index: 200;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .toast.show {
-            transform: translateY(0);
-            opacity: 1;
-        }
-
-        /* About Section Spec */
-        .about-card {
-            display: flex;
-            align-items: center;
-            gap: 24px;
-            padding: 24px;
-            background: var(--surface-color);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-        }
-
-        .about-logo svg {
-            width: 72px;
-            height: 72px;
-            color: var(--accent-silver);
-            filter: drop-shadow(0 4px 12px rgba(0, 0, 0, calc(0.5 * var(--echo-shadow-k))));
-        }
-
-        .about-details {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .about-title {
-            font-size: 22px;
-            font-weight: 800;
-            letter-spacing: 1px;
-            background: linear-gradient(135deg, var(--accent-silver-bright) 0%, var(--accent-silver) 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .about-meta {
-            font-size: 13px;
-            color: var(--text-secondary);
-        }
-
-        .about-status {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            background: rgba(52, 211, 153, 0.12);
-            border: 1px solid rgba(52, 211, 153, 0.28);
-            color: var(--accent-green);
-            padding: 4px 12px;
-            border-radius: 12px;
-            font-size: 12px;
-            font-weight: 700;
-            width: fit-content;
-            margin-top: 6px;
-            transition: all 0.25s ease;
-        }
-
-        .about-status.checking {
-            background: rgba(56, 189, 248, 0.12);
-            border-color: rgba(56, 189, 248, 0.35);
-            color: var(--accent-blue);
-        }
-
-        .about-status.checking svg {
-            animation: echo-spin 0.9s linear infinite;
-        }
-
-        @keyframes echo-spin {
-            100% { transform: rotate(360deg); }
-        }
-
-        .about-status.warning {
-            background: rgba(251, 191, 36, 0.12);
-            border-color: rgba(251, 191, 36, 0.35);
-            color: var(--echo-warning);
-        }
-
-        .about-status.ready {
-            background: rgba(52, 211, 153, 0.2);
-            border-color: rgba(52, 211, 153, 0.45);
-            color: var(--accent-green);
-            box-shadow: 0 0 12px rgba(52, 211, 153, 0.2);
-        }
-
-        .update-progress-bar {
-            height: 6px;
-            background: var(--surface-hover);
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            overflow: hidden;
-            margin-top: 10px;
-            width: 260px;
-            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
-        }
-
-        .update-progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, var(--accent-blue) 0%, #60a5fa 50%, var(--accent-blue) 100%);
-            background-size: 200% 100%;
-            animation: progress-shimmer 2s ease infinite;
-            width: 0%;
-            border-radius: 3px;
-            transition: width 0.25s ease-out;
-        }
-
-        @keyframes progress-shimmer {
-            0% { background-position: 100% 0; }
-            100% { background-position: -100% 0; }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .about-status.checking svg,
-            .update-progress-fill {
-                animation: none;
+            position: relative; flex: none; display: flex; align-items: center; gap: var(--echo-space-3);
+            min-height: 40px; padding: var(--echo-space-2) var(--echo-space-3);
+            border: 0; border-radius: var(--echo-radius-md); background: transparent; color: var(--echo-text-secondary); text-align: left;
+            transition: background-color var(--echo-motion-fast), color var(--echo-motion-fast);
+        }
+        .nav-item svg { width: 18px; height: 18px; }
+        .nav-item:hover { background: var(--echo-surface); color: var(--echo-text); }
+        .nav-item:active { background: var(--echo-surface-active); }
+        .nav-item:focus-visible { outline-offset: -2px; }
+        .nav-item[aria-current] { background: var(--echo-surface-hover); color: var(--echo-accent-bright); font-weight: 600; }
+        /* Als Rahmen statt als Fläche: bleibt auch in Kontrastdesigns sichtbar */
+        .nav-item[aria-current]::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; border-left: 3px solid var(--echo-accent); }
+
+        /* ---------- Inhalt ---------- */
+        main { width: 100%; max-width: 868px; margin: 0 auto; padding: var(--echo-space-6) var(--echo-space-5) 80px; }
+        section { margin-bottom: var(--echo-space-6); }
+        h2 { width: fit-content; margin-bottom: var(--echo-space-4); font-size: var(--echo-size-headline); }
+        h3 { font-size: var(--echo-size-title); }
+
+        .card { margin-bottom: var(--echo-space-4); padding: var(--echo-space-2) var(--echo-space-5); }
+        .card > * { padding-block: var(--echo-space-3); }
+
+        /* Zeile: links Titel und Beschreibung, rechts das Bedienelement */
+        .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--echo-space-2) var(--echo-space-5); }
+        .row + .row { border-top: 1px solid var(--echo-border-subtle); }
+        .row-text { flex: 1 1 160px; min-width: 0; }
+        .row-title { display: block; font-size: var(--echo-size-input); font-weight: 600; }
+        .row-desc { display: block; color: var(--echo-text-secondary); overflow-wrap: anywhere; }
+
+        .stack { display: grid; gap: var(--echo-space-2); }
+        .actions { display: flex; flex-wrap: wrap; gap: var(--echo-space-2); }
+        .actions .path { flex: 1 1 240px; min-width: 0; }
+        #txtCustomAccent { width: 112px; text-transform: uppercase; }
+        /* Beschäftigt statt gesperrt (disabled): Der Knopf behält den Tastaturfokus */
+        .btn[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+
+        .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: var(--echo-space-3); }
+        .choice { user-select: none; }
+        .choice-text { flex: 1; min-width: 0; }
+        .choice-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--echo-space-1) var(--echo-space-2); }
+
+        /* Farbproben zeigen echte Farben, auch in Kontrastdesigns */
+        .theme-dot, .swatch-color { forced-color-adjust: none; }
+        .theme-dot { flex-shrink: 0; width: 24px; height: 24px; border: 1px solid var(--echo-control-border); border-radius: 50%; }
+        ##PRESET_PREVIEW_CSS##
+        .swatches { display: flex; flex-wrap: wrap; gap: var(--echo-space-4); }
+        .swatch { position: relative; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; }
+        .swatch-color { position: absolute; inset: 0; border: 1px solid var(--echo-control-border); border-radius: 50%; background: var(--swatch); }
+        .swatch:hover .swatch-color { outline: 2px solid var(--echo-control-border); outline-offset: 2px; }
+        .swatch input:checked + .swatch-color { outline: 2px solid var(--echo-text); outline-offset: 2px; }
+        .swatch:has(input:focus-visible) { outline: 2px solid var(--echo-focus); outline-offset: 6px; }
+
+        /* Leerzustand der Suche */
+        .empty { display: flex; flex-direction: column; align-items: center; gap: var(--echo-space-4); padding: var(--echo-space-6) 0; text-align: center; }
+        .empty p { color: var(--echo-text-secondary); font-size: var(--echo-size-input); overflow-wrap: anywhere; }
+
+        /* ---------- Über Echo ---------- */
+        .about { display: flex; flex-wrap: wrap; align-items: center; gap: var(--echo-space-5); }
+        .about > svg { width: 72px; height: 72px; }
+        .about .stack { flex: 1 1 200px; justify-items: start; }
+        .about h3 { font-size: var(--echo-size-headline); }
+        .status { display: flex; align-items: center; gap: var(--echo-space-2); font-weight: 600; color: var(--echo-text-secondary); }
+        .status svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+        .status[data-state="UpToDate"], .status[data-state="ReadyToRestart"] { color: var(--echo-success); }
+        .status[data-state="NotInstalled"], .status[data-state="Error"] { color: var(--echo-warning); }
+        .status[data-state="Checking"], .status[data-state="UpdateAvailable"], .status[data-state="Downloading"] { color: var(--echo-shield); }
+        .status[data-state="Checking"] svg { animation: spin calc(var(--echo-motion-base) * 5) linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        progress { width: min(100%, 280px); accent-color: var(--echo-accent); }
+
+        /* ---------- Dialoge ---------- */
+        .dialog-text { color: var(--echo-text-secondary); }
+        .dialog .row { margin-top: var(--echo-space-4); }
+        .checks { margin: var(--echo-space-3) 0; }
+        .check { display: flex; align-items: center; gap: var(--echo-space-3); min-height: 32px; cursor: pointer; }
+        .check input { flex-shrink: 0; width: 18px; height: 18px; accent-color: var(--echo-accent); }
+
+        /* Schmales Fenster oder starker Zoom: Navigation als Zeile zum Blättern, der Kopf scrollt mit */
+        @media (max-width: 820px) {
+            html { scroll-padding-top: 76px; }
+            .topbar { position: static; padding-inline: var(--echo-space-4); }
+            .search { flex: 1 1 240px; }
+            .layout { display: block; }
+            .sections {
+                top: 0; z-index: 2; flex-direction: row; height: auto; overflow: auto hidden; padding: var(--echo-space-2) var(--echo-space-4);
+                border-right: 0; border-bottom: 1px solid var(--echo-border);
             }
+            .nav-item { white-space: nowrap; }
+            .nav-item svg { display: none; }
+            .nav-item[aria-current]::before { left: 12px; right: 12px; top: auto; bottom: 2px; border-left: 0; border-bottom: 3px solid var(--echo-accent); }
+            main { padding: var(--echo-space-5) var(--echo-space-4) 64px; }
+            .card { padding-inline: var(--echo-space-4); }
         }
     </style>
 </head>
 <body>
-
-    <!-- Header -->
-    <header>
-        <div class="header-brand">
-            <!-- Echo Waves Icon -->
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M2 12a10 10 0 0 1 20 0"/>
-                <path d="M5 12a7 7 0 0 1 14 0"/>
-                <path d="M8 12a4 4 0 0 1 8 0"/>
-                <circle cx="12" cy="12" r="1" fill="currentColor"/>
+    <header class="topbar">
+        <div class="brand">
+            <svg viewBox="0 0 512 512" aria-hidden="true">
+                <defs>
+                    <linearGradient id="emblemEdge" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="var(--echo-edge)"/>
+                        <stop offset="0.5" stop-color="var(--echo-border)"/>
+                    </linearGradient>
+                    <linearGradient id="emblemRing" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="var(--echo-logo-1)"/>
+                        <stop offset="0.25" stop-color="var(--echo-logo-2)"/>
+                        <stop offset="0.6" stop-color="var(--echo-logo-3)"/>
+                        <stop offset="1" stop-color="var(--echo-logo-4)"/>
+                    </linearGradient>
+                    <linearGradient id="emblemBar" x1="0" y1="1" x2="1" y2="0">
+                        <stop offset="0" stop-color="var(--echo-logo-4)"/>
+                        <stop offset="1" stop-color="var(--echo-logo-2)"/>
+                    </linearGradient>
+                </defs>
+                <!-- Emblem aus Logo.svg in den Farben des Designs -->
+                <g id="emblem">
+                    <rect x="4" y="4" width="504" height="504" rx="108" fill="var(--echo-surface)" stroke="url(#emblemEdge)" stroke-width="8"/>
+                    <path fill="url(#emblemRing)" d="M 256 96 C 344.36 96 416 167.64 416 256 C 416 344.36 344.36 416 256 416 C 182.26 416 120.35 365.98 102.32 298 L 164.21 298 C 179.6 331.63 214.95 354 256 354 C 310.12 354 354 310.12 354 256 C 354 201.88 310.12 158 256 158 C 214.95 158 179.6 180.37 164.21 214 L 102.32 214 C 120.35 146.02 182.26 96 256 96 Z"/>
+                    <rect fill="url(#emblemBar)" x="180" y="232" width="130" height="48" rx="24"/>
+                    <circle fill="url(#emblemRing)" cx="120" cy="256" r="24"/>
+                </g>
             </svg>
-            <div class="brand-title">ECHO</div>
-            <div class="brand-badge">{{t:Settings_Badge}}</div>
+            <span class="wordmark">Echo</span>
+            <h1>{{t:Settings_Badge}}</h1>
         </div>
 
-        <div class="search-container">
-            <svg class="search-icon" viewBox="0 0 24 24">
-                <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-            </svg>
-            <input type="text" id="searchSettings" class="search-input" placeholder="{{t:Settings_SearchPlaceholder}}" autocomplete="off">
+        <div class="search" role="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            <input type="search" id="searchSettings" class="field" placeholder="{{t:Settings_SearchPlaceholder}}" aria-label="{{t:Settings_SearchPlaceholder}}" autocomplete="off" spellcheck="false">
         </div>
     </header>
 
-    <!-- Workspace -->
-    <div class="workspace">
-        <!-- Sidebar Navigation -->
-        <aside>
-            <div class="nav-item active" data-target="section-general">
-                <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-                <span>{{t:Settings_NavGeneral}}</span>
+    <div class="layout">
+        <nav class="sections" aria-label="{{t:Settings_NavLabel}}">
+            <button type="button" class="nav-item" data-target="section-general">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+                {{t:Settings_NavGeneral}}
+            </button>
+            <button type="button" class="nav-item" data-target="section-search">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                {{t:Settings_NavSearch}}
+            </button>
+            <button type="button" class="nav-item" data-target="section-appearance">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 18.5c-.39.39-.39 1.02 0 1.41.39.39 1.02.39 1.41 0l.9-.9C8.19 19.9 10.03 20.5 12 20.5c4.97 0 9-4.03 9-9s-4.03-9-9-9zm0 15.5c-3.58 0-6.5-2.92-6.5-6.5S8.42 5.5 12 5.5s6.5 2.92 6.5 6.5-2.92 6.5-6.5 6.5z"/><circle cx="8.5" cy="9.5" r="1.5"/><circle cx="15.5" cy="9.5" r="1.5"/><circle cx="12" cy="14" r="1.5"/></svg>
+                {{t:Settings_NavAppearance}}
+            </button>
+            <button type="button" class="nav-item" data-target="section-privacy">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+                {{t:Settings_NavPrivacy}}
+            </button>
+            <button type="button" class="nav-item" data-target="section-downloads">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+                {{t:Settings_NavDownloads}}
+            </button>
+            <button type="button" class="nav-item" data-target="section-tabs">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h18a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 4v12h18V7H3zm2 2h4v2H5V9zm6 0h4v2h-4V9z"/></svg>
+                {{t:Settings_NavTabs}}
+            </button>
+            <button type="button" class="nav-item" data-target="section-about">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                {{t:Settings_NavAbout}}
+            </button>
+        </nav>
+
+        <main>
+            <div id="searchEmpty">
+                <p id="searchStatus" class="sr-only" role="status"></p>
+                <button type="button" id="btnResetSearch" class="btn" hidden>{{t:Settings_SearchReset}}</button>
             </div>
-            <div class="nav-item" data-target="section-search">
-                <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-                <span>{{t:Settings_NavSearch}}</span>
-            </div>
-            <div class="nav-item" data-target="section-appearance">
-                <svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 18.5c-.39.39-.39 1.02 0 1.41.39.39 1.02.39 1.41 0l.9-.9C8.19 19.9 10.03 20.5 12 20.5c4.97 0 9-4.03 9-9s-4.03-9-9-9zm0 15.5c-3.58 0-6.5-2.92-6.5-6.5S8.42 5.5 12 5.5s6.5 2.92 6.5 6.5-2.92 6.5-6.5 6.5z"/><circle cx="8.5" cy="9.5" r="1.5"/><circle cx="15.5" cy="9.5" r="1.5"/><circle cx="12" cy="14" r="1.5"/></svg>
-                <span>{{t:Settings_NavAppearance}}</span>
-            </div>
-            <div class="nav-item" data-target="section-privacy">
-                <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
-                <span>{{t:Settings_NavPrivacy}}</span>
-            </div>
-            <div class="nav-item" data-target="section-downloads">
-                <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
-                <span>{{t:Settings_NavDownloads}}</span>
-            </div>
-            <div class="nav-item" data-target="section-tabs">
-                <svg viewBox="0 0 24 24"><path d="M3 3h18a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 4v12h18V7H3zm2 2h4v2H5V9zm6 0h4v2h-4V9z"/></svg>
-                <span>{{t:Settings_NavTabs}}</span>
-            </div>
-            <div class="nav-item" data-target="section-about">
-                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-                <span>{{t:Settings_NavAbout}}</span>
-            </div>
-        </aside>
 
-        <!-- Main Content -->
-        <main id="mainContent">
-            <div class="content-wrapper">
+            <section id="section-general" aria-labelledby="general-title">
+                <h2 id="general-title" tabindex="-1">{{t:Settings_GeneralTitle}}</h2>
 
-                <!-- 1. ALLGEMEIN -->
-                <section id="section-general">
-                    <div class="section-header">
-                        <h2 class="section-title">{{t:Settings_GeneralTitle}}</h2>
+                <div class="card">
+                    <div>
+                        <h3 id="startup-title">{{t:Settings_OnStartup}}</h3>
+                        <p class="row-desc" id="startup-desc">{{t:Settings_OnStartupDesc}}</p>
                     </div>
+                    <div class="choices" role="radiogroup" aria-labelledby="startup-title" aria-describedby="startup-desc" data-toast="{{t:Settings_ToastStartup}}">
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="startup-startpage" name="StartupBehavior" value="startpage" aria-labelledby="startup-startpage-title" aria-describedby="startup-startpage-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="startup-startpage-title">{{t:Settings_StartupStartpage}}</span>
+                                <span class="row-desc" id="startup-startpage-desc">{{t:Settings_StartupStartpageDesc}}</span>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="startup-restore_session" name="StartupBehavior" value="restore_session" aria-labelledby="startup-restore_session-title" aria-describedby="startup-restore_session-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="startup-restore_session-title">{{t:Settings_StartupRestore}}</span>
+                                <span class="row-desc" id="startup-restore_session-desc">{{t:Settings_StartupRestoreDesc}}</span>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="startup-custom_url" name="StartupBehavior" value="custom_url" aria-labelledby="startup-custom_url-title" aria-describedby="startup-custom_url-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="startup-custom_url-title">{{t:Settings_StartupCustom}}</span>
+                                <span class="row-desc" id="startup-custom_url-desc">{{t:Settings_StartupCustomDesc}}</span>
+                            </span>
+                        </label>
+                    </div>
+                    <div id="customUrlRow" class="stack" hidden>
+                        <label class="row-title" for="txtCustomUrl">{{t:Bookmark_Url}}</label>
+                        <input type="text" id="txtCustomUrl" name="CustomStartupUrl" class="field" data-toast="{{t:Settings_ToastStartUrl}}" inputmode="url" placeholder="https://example.com" autocomplete="off" spellcheck="false" aria-describedby="txtCustomUrl-error">
+                        <p id="txtCustomUrl-error" class="field-error" role="alert"></p>
+                    </div>
+                </div>
 
-                    <div class="settings-card">
-                        <div class="row-title">{{t:Settings_OnStartup}}</div>
-                        <div class="row-desc">{{t:Settings_OnStartupDesc}}</div>
-
-                        <div class="radio-group" id="startupGroup">
-                            <div class="radio-option" data-val="startpage">
-                                <div class="custom-radio"></div>
-                                <div>
-                                    <div class="row-title">{{t:Settings_StartupStartpage}}</div>
-                                    <div class="row-desc">{{t:Settings_StartupStartpageDesc}}</div>
-                                </div>
-                            </div>
-                            <div class="radio-option" data-val="restore_session">
-                                <div class="custom-radio"></div>
-                                <div>
-                                    <div class="row-title">{{t:Settings_StartupRestore}}</div>
-                                    <div class="row-desc">{{t:Settings_StartupRestoreDesc}}</div>
-                                </div>
-                            </div>
-                            <div class="radio-option" data-val="custom_url">
-                                <div class="custom-radio"></div>
-                                <div style="flex: 1;">
-                                    <div class="row-title">{{t:Settings_StartupCustom}}</div>
-                                    <div class="row-desc">{{t:Settings_StartupCustomDesc}}</div>
-                                    <input type="text" id="txtCustomUrl" class="input-text" style="width: 100%; margin-top: 8px; display: none;" placeholder="https://example.com">
-                                </div>
-                            </div>
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkShowHomeButton">{{t:Settings_ShowHomeButton}}</label>
+                            <span class="row-desc" id="chkShowHomeButton-desc">{{t:Settings_ShowHomeButtonDesc}}</span>
                         </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkShowHomeButton" name="ShowHomeButton" data-toast="{{t:Settings_ToastHomeButton}}" aria-describedby="chkShowHomeButton-desc"><span></span></span>
                     </div>
-
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_ShowHomeButton}}</div>
-                                <div class="row-desc">{{t:Settings_ShowHomeButtonDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkShowHomeButton">
-                                <span class="toggle-slider"></span>
-                            </label>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkIsStartpageFavoritesVisible">{{t:Settings_StartpageTiles}}</label>
+                            <span class="row-desc" id="chkIsStartpageFavoritesVisible-desc">{{t:Settings_StartpageTilesDesc}}</span>
                         </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_StartpageTiles}}</div>
-                                <div class="row-desc">{{t:Settings_StartpageTilesDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkStartpageFavorites">
-                                <span class="toggle-slider"></span>
-                            </label>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkIsStartpageFavoritesVisible" name="IsStartpageFavoritesVisible" data-toast="{{t:Settings_ToastStartpageShortcuts}}" aria-describedby="chkIsStartpageFavoritesVisible-desc"><span></span></span>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="selLanguage">{{t:Settings_Language}}</label>
+                            <span class="row-desc" id="selLanguage-desc">{{t:Settings_LanguageDesc}}</span>
                         </div>
+                        <select id="selLanguage" name="Language" class="field" data-toast="{{t:Settings_ToastLanguage}}" aria-describedby="selLanguage-desc">
+                            <option value="de" lang="de">Deutsch</option>
+                            <option value="en" lang="en">English</option>
+                            <option value="fr" lang="fr">Français</option>
+                            <option value="es" lang="es">Español</option>
+                        </select>
                     </div>
+                </div>
 
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_Language}}</div>
-                                <div class="row-desc">{{t:Settings_LanguageDesc}}</div>
-                            </div>
-                            <select id="selLanguage" class="select-dropdown" style="background: var(--echo-omnibox); color: var(--text-primary); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 6px; font-size: 13px; outline: none; cursor: pointer;">
-                                <option value="de">🇩🇪 Deutsch</option>
-                                <option value="en">🇬🇧 English</option>
-                                <option value="fr">🇫🇷 Français</option>
-                                <option value="es">🇪🇸 Español</option>
-                            </select>
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-title" id="defaultBrowserTitle">{{t:Settings_DefaultBrowser}}</span>
+                            <span class="row-desc" id="defaultBrowserDesc">##DEFAULT_BROWSER_STATUS##</span>
                         </div>
+                        <button type="button" id="btnMakeDefault" class="btn btn-primary" aria-describedby="defaultBrowserTitle defaultBrowserDesc" ##DEFAULT_BROWSER_HIDDEN##>{{t:Settings_MakeDefault}}</button>
                     </div>
+                </div>
 
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_DefaultBrowser}}</div>
-                                <div class="row-desc" id="lblDefaultBrowser">##DEFAULT_BROWSER_STATUS##</div>
-                            </div>
-                            <button id="btnMakeDefault" class="btn btn-primary" style="##DEFAULT_BROWSER_BUTTON_STYLE##">{{t:Settings_MakeDefault}}</button>
+                <div class="card" role="group" aria-labelledby="bookmarks-title" aria-describedby="bookmarks-desc">
+                    <div>
+                        <h3 id="bookmarks-title">{{t:Settings_ImportBookmarks}}</h3>
+                        <p class="row-desc" id="bookmarks-desc">{{t:Settings_ImportBookmarksDesc}}</p>
+                    </div>
+                    <div class="actions">
+                        <button type="button" class="btn" data-source="chrome">{{t:Settings_ImportChrome}}</button>
+                        <button type="button" class="btn" data-source="edge">{{t:Settings_ImportEdge}}</button>
+                        <button type="button" class="btn" data-source="brave">{{t:Settings_ImportBrave}}</button>
+                        <button type="button" class="btn" data-source="html">{{t:Settings_ImportHtml}}</button>
+                        <button type="button" id="btnExportBookmarks" class="btn">{{t:Settings_ExportHtml}}</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="section-search" aria-labelledby="search-title">
+                <h2 id="search-title" tabindex="-1">{{t:Settings_NavSearch}}</h2>
+
+                <div class="card">
+                    <div>
+                        <h3 id="engine-title">{{t:Settings_DefaultSearch}}</h3>
+                        <p class="row-desc" id="engine-desc">{{t:Settings_DefaultSearchDesc}}</p>
+                    </div>
+                    <div class="choices" role="radiogroup" aria-labelledby="engine-title" aria-describedby="engine-desc" data-toast="{{t:Settings_ToastSearchEngine}}">
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="engine-duckduckgo" name="SearchEngine" value="duckduckgo" aria-labelledby="engine-duckduckgo-title" aria-describedby="engine-duckduckgo-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="engine-duckduckgo-title">DuckDuckGo</span>
+                                <span class="row-desc" id="engine-duckduckgo-desc">{{t:Settings_EngineDuckDuckGo}}</span>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="engine-google" name="SearchEngine" value="google" aria-labelledby="engine-google-title" aria-describedby="engine-google-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="engine-google-title">Google</span>
+                                <span class="row-desc" id="engine-google-desc">{{t:Settings_EngineGoogle}}</span>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="engine-bing" name="SearchEngine" value="bing" aria-labelledby="engine-bing-title" aria-describedby="engine-bing-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="engine-bing-title">Bing</span>
+                                <span class="row-desc" id="engine-bing-desc">{{t:Settings_EngineBing}}</span>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="engine-ecosia" name="SearchEngine" value="ecosia" aria-labelledby="engine-ecosia-title" aria-describedby="engine-ecosia-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="engine-ecosia-title">Ecosia</span>
+                                <span class="row-desc" id="engine-ecosia-desc">{{t:Settings_EngineEcosia}}</span>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="engine-brave" name="SearchEngine" value="brave" aria-labelledby="engine-brave-title" aria-describedby="engine-brave-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="engine-brave-title">Brave Search</span>
+                                <span class="row-desc" id="engine-brave-desc">{{t:Settings_EngineBrave}}</span>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="engine-startpage" name="SearchEngine" value="startpage" aria-labelledby="engine-startpage-title" aria-describedby="engine-startpage-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="engine-startpage-title">Startpage</span>
+                                <span class="row-desc" id="engine-startpage-desc">{{t:Settings_EngineStartpage}}</span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkEnableSearchSuggestions">{{t:Settings_SearchSuggestions}}</label>
+                            <span class="row-desc" id="chkEnableSearchSuggestions-desc">{{t:Settings_SearchSuggestionsDesc}}</span>
                         </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkEnableSearchSuggestions" name="EnableSearchSuggestions" data-toast="{{t:Settings_ToastSuggestions}}" aria-describedby="chkEnableSearchSuggestions-desc"><span></span></span>
                     </div>
+                </div>
+            </section>
 
-                    <div class="settings-card">
-                        <div class="row-title">{{t:Settings_ImportBookmarks}}</div>
-                        <div class="row-desc" style="margin-bottom: 12px;">{{t:Settings_ImportBookmarksDesc}}</div>
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            <button class="btn btn-import" data-source="chrome">{{t:Settings_ImportChrome}}</button>
-                            <button class="btn btn-import" data-source="edge">{{t:Settings_ImportEdge}}</button>
-                            <button class="btn btn-import" data-source="brave">{{t:Settings_ImportBrave}}</button>
-                            <button class="btn btn-import" data-source="html">{{t:Settings_ImportHtml}}</button>
-                            <button id="btnExportBookmarks" class="btn">{{t:Settings_ExportHtml}}</button>
+            <section id="section-appearance" aria-labelledby="appearance-title">
+                <h2 id="appearance-title" tabindex="-1">{{t:Settings_AppearanceTitle}}</h2>
+
+                <div class="card">
+                    <div>
+                        <h3 id="theme-title">{{t:Settings_ThemePreset}}</h3>
+                        <p class="row-desc" id="theme-desc">{{t:Settings_ThemePresetDesc}}</p>
+                    </div>
+                    <div class="choices" role="radiogroup" aria-labelledby="theme-title" aria-describedby="theme-desc" data-toast="{{t:Settings_ToastTheme}}">
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="theme-System" name="ThemePreset" value="System" aria-labelledby="theme-System-title" aria-describedby="theme-System-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="theme-System-title">{{t:Settings_ThemeSystem}}</span>
+                                <span class="row-desc" id="theme-System-desc">{{t:Settings_ThemeSystemDesc}}</span>
+                            </span>
+                            <span class="theme-dot" data-preset="System"></span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="theme-SilverAnthracite" name="ThemePreset" value="SilverAnthracite" aria-labelledby="theme-SilverAnthracite-title" aria-describedby="theme-SilverAnthracite-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="theme-SilverAnthracite-title">{{t:Settings_ThemeSilver}}</span>
+                                <span class="row-desc" id="theme-SilverAnthracite-desc">{{t:Settings_ThemeSilverDesc}}</span>
+                            </span>
+                            <span class="theme-dot" data-preset="SilverAnthracite"></span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="theme-MidnightOled" name="ThemePreset" value="MidnightOled" aria-labelledby="theme-MidnightOled-title" aria-describedby="theme-MidnightOled-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="theme-MidnightOled-title">Midnight OLED</span>
+                                <span class="row-desc" id="theme-MidnightOled-desc">{{t:Settings_ThemeMidnightDesc}}</span>
+                            </span>
+                            <span class="theme-dot" data-preset="MidnightOled"></span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="theme-TitaniumLight" name="ThemePreset" value="TitaniumLight" aria-labelledby="theme-TitaniumLight-title" aria-describedby="theme-TitaniumLight-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="theme-TitaniumLight-title">Titanium Light</span>
+                                <span class="row-desc" id="theme-TitaniumLight-desc">{{t:Settings_ThemeTitaniumDesc}}</span>
+                            </span>
+                            <span class="theme-dot" data-preset="TitaniumLight"></span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="theme-CobaltSlate" name="ThemePreset" value="CobaltSlate" aria-labelledby="theme-CobaltSlate-title" aria-describedby="theme-CobaltSlate-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="theme-CobaltSlate-title">Cobalt Slate</span>
+                                <span class="row-desc" id="theme-CobaltSlate-desc">{{t:Settings_ThemeCobaltDesc}}</span>
+                            </span>
+                            <span class="theme-dot" data-preset="CobaltSlate"></span>
+                        </label>
+                    </div>
+                    <p class="row-desc">{{t:Settings_AccessibilityHint}}</p>
+                </div>
+
+                <div class="card">
+                    <div>
+                        <h3 id="accent-title">{{t:Settings_AccentColor}}</h3>
+                        <p class="row-desc" id="accent-desc">{{t:Settings_AccentColorDesc}}</p>
+                    </div>
+                    <div class="swatches" role="radiogroup" aria-labelledby="accent-title" aria-describedby="accent-desc" data-toast="{{t:Settings_ToastAccent}}">
+                        <label class="swatch" title="{{t:Color_Silver}}"><input type="radio" class="sr-only" name="AccentColor" value="#C4C7CC" aria-label="{{t:Color_Silver}}"><span class="swatch-color" style="--swatch: #C4C7CC"></span></label>
+                        <label class="swatch" title="{{t:Color_IceBlue}}"><input type="radio" class="sr-only" name="AccentColor" value="#38BDF8" aria-label="{{t:Color_IceBlue}}"><span class="swatch-color" style="--swatch: #38BDF8"></span></label>
+                        <label class="swatch" title="{{t:Color_Emerald}}"><input type="radio" class="sr-only" name="AccentColor" value="#34D399" aria-label="{{t:Color_Emerald}}"><span class="swatch-color" style="--swatch: #34D399"></span></label>
+                        <label class="swatch" title="{{t:Color_Amber}}"><input type="radio" class="sr-only" name="AccentColor" value="#F59E0B" aria-label="{{t:Color_Amber}}"><span class="swatch-color" style="--swatch: #F59E0B"></span></label>
+                        <label class="swatch" title="{{t:Color_Ruby}}"><input type="radio" class="sr-only" name="AccentColor" value="#F43F5E" aria-label="{{t:Color_Ruby}}"><span class="swatch-color" style="--swatch: #F43F5E"></span></label>
+                        <label class="swatch" title="{{t:Color_Amethyst}}"><input type="radio" class="sr-only" name="AccentColor" value="#A855F7" aria-label="{{t:Color_Amethyst}}"><span class="swatch-color" style="--swatch: #A855F7"></span></label>
+                    </div>
+                    <form id="accentForm" class="stack" novalidate>
+                        <label class="row-title" for="txtCustomAccent">{{t:Settings_CustomAccent}}</label>
+                        <div class="actions">
+                            <input type="text" id="txtCustomAccent" class="field" maxlength="7" placeholder="#38BDF8" autocomplete="off" spellcheck="false" aria-describedby="txtCustomAccent-error txtCustomAccent-desc">
+                            <button type="submit" class="btn" aria-describedby="accent-title">{{t:Settings_Apply}}</button>
                         </div>
-                    </div>
-                </section>
+                        <p id="txtCustomAccent-error" class="field-error" role="alert"></p>
+                        <p id="txtCustomAccent-desc" class="row-desc">{{t:Settings_CustomAccentHint}}</p>
+                    </form>
+                </div>
 
-                <!-- 2. SUCHMASCHINE -->
-                <section id="section-search">
-                    <div class="section-header">
-                        <h2 class="section-title">{{t:Settings_NavSearch}}</h2>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="row-title">{{t:Settings_DefaultSearch}}</div>
-                        <div class="row-desc">{{t:Settings_DefaultSearchDesc}}</div>
-
-                        <div class="engine-grid" id="engineGrid">
-                            <div class="engine-card" data-engine="duckduckgo">
-                                <div class="engine-card-header">
-                                    <div class="engine-name">DuckDuckGo</div>
-                                    <span class="badge-active">{{t:Settings_Active}}</span>
-                                </div>
-                                <div class="engine-desc">{{t:Settings_EngineDuckDuckGo}}</div>
-                            </div>
-                            <div class="engine-card" data-engine="google">
-                                <div class="engine-card-header">
-                                    <div class="engine-name">Google</div>
-                                    <span class="badge-active">{{t:Settings_Active}}</span>
-                                </div>
-                                <div class="engine-desc">{{t:Settings_EngineGoogle}}</div>
-                            </div>
-                            <div class="engine-card" data-engine="bing">
-                                <div class="engine-card-header">
-                                    <div class="engine-name">Bing</div>
-                                    <span class="badge-active">{{t:Settings_Active}}</span>
-                                </div>
-                                <div class="engine-desc">{{t:Settings_EngineBing}}</div>
-                            </div>
-                            <div class="engine-card" data-engine="ecosia">
-                                <div class="engine-card-header">
-                                    <div class="engine-name">Ecosia</div>
-                                    <span class="badge-active">{{t:Settings_Active}}</span>
-                                </div>
-                                <div class="engine-desc">{{t:Settings_EngineEcosia}}</div>
-                            </div>
-                            <div class="engine-card" data-engine="brave">
-                                <div class="engine-card-header">
-                                    <div class="engine-name">Brave Search</div>
-                                    <span class="badge-active">{{t:Settings_Active}}</span>
-                                </div>
-                                <div class="engine-desc">{{t:Settings_EngineBrave}}</div>
-                            </div>
-                            <div class="engine-card" data-engine="startpage">
-                                <div class="engine-card-header">
-                                    <div class="engine-name">Startpage</div>
-                                    <span class="badge-active">{{t:Settings_Active}}</span>
-                                </div>
-                                <div class="engine-desc">{{t:Settings_EngineStartpage}}</div>
-                            </div>
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-title" id="backgroundTitle">{{t:Settings_StartBackground}}</span>
+                            <span class="row-desc" id="backgroundDesc">##START_BACKGROUND_STATUS##</span>
                         </div>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_SearchSuggestions}}</div>
-                                <div class="row-desc">{{t:Settings_SearchSuggestionsDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkSearchSuggestions">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 3. ERSCHEINUNGSBILD -->
-                <section id="section-appearance">
-                    <div class="section-header">
-                        <h2 class="section-title">{{t:Settings_AppearanceTitle}}</h2>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="row-title">{{t:Settings_ThemePreset}}</div>
-                        <div class="row-desc">{{t:Settings_ThemePresetDesc}}</div>
-
-                        <div class="theme-grid" id="themeGrid">
-                            <div class="theme-card" data-preset="System">
-                                <div class="theme-preview-dot" style="background: linear-gradient(135deg, #1C1D21 50%, #F4F6F9 50%); border-color: #8A8F99;"></div>
-                                <div>
-                                    <div class="row-title">{{t:Settings_ThemeSystem}}</div>
-                                    <div class="row-desc">{{t:Settings_ThemeSystemDesc}}</div>
-                                </div>
-                            </div>
-                            <div class="theme-card" data-preset="SilverAnthracite">
-                                <div class="theme-preview-dot" style="background: #1C1D21; border-color: #C4C7CC;"></div>
-                                <div>
-                                    <div class="row-title">{{t:Settings_ThemeSilver}}</div>
-                                    <div class="row-desc">{{t:Settings_ThemeSilverDesc}}</div>
-                                </div>
-                            </div>
-                            <div class="theme-card" data-preset="MidnightOled">
-                                <div class="theme-preview-dot" style="background: #07080A; border-color: #FFFFFF;"></div>
-                                <div>
-                                    <div class="row-title">Midnight OLED</div>
-                                    <div class="row-desc">{{t:Settings_ThemeMidnightDesc}}</div>
-                                </div>
-                            </div>
-                            <div class="theme-card" data-preset="TitaniumLight">
-                                <div class="theme-preview-dot" style="background: #F4F6F9; border-color: #8A8F99;"></div>
-                                <div>
-                                    <div class="row-title">Titanium Light</div>
-                                    <div class="row-desc">{{t:Settings_ThemeTitaniumDesc}}</div>
-                                </div>
-                            </div>
-                            <div class="theme-card" data-preset="CobaltSlate">
-                                <div class="theme-preview-dot" style="background: #111827; border-color: #60A5FA;"></div>
-                                <div>
-                                    <div class="row-title">Cobalt Slate</div>
-                                    <div class="row-desc">{{t:Settings_ThemeCobaltDesc}}</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="row-title">{{t:Settings_AccentColor}}</div>
-                        <div class="row-desc">{{t:Settings_AccentColorDesc}}</div>
-
-                        <div class="accent-palette" id="accentPalette">
-                            <div class="color-swatch" style="background: #C4C7CC;" data-color="#C4C7CC" title="{{t:Color_Silver}}"></div>
-                            <div class="color-swatch" style="background: #38BDF8;" data-color="#38BDF8" title="{{t:Color_IceBlue}}"></div>
-                            <div class="color-swatch" style="background: #34D399;" data-color="#34D399" title="{{t:Color_Emerald}}"></div>
-                            <div class="color-swatch" style="background: #F59E0B;" data-color="#F59E0B" title="{{t:Color_Amber}}"></div>
-                            <div class="color-swatch" style="background: #F43F5E;" data-color="#F43F5E" title="{{t:Color_Ruby}}"></div>
-                            <div class="color-swatch" style="background: #A855F7;" data-color="#A855F7" title="{{t:Color_Amethyst}}"></div>
-                            <div style="display: flex; align-items: center; gap: 8px; margin-left: 12px;">
-                                <input type="text" id="txtCustomAccent" class="input-text" style="width: 90px; text-transform: uppercase;" maxlength="7" placeholder="#HEX">
-                                <button id="btnApplyAccent" class="btn">{{t:Settings_Apply}}</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_StartBackground}}</div>
-                                <div class="row-desc" id="lblStartBackground">##START_BACKGROUND_STATUS##</div>
-                            </div>
-                            <div style="display: flex; gap: 8px;">
-                                <button id="btnChooseBackground" class="btn btn-primary">{{t:Settings_ChooseImage}}</button>
-                                <button id="btnClearBackground" class="btn">{{t:Settings_RemoveImage}}</button>
-                            </div>
+                        <div class="actions">
+                            <button type="button" id="btnChooseBackground" class="btn" aria-describedby="backgroundTitle backgroundDesc">{{t:Settings_ChooseImage}}</button>
+                            <button type="button" id="btnClearBackground" class="btn" aria-describedby="backgroundTitle backgroundDesc">{{t:Settings_RemoveImage}}</button>
                         </div>
                     </div>
+                </div>
 
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_ShowBookmarksBar}}</div>
-                                <div class="row-desc">{{t:Settings_ShowBookmarksBarDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkBookmarksBar">
-                                <span class="toggle-slider"></span>
-                            </label>
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkIsBookmarksBarVisible">{{t:Settings_ShowBookmarksBar}}</label>
+                            <span class="row-desc" id="chkIsBookmarksBarVisible-desc">{{t:Settings_ShowBookmarksBarDesc}}</span>
                         </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_ShowSidebar}}</div>
-                                <div class="row-desc">{{t:Settings_ShowSidebarDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkSidebar">
-                                <span class="toggle-slider"></span>
-                            </label>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkIsBookmarksBarVisible" name="IsBookmarksBarVisible" data-toast="{{t:Settings_ToastBookmarksBar}}" aria-describedby="chkIsBookmarksBarVisible-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkIsSidebarVisible">{{t:Settings_ShowSidebar}}</label>
+                            <span class="row-desc" id="chkIsSidebarVisible-desc">{{t:Settings_ShowSidebarDesc}}</span>
                         </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_Mica}}</div>
-                                <div class="row-desc">{{t:Settings_MicaDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkUseMica">
-                                <span class="toggle-slider"></span>
-                            </label>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkIsSidebarVisible" name="IsSidebarVisible" data-toast="{{t:Settings_ToastSidebar}}" aria-describedby="chkIsSidebarVisible-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkUseMica">{{t:Settings_Mica}}</label>
+                            <span class="row-desc" id="chkUseMica-desc">{{t:Settings_MicaDesc}}</span>
                         </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_DefaultZoom}}</div>
-                                <div class="row-desc">{{t:Settings_DefaultZoomDesc}}</div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkUseMica" name="UseMica" aria-describedby="chkUseMica-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="selZoom">{{t:Settings_DefaultZoom}}</label>
+                            <span class="row-desc" id="selZoom-desc">{{t:Settings_DefaultZoomDesc}}</span>
+                        </div>
+                        <select id="selZoom" name="DefaultZoomPercent" class="field" data-toast="{{t:Settings_ToastZoom}}" aria-describedby="selZoom-desc">
+                            <option value="75">75%</option>
+                            <option value="90">90%</option>
+                            <option value="100">{{t:Settings_Zoom100}}</option>
+                            <option value="110">110%</option>
+                            <option value="125">125%</option>
+                            <option value="150">150%</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="card" role="group" aria-labelledby="toolbar-title" aria-describedby="toolbar-desc" data-toast="{{t:Settings_ToastToolbar}}">
+                    <div>
+                        <h3 id="toolbar-title">{{t:Settings_ToolbarTitle}}</h3>
+                        <p class="row-desc" id="toolbar-desc">{{t:Settings_ToolbarDesc}}</p>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkShowSidebarButton">{{t:Settings_BtnSidebar}}</label>
+                            <span class="row-desc" id="chkShowSidebarButton-desc">{{t:Settings_BtnSidebarDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkShowSidebarButton" name="ShowSidebarButton" aria-describedby="chkShowSidebarButton-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkShowBackButton">{{t:Settings_BtnBack}}</label>
+                            <span class="row-desc" id="chkShowBackButton-desc">{{t:Settings_BtnBackDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkShowBackButton" name="ShowBackButton" aria-describedby="chkShowBackButton-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkShowForwardButton">{{t:Settings_BtnForward}}</label>
+                            <span class="row-desc" id="chkShowForwardButton-desc">{{t:Settings_BtnForwardDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkShowForwardButton" name="ShowForwardButton" aria-describedby="chkShowForwardButton-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkShowReloadButton">{{t:Settings_BtnReload}}</label>
+                            <span class="row-desc" id="chkShowReloadButton-desc">{{t:Settings_BtnReloadDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkShowReloadButton" name="ShowReloadButton" aria-describedby="chkShowReloadButton-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkShowSearchEngineSelector">{{t:Settings_BtnSearchEngine}}</label>
+                            <span class="row-desc" id="chkShowSearchEngineSelector-desc">{{t:Settings_BtnSearchEngineDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkShowSearchEngineSelector" name="ShowSearchEngineSelector" aria-describedby="chkShowSearchEngineSelector-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkShowSplitViewButton">{{t:Settings_BtnSplitView}}</label>
+                            <span class="row-desc" id="chkShowSplitViewButton-desc">{{t:Settings_BtnSplitViewDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkShowSplitViewButton" name="ShowSplitViewButton" aria-describedby="chkShowSplitViewButton-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkShowExtensionsButton">{{t:Settings_BtnExtensions}}</label>
+                            <span class="row-desc" id="chkShowExtensionsButton-desc">{{t:Settings_BtnExtensionsDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkShowExtensionsButton" name="ShowExtensionsButton" aria-describedby="chkShowExtensionsButton-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkShowDownloadsButton">{{t:Settings_BtnDownloads}}</label>
+                            <span class="row-desc" id="chkShowDownloadsButton-desc">{{t:Settings_BtnDownloadsDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkShowDownloadsButton" name="ShowDownloadsButton" aria-describedby="chkShowDownloadsButton-desc"><span></span></span>
+                    </div>
+                </div>
+            </section>
+
+            <section id="section-privacy" aria-labelledby="privacy-title">
+                <h2 id="privacy-title" tabindex="-1">{{t:Settings_NavPrivacy}}</h2>
+
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkIsAdBlockerEnabled">{{t:Settings_AdBlocker}}</label>
+                            <span class="row-desc" id="chkIsAdBlockerEnabled-desc">{{t:Settings_AdBlockerDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkIsAdBlockerEnabled" name="IsAdBlockerEnabled" data-toast="{{t:Settings_ToastAdBlocker}}" aria-describedby="chkIsAdBlockerEnabled-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-title" id="filterTitle">{{t:Settings_UpdateFilterRules}}</span>
+                            <span class="row-desc" id="filterDesc">{{t:Settings_UpdateFilterRulesDesc}}</span>
+                            <p id="filterError" class="field-error"></p>
+                        </div>
+                        <button type="button" id="btnUpdateAdBlockFilter" class="btn" aria-describedby="filterTitle filterDesc">{{t:Shield_UpdateFilters}}</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div>
+                        <h3 id="level-title">{{t:Settings_TrackingProtection}}</h3>
+                        <p class="row-desc" id="level-desc">{{t:Settings_TrackingProtectionDesc}}</p>
+                    </div>
+                    <div class="choices" role="radiogroup" aria-labelledby="level-title" aria-describedby="level-desc" data-toast="{{t:Settings_ToastShieldLevel}}">
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="level-balanced" name="TrackingPreventionLevel" value="balanced" aria-labelledby="level-balanced-title" aria-describedby="level-balanced-badge level-balanced-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="choice-head"><span class="row-title" id="level-balanced-title">{{t:Settings_LevelBalanced}}</span><span class="badge" id="level-balanced-badge">{{t:Settings_Recommended}}</span></span>
+                                <span class="row-desc" id="level-balanced-desc">{{t:Settings_LevelBalancedDesc}}</span>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="level-strict" name="TrackingPreventionLevel" value="strict" aria-labelledby="level-strict-title" aria-describedby="level-strict-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="level-strict-title">{{t:Settings_LevelStrict}}</span>
+                                <span class="row-desc" id="level-strict-desc">{{t:Settings_LevelStrictDesc}}</span>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" class="sr-only" id="level-none" name="TrackingPreventionLevel" value="none" aria-labelledby="level-none-title" aria-describedby="level-none-desc">
+                            <span class="choice-mark"></span>
+                            <span class="choice-text">
+                                <span class="row-title" id="level-none-title">{{t:Settings_LevelNone}}</span>
+                                <span class="row-desc" id="level-none-desc">{{t:Settings_LevelNoneDesc}}</span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkBlockPopups">{{t:Settings_PopupBlocker}}</label>
+                            <span class="row-desc" id="chkBlockPopups-desc">{{t:Settings_PopupBlockerDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkBlockPopups" name="BlockPopups" data-toast="{{t:Settings_ToastPopups}}" aria-describedby="chkBlockPopups-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkEnableJavaScript">{{t:Shield_JavaScript}}</label>
+                            <span class="row-desc" id="chkEnableJavaScript-desc">{{t:Settings_JavaScriptDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkEnableJavaScript" name="EnableJavaScript" data-toast="{{t:Settings_ToastJavaScript}}" aria-describedby="chkEnableJavaScript-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkSendDoNotTrack">{{t:Settings_DoNotTrack}}</label>
+                            <span class="row-desc" id="chkSendDoNotTrack-desc">{{t:Settings_DoNotTrackDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkSendDoNotTrack" name="SendDoNotTrack" data-toast="{{t:Settings_ToastDnt}}" aria-describedby="chkSendDoNotTrack-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkAllowExtensionsInIncognito">{{t:Settings_ExtensionsInIncognito}}</label>
+                            <span class="row-desc" id="chkAllowExtensionsInIncognito-desc">{{t:Settings_ExtensionsInIncognitoDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkAllowExtensionsInIncognito" name="AllowExtensionsInIncognito" data-toast="{{t:Settings_ToastExtensionsInIncognito}}" aria-describedby="chkAllowExtensionsInIncognito-desc"><span></span></span>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkSavePasswords">{{t:Settings_SavePasswords}}</label>
+                            <span class="row-desc" id="chkSavePasswords-desc">{{t:Settings_SavePasswordsDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkSavePasswords" name="SavePasswords" aria-describedby="chkSavePasswords-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkAutofillForms">{{t:Settings_Autofill}}</label>
+                            <span class="row-desc" id="chkAutofillForms-desc">{{t:Settings_AutofillDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkAutofillForms" name="AutofillForms" aria-describedby="chkAutofillForms-desc"><span></span></span>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-title" id="clearTitle">{{t:Settings_ClearData}}</span>
+                            <span class="row-desc" id="clearDesc">{{t:Settings_ClearDataDesc}}</span>
+                            <p id="clearError" class="field-error"></p>
+                        </div>
+                        <button type="button" class="btn" data-dialog="clearDialog" aria-describedby="clearTitle clearDesc">{{t:Settings_ClearDataButton}}</button>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkClearDataOnExit">{{t:Settings_ClearOnExit}}</label>
+                            <span class="row-desc" id="chkClearDataOnExit-desc">{{t:Settings_ClearOnExitDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkClearDataOnExit" name="ClearDataOnExit" aria-describedby="chkClearDataOnExit-desc"><span></span></span>
+                    </div>
+                </div>
+            </section>
+
+            <section id="section-downloads" aria-labelledby="downloads-title">
+                <h2 id="downloads-title" tabindex="-1">{{t:Settings_NavDownloads}}</h2>
+
+                <div class="card">
+                    <div>
+                        <h3 id="path-title">{{t:Settings_DownloadLocation}}</h3>
+                        <p class="row-desc" id="path-desc">{{t:Settings_DownloadLocationDesc}}</p>
+                    </div>
+                    <div class="actions">
+                        <input type="text" id="txtDownloadPath" name="DownloadPath" class="field path" readonly aria-labelledby="path-title" aria-describedby="path-desc">
+                        <button type="button" id="btnChangeDownloadPath" class="btn" aria-describedby="path-title">{{t:Settings_Change}}</button>
+                        <button type="button" id="btnOpenDownloadFolder" class="btn" aria-describedby="path-title">{{t:Downloads_OpenFolder}}</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkAskDownloadLocation">{{t:Settings_AskDownloadLocation}}</label>
+                            <span class="row-desc" id="chkAskDownloadLocation-desc">{{t:Settings_AskDownloadLocationDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkAskDownloadLocation" name="AskDownloadLocation" data-toast="{{t:Settings_ToastDownloadOption}}" aria-describedby="chkAskDownloadLocation-desc"><span></span></span>
+                    </div>
+                </div>
+            </section>
+
+            <section id="section-tabs" aria-labelledby="tabs-title">
+                <h2 id="tabs-title" tabindex="-1">{{t:Settings_NavTabs}}</h2>
+
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkOpenNewTabInBackground">{{t:Settings_OpenTabsInBackground}}</label>
+                            <span class="row-desc" id="chkOpenNewTabInBackground-desc">{{t:Settings_OpenTabsInBackgroundDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkOpenNewTabInBackground" name="OpenNewTabInBackground" data-toast="{{t:Settings_ToastTabBehavior}}" aria-describedby="chkOpenNewTabInBackground-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkWarnOnClosingMultipleTabs">{{t:Settings_WarnCloseTabs}}</label>
+                            <span class="row-desc" id="chkWarnOnClosingMultipleTabs-desc">{{t:Settings_WarnCloseTabsDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkWarnOnClosingMultipleTabs" name="WarnOnClosingMultipleTabs" data-toast="{{t:Settings_ToastWarning}}" aria-describedby="chkWarnOnClosingMultipleTabs-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkVerticalTabs">{{t:Settings_VerticalTabs}}</label>
+                            <span class="row-desc" id="chkVerticalTabs-desc">{{t:Settings_VerticalTabsDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkVerticalTabs" name="VerticalTabs" aria-describedby="chkVerticalTabs-desc"><span></span></span>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="selTabSleep">{{t:Settings_TabSleep}}</label>
+                            <span class="row-desc" id="selTabSleep-desc">{{t:Settings_TabSleepDesc}}</span>
+                        </div>
+                        <select id="selTabSleep" name="TabSleepMinutes" class="field" aria-describedby="selTabSleep-desc"></select>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-title" id="resetTitle">{{t:Settings_Reset}}</span>
+                            <span class="row-desc" id="resetDesc">{{t:Settings_ResetDesc}}</span>
+                        </div>
+                        <button type="button" class="btn" data-dialog="resetDialog" aria-describedby="resetTitle resetDesc">{{t:Settings_ResetButton}}</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="section-about" aria-labelledby="about-title">
+                <h2 id="about-title" tabindex="-1">{{t:Settings_AboutTitle}}</h2>
+
+                <div class="card">
+                    <div class="about">
+                        <svg viewBox="0 0 512 512" aria-hidden="true"><use href="#emblem"/></svg>
+                        <div class="stack">
+                            <h3 class="wordmark">Echo</h3>
+                            <p class="row-desc">
+                                {{t:Settings_AboutVersion}} ##APP_VERSION## (Silver/Anthracite Edition) · 64 Bit<br>
+                                Chromium / WebView2: ##WEBVIEW_VERSION##<br>
+                                {{t:Settings_AboutPlatform}}
+                            </p>
+                            <div id="updateStatus" class="status" data-state="Idle">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path id="updateIcon" d="M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20m0 5v6m0 4v.01"/></svg>
+                                <span id="updateText" role="status">{{t:Update_Idle}}</span>
                             </div>
-                            <select id="selZoom" class="select-input">
-                                <option value="75">75%</option>
-                                <option value="90">90%</option>
-                                <option value="100" selected>{{t:Settings_Zoom100}}</option>
-                                <option value="110">110%</option>
-                                <option value="125">125%</option>
-                                <option value="150">150%</option>
-                            </select>
+                            <progress id="updateProgress" max="100" value="0" aria-labelledby="updateText" hidden></progress>
+                            <button type="button" id="btnCheckUpdates" class="btn">{{t:Settings_CheckForUpdates}}</button>
                         </div>
                     </div>
+                </div>
 
-                    <div class="settings-card">
-                        <div class="row-title">{{t:Settings_ToolbarTitle}}</div>
-                        <div class="row-desc">{{t:Settings_ToolbarDesc}}</div>
-
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_BtnSidebar}}</div>
-                                <div class="row-desc">{{t:Settings_BtnSidebarDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkShowSidebarButton">
-                                <span class="toggle-slider"></span>
-                            </label>
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkAutoCheckForUpdates">{{t:Settings_AutoCheckUpdates}}</label>
+                            <span class="row-desc" id="chkAutoCheckForUpdates-desc">{{t:Settings_AutoCheckUpdatesDesc}}</span>
                         </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_BtnBack}}</div>
-                                <div class="row-desc">{{t:Settings_BtnBackDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkShowBackButton">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_BtnForward}}</div>
-                                <div class="row-desc">{{t:Settings_BtnForwardDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkShowForwardButton">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_BtnReload}}</div>
-                                <div class="row-desc">{{t:Settings_BtnReloadDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkShowReloadButton">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_BtnSearchEngine}}</div>
-                                <div class="row-desc">{{t:Settings_BtnSearchEngineDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkShowSearchEngineSelector">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_BtnExtensions}}</div>
-                                <div class="row-desc">{{t:Settings_BtnExtensionsDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkShowExtensionsButton">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_BtnDownloads}}</div>
-                                <div class="row-desc">{{t:Settings_BtnDownloadsDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkShowDownloadsButton">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkAutoCheckForUpdates" name="AutoCheckForUpdates" aria-describedby="chkAutoCheckForUpdates-desc"><span></span></span>
                     </div>
-                </section>
-
-                <!-- 4. DATENSCHUTZ & SICHERHEIT -->
-                <section id="section-privacy">
-                    <div class="section-header">
-                        <h2 class="section-title">{{t:Settings_NavPrivacy}}</h2>
+                    <div class="row">
+                        <div class="row-text">
+                            <label class="row-title" for="chkCheckPrereleaseUpdates">{{t:Settings_CheckPrereleaseUpdates}}</label>
+                            <span class="row-desc" id="chkCheckPrereleaseUpdates-desc">{{t:Settings_CheckPrereleaseUpdatesDesc}}</span>
+                        </div>
+                        <span class="switch"><input type="checkbox" role="switch" id="chkCheckPrereleaseUpdates" name="CheckPrereleaseUpdates" aria-describedby="chkCheckPrereleaseUpdates-desc"><span></span></span>
                     </div>
-
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_AdBlocker}}</div>
-                                <div class="row-desc">{{t:Settings_AdBlockerDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkIsAdBlockerEnabled">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_UpdateFilterRules}}</div>
-                                <div class="row-desc" id="lblFilterRuleDesc">{{t:Settings_UpdateFilterRulesDesc}}</div>
-                            </div>
-                            <button id="btnUpdateAdBlockFilter" class="btn btn-primary">{{t:Shield_UpdateFilters}}</button>
-                        </div>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="row-title">{{t:Settings_TrackingProtection}}</div>
-                        <div class="row-desc">{{t:Settings_TrackingProtectionDesc}}</div>
-
-                        <div class="shield-level-grid" id="shieldGrid">
-                            <div class="shield-card" data-level="balanced">
-                                <div class="shield-card-title">
-                                    <span>{{t:Settings_LevelBalanced}}</span>
-                                    <span class="badge-active">{{t:Settings_Recommended}}</span>
-                                </div>
-                                <div class="shield-card-desc">{{t:Settings_LevelBalancedDesc}}</div>
-                            </div>
-                            <div class="shield-card" data-level="strict">
-                                <div class="shield-card-title">
-                                    <span>{{t:Settings_LevelStrict}}</span>
-                                </div>
-                                <div class="shield-card-desc">{{t:Settings_LevelStrictDesc}}</div>
-                            </div>
-                            <div class="shield-card" data-level="none">
-                                <div class="shield-card-title">
-                                    <span>{{t:Settings_LevelNone}}</span>
-                                </div>
-                                <div class="shield-card-desc">{{t:Settings_LevelNoneDesc}}</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_PopupBlocker}}</div>
-                                <div class="row-desc">{{t:Settings_PopupBlockerDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkBlockPopups">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Shield_JavaScript}}</div>
-                                <div class="row-desc">{{t:Settings_JavaScriptDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkEnableJavaScript">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_DoNotTrack}}</div>
-                                <div class="row-desc">{{t:Settings_DoNotTrackDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkSendDoNotTrack">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_ExtensionsInIncognito}}</div>
-                                <div class="row-desc">{{t:Settings_ExtensionsInIncognitoDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkExtensionsInIncognito">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_SavePasswords}}</div>
-                                <div class="row-desc">{{t:Settings_SavePasswordsDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkSavePasswords">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_Autofill}}</div>
-                                <div class="row-desc">{{t:Settings_AutofillDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkAutofillForms">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_ClearData}}</div>
-                                <div class="row-desc">{{t:Settings_ClearDataDesc}}</div>
-                            </div>
-                            <button id="btnOpenClearData" class="btn btn-danger">{{t:Settings_ClearDataButton}}</button>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_ClearOnExit}}</div>
-                                <div class="row-desc">{{t:Settings_ClearOnExitDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkClearDataOnExit">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 5. DOWNLOADS -->
-                <section id="section-downloads">
-                    <div class="section-header">
-                        <h2 class="section-title">{{t:Settings_NavDownloads}}</h2>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="row-title">{{t:Settings_DownloadLocation}}</div>
-                        <div class="row-desc" style="margin-bottom: 12px;">{{t:Settings_DownloadLocationDesc}}</div>
-
-                        <div style="display: flex; gap: 10px; align-items: center;">
-                            <input type="text" id="txtDownloadPath" class="input-text" style="flex: 1;" readonly>
-                            <button id="btnChangeDownloadPath" class="btn btn-primary">{{t:Settings_Change}}</button>
-                            <button id="btnOpenDownloadFolder" class="btn">{{t:Downloads_OpenFolder}}</button>
-                        </div>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_AskDownloadLocation}}</div>
-                                <div class="row-desc">{{t:Settings_AskDownloadLocationDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkAskDownloadLocation">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 6. TABS & VERHALTEN -->
-                <section id="section-tabs">
-                    <div class="section-header">
-                        <h2 class="section-title">{{t:Settings_NavTabs}}</h2>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_OpenTabsInBackground}}</div>
-                                <div class="row-desc">{{t:Settings_OpenTabsInBackgroundDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkOpenTabsInBackground">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_WarnCloseTabs}}</div>
-                                <div class="row-desc">{{t:Settings_WarnCloseTabsDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkWarnCloseTabs">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_VerticalTabs}}</div>
-                                <div class="row-desc">{{t:Settings_VerticalTabsDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkVerticalTabs">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_TabSleep}}</div>
-                                <div class="row-desc">{{t:Settings_TabSleepDesc}}</div>
-                            </div>
-                            <select id="selTabSleep" class="select-input"></select>
-                        </div>
-                    </div>
-
-                    <div class="settings-card">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_Reset}}</div>
-                                <div class="row-desc">{{t:Settings_ResetDesc}}</div>
-                            </div>
-                            <button id="btnResetSettings" class="btn">{{t:Settings_ResetButton}}</button>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 7. ÜBER ECHO -->
-                <section id="section-about">
-                    <div class="section-header">
-                        <h2 class="section-title">{{t:Settings_AboutTitle}}</h2>
-                    </div>
-
-                    <div class="about-card">
-                        <div class="about-logo">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M2 12a10 10 0 0 1 20 0"/>
-                                <path d="M5 12a7 7 0 0 1 14 0"/>
-                                <path d="M8 12a4 4 0 0 1 8 0"/>
-                                <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
-                            </svg>
-                        </div>
-                        <div class="about-details">
-                            <div class="about-title">Echo</div>
-                            <div class="about-meta">Version ##APP_VERSION## (Silver/Anthracite Edition) • 64-Bit</div>
-                            <div class="about-meta">Chromium-Engine / WebView2: ##WEBVIEW_VERSION##</div>
-                            <div class="about-meta">{{t:Settings_AboutPlatform}}</div>
-                            <div id="aboutStatusBox" class="about-status">
-                                <svg id="svgStatusIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
-                                <span id="lblAboutStatus">{{t:Settings_AboutUpToDate}}</span>
-                            </div>
-                            <div id="updateProgressContainer" class="update-progress-bar" style="display:none;">
-                                <div id="updateProgressBar" class="update-progress-fill"></div>
-                            </div>
-                            <div style="margin-top: 10px; display: flex; gap: 10px; align-items: center;">
-                                <button id="btnCheckUpdates" class="btn btn-primary">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-                                    <span>{{t:Settings_CheckForUpdates}}</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="settings-card" style="margin-top: 14px;">
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_AutoCheckUpdates}}</div>
-                                <div class="row-desc">{{t:Settings_AutoCheckUpdatesDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkAutoCheckUpdates">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div class="card-row">
-                            <div class="row-info">
-                                <div class="row-title">{{t:Settings_CheckPrereleaseUpdates}}</div>
-                                <div class="row-desc">{{t:Settings_CheckPrereleaseUpdatesDesc}}</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="chkCheckPrereleases">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-                </section>
-
-            </div>
+                </div>
+            </section>
         </main>
     </div>
 
-    <!-- Clear Browsing Data Modal -->
-    <div id="modalClearData" class="modal-overlay">
-        <div class="modal-card">
-            <div class="modal-title">{{t:Settings_ClearData}}</div>
-            <div class="modal-desc">{{t:Settings_ClearDataModalDesc}}</div>
-
-            <label class="modal-cb-row" style="justify-content: space-between; margin-bottom: 16px;">
-                <span>{{t:Settings_ClearRange}}</span>
-                <select id="selClearRange" class="select-input">
-                    <option value="hour">{{t:Settings_ClearRangeHour}}</option>
-                    <option value="day">{{t:Settings_ClearRangeDay}}</option>
-                    <option value="week">{{t:Settings_ClearRangeWeek}}</option>
-                    <option value="month">{{t:Settings_ClearRangeMonth}}</option>
-                    <option value="all" selected>{{t:Settings_ClearRangeAll}}</option>
-                </select>
-            </label>
-
-            <div class="modal-checkboxes">
-                <label class="modal-cb-row">
-                    <input type="checkbox" id="cbClearHistory" checked>
-                    <span>{{t:Settings_ClearHistoryOption}}</span>
-                </label>
-                <label class="modal-cb-row">
-                    <input type="checkbox" id="cbClearCookies" checked>
-                    <span>{{t:Settings_ClearCookiesOption}}</span>
-                </label>
-                <label class="modal-cb-row">
-                    <input type="checkbox" id="cbClearCache" checked>
-                    <span>{{t:Settings_ClearCacheOption}}</span>
-                </label>
-                <label class="modal-cb-row">
-                    <input type="checkbox" id="cbClearPasswords">
-                    <span>{{t:Settings_ClearPasswordsOption}}</span>
-                </label>
-                <label class="modal-cb-row">
-                    <input type="checkbox" id="cbClearFormData">
-                    <span>{{t:Settings_ClearFormDataOption}}</span>
-                </label>
-                <label class="modal-cb-row">
-                    <input type="checkbox" id="cbClearPermissions">
-                    <span>{{t:Settings_ClearPermissionsOption}}</span>
-                </label>
-            </div>
-
-            <div class="modal-actions">
-                <button id="btnCancelClearData" class="btn">{{t:Dialog_Cancel}}</button>
-                <button id="btnConfirmClearData" class="btn btn-danger">{{t:Settings_ClearNow}}</button>
-            </div>
+    <dialog id="clearDialog" class="dialog" aria-labelledby="clearDialogTitle" aria-describedby="clearDialogText">
+        <h2 id="clearDialogTitle" class="dialog-title">{{t:Settings_ClearData}}</h2>
+        <p id="clearDialogText" class="dialog-text">{{t:Settings_ClearDataModalDesc}}</p>
+        <div class="row">
+            <label class="row-title" for="selClearRange">{{t:Settings_ClearRange}}</label>
+            <select id="selClearRange" class="field">
+                <option value="hour">{{t:Settings_ClearRangeHour}}</option>
+                <option value="day">{{t:Settings_ClearRangeDay}}</option>
+                <option value="week">{{t:Settings_ClearRangeWeek}}</option>
+                <option value="month">{{t:Settings_ClearRangeMonth}}</option>
+                <option value="all" selected>{{t:Settings_ClearRangeAll}}</option>
+            </select>
         </div>
-    </div>
+        <div class="checks" role="group" aria-labelledby="clearDialogTitle" aria-describedby="clearNothing">
+            <label class="check"><input type="checkbox" value="clearHistory" checked><span>{{t:Settings_ClearHistoryOption}}</span></label>
+            <label class="check"><input type="checkbox" value="clearCookies" checked><span>{{t:Settings_ClearCookiesOption}}</span></label>
+            <label class="check"><input type="checkbox" value="clearCache" checked><span>{{t:Settings_ClearCacheOption}}</span></label>
+            <label class="check"><input type="checkbox" value="clearPasswords"><span>{{t:Settings_ClearPasswordsOption}}</span></label>
+            <label class="check"><input type="checkbox" value="clearFormData"><span>{{t:Settings_ClearFormDataOption}}</span></label>
+            <label class="check"><input type="checkbox" value="clearPermissions"><span>{{t:Settings_ClearPermissionsOption}}</span></label>
+        </div>
+        <p id="clearNothing" class="field-error" role="alert"></p>
+        <div class="dialog-actions">
+            <button type="button" class="btn" data-close>{{t:Dialog_Cancel}}</button>
+            <button type="button" id="btnConfirmClearData" class="btn btn-danger">{{t:Settings_ClearNow}}</button>
+        </div>
+    </dialog>
 
-    <!-- Toast Notification -->
-    <div id="toast" class="toast">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
-        <span id="toastMsg">{{t:Settings_Saved}}</span>
-    </div>
+    <dialog id="resetDialog" class="dialog" aria-labelledby="resetDialogTitle" aria-describedby="resetDialogText">
+        <h2 id="resetDialogTitle" class="dialog-title">{{t:Settings_Reset}}</h2>
+        <p id="resetDialogText" class="dialog-text">{{t:Settings_ResetConfirm}}</p>
+        <div class="dialog-actions">
+            <button type="button" class="btn" data-close autofocus>{{t:Dialog_Cancel}}</button>
+            <button type="button" id="btnConfirmReset" class="btn btn-danger">{{t:Settings_ResetButton}}</button>
+        </div>
+    </dialog>
 
-    <!-- Interactive Logic Script -->
+    <div id="toast" class="toast" role="status"></div>
+
     <script nonce="##CSP_NONCE##">
         const initialSettings = ##SETTINGS_JSON##;
         const initialUpdateStatus = ##UPDATE_STATUS_JSON##;
+
+        const byId = id => document.getElementById(id);
 
         function sendMessage(msg) {
             if (window.chrome && window.chrome.webview) {
@@ -1608,113 +866,43 @@
 
         function fmt(s, ...args) { return s.replace(/\{(\d+)\}/g, (m, i) => args[i] ?? m); }
 
+        /* ---------- Rückmeldungen ---------- */
+        const toast = byId('toast');
+        let toastTimer = 0;
+
         function showToast(text) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toastMsg').innerText = text;
+            toast.textContent = text;
             toast.classList.add('show');
-            setTimeout(() => toast.classList.remove('show'), 2400);
+            clearTimeout(toastTimer);
+            // Lange Meldungen bleiben lange genug zum Lesen stehen
+            toastTimer = setTimeout(() => toast.classList.remove('show'), Math.max(2400, text.length * 70));
+        }
+        // Was nicht mehr zu sehen ist, soll auch kein Screenreader mehr finden
+        toast.addEventListener('transitionend', () => {
+            if (!toast.classList.contains('show')) toast.textContent = '';
+        });
+
+        /** Fehlertext zu einem Eingabefeld (Element »…-error«); leerer Text nimmt ihn zurück. */
+        function setFieldError(field, text) {
+            byId(field.id + '-error').textContent = text;
+            field.setAttribute('aria-invalid', text.length > 0);
         }
 
-        // Initialize UI with current settings
-        function applySettingsToUI(s) {
-            // 1. Startup behavior
-            document.querySelectorAll('#startupGroup .radio-option').forEach(el => {
-                const val = el.getAttribute('data-val');
-                if (val === s.StartupBehavior) {
-                    el.classList.add('selected');
-                } else {
-                    el.classList.remove('selected');
-                }
-            });
-            const txtCustomUrl = document.getElementById('txtCustomUrl');
-            txtCustomUrl.value = s.CustomStartupUrl || '';
-            txtCustomUrl.style.display = s.StartupBehavior === 'custom_url' ? 'block' : 'none';
-
-            // General toggles
-            document.getElementById('chkShowHomeButton').checked = s.ShowHomeButton !== false;
-            document.getElementById('chkStartpageFavorites').checked = s.IsStartpageFavoritesVisible !== false;
-            const selLang = document.getElementById('selLanguage');
-            if (selLang) selLang.value = s.Language || 'de';
-
-            // 2. Search
-            document.querySelectorAll('#engineGrid .engine-card').forEach(el => {
-                const eng = el.getAttribute('data-engine');
-                if (eng === (s.SearchEngine || 'duckduckgo').toLowerCase()) {
-                    el.classList.add('active');
-                } else {
-                    el.classList.remove('active');
-                }
-            });
-            document.getElementById('chkSearchSuggestions').checked = s.EnableSearchSuggestions !== false;
-
-            // 3. Appearance
-            document.querySelectorAll('#themeGrid .theme-card').forEach(el => {
-                const preset = el.getAttribute('data-preset');
-                if (preset === (s.ThemePreset || 'SilverAnthracite')) {
-                    el.classList.add('active');
-                } else {
-                    el.classList.remove('active');
-                }
-            });
-
-            document.querySelectorAll('#accentPalette .color-swatch').forEach(el => {
-                const col = el.getAttribute('data-color');
-                if (col.toLowerCase() === (s.AccentColor || '#c4c7cc').toLowerCase()) {
-                    el.classList.add('active');
-                } else {
-                    el.classList.remove('active');
-                }
-            });
-            document.getElementById('txtCustomAccent').value = s.AccentColor || '#C4C7CC';
-
-            document.getElementById('chkBookmarksBar').checked = s.IsBookmarksBarVisible !== false;
-            document.getElementById('chkSidebar').checked = s.IsSidebarVisible !== false;
-            document.getElementById('chkUseMica').checked = s.UseMica !== false;
-            document.getElementById('selZoom').value = (s.DefaultZoomPercent || 100).toString();
-
-            // Toolbar buttons
-            if (document.getElementById('chkShowSidebarButton')) document.getElementById('chkShowSidebarButton').checked = s.ShowSidebarButton !== false;
-            if (document.getElementById('chkShowBackButton')) document.getElementById('chkShowBackButton').checked = s.ShowBackButton !== false;
-            if (document.getElementById('chkShowForwardButton')) document.getElementById('chkShowForwardButton').checked = s.ShowForwardButton !== false;
-            if (document.getElementById('chkShowReloadButton')) document.getElementById('chkShowReloadButton').checked = s.ShowReloadButton !== false;
-            if (document.getElementById('chkShowSearchEngineSelector')) document.getElementById('chkShowSearchEngineSelector').checked = s.ShowSearchEngineSelector !== false;
-            if (document.getElementById('chkShowExtensionsButton')) document.getElementById('chkShowExtensionsButton').checked = s.ShowExtensionsButton !== false;
-            if (document.getElementById('chkShowDownloadsButton')) document.getElementById('chkShowDownloadsButton').checked = s.ShowDownloadsButton !== false;
-
-            // 4. Privacy & Shield
-            if (document.getElementById('chkIsAdBlockerEnabled')) document.getElementById('chkIsAdBlockerEnabled').checked = s.IsAdBlockerEnabled !== false;
-
-            document.querySelectorAll('#shieldGrid .shield-card').forEach(el => {
-                const lvl = el.getAttribute('data-level');
-                if (lvl === (s.TrackingPreventionLevel || 'balanced').toLowerCase()) {
-                    el.classList.add('active');
-                } else {
-                    el.classList.remove('active');
-                }
-            });
-
-            document.getElementById('chkBlockPopups').checked = s.BlockPopups !== false;
-            document.getElementById('chkEnableJavaScript').checked = s.EnableJavaScript !== false;
-            document.getElementById('chkSendDoNotTrack').checked = s.SendDoNotTrack !== false;
-            document.getElementById('chkExtensionsInIncognito').checked = s.AllowExtensionsInIncognito === true;
-            document.getElementById('chkSavePasswords').checked = s.SavePasswords !== false;
-            document.getElementById('chkAutofillForms').checked = s.AutofillForms !== false;
-            document.getElementById('chkClearDataOnExit').checked = s.ClearDataOnExit === true;
-
-            // 5. Downloads
-            document.getElementById('txtDownloadPath').value = s.DownloadPath || '';
-            document.getElementById('chkAskDownloadLocation').checked = s.AskDownloadLocation === true;
-
-            // 6. Tabs
-            document.getElementById('chkOpenTabsInBackground').checked = s.OpenNewTabInBackground === true;
-            document.getElementById('chkWarnCloseTabs').checked = s.WarnOnClosingMultipleTabs !== false;
-            document.getElementById('selTabSleep').value = String(s.TabSleepMinutes ?? 30);
-            document.getElementById('chkVerticalTabs').checked = s.VerticalTabs === true;
-
-            // 7. Updates
-            if (document.getElementById('chkAutoCheckUpdates')) document.getElementById('chkAutoCheckUpdates').checked = s.AutoCheckForUpdates !== false;
-            if (document.getElementById('chkCheckPrereleases')) document.getElementById('chkCheckPrereleases').checked = s.CheckPrereleaseUpdates === true;
+        /** Fehlgeschlagene Aktion: kurz melden und in der Zeile stehen lassen, bis sie erneut gestartet wird. */
+        function reportFailure(id, text) {
+            byId(id).textContent = text;
+            showToast(text);
         }
+
+        /** Beschäftigter Knopf: bleibt fokussierbar, reagiert aber nicht. */
+        function setBusy(button, busy) { button.setAttribute('aria-disabled', busy); }
+        function isBusy(button) { return button.getAttribute('aria-disabled') === 'true'; }
+
+        /* ---------- Einstellungen anzeigen und speichern ---------- */
+        // Das name-Attribut ist der Schlüssel der Einstellung (AppSettings)
+        const fields = Array.from(document.querySelectorAll('main [name]'));
+        const customAccent = byId('txtCustomAccent');
+        const customUrl = byId('txtCustomUrl');
 
         // Tab-Schlaf: dieselben Stufen wie im Leistungs-Panel (TabSleepPolicy.Choices)
         [5, 15, 30, 60, 120, 0].forEach(minutes => {
@@ -1723,457 +911,302 @@
             option.textContent = minutes === 0 ? {{js:Perf_Never}}
                 : minutes >= 60 ? fmt({{js:Perf_HoursShort}}, minutes / 60)
                 : fmt({{js:Perf_MinutesShort}}, minutes);
-            document.getElementById('selTabSleep').appendChild(option);
+            byId('selTabSleep').appendChild(option);
         });
 
-        applySettingsToUI(initialSettings);
+        // Was gerade getippt wird, überschreibt keine Änderung aus einem anderen Fenster
+        function setText(field, value) {
+            if (field === document.activeElement && !field.readOnly) return;
+            field.value = value;
+            if (field.hasAttribute('aria-invalid')) setFieldError(field, '');
+        }
 
-        // Sidebar Navigation click handling
-        document.querySelectorAll('.nav-item').forEach(item => {
-            item.addEventListener('click', () => {
-                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-                item.classList.add('active');
-                const targetId = item.getAttribute('data-target');
-                const targetEl = document.getElementById(targetId);
-                if (targetEl) {
-                    targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
+        function showAccent(hex) {
+            fields.filter(el => el.name === 'AccentColor').forEach(el => { el.checked = el.value.toLowerCase() === hex.toLowerCase(); });
+            setText(customAccent, hex);
+        }
+
+        function updateCustomUrlRow() { byId('customUrlRow').hidden = !byId('startup-custom_url').checked; }
+
+        function applySettings(settings) {
+            fields.forEach(el => {
+                const value = settings[el.name];
+                if (el.type === 'checkbox') el.checked = value;
+                else if (el.type === 'radio') el.checked = el.value.toLowerCase() === String(value).toLowerCase();
+                else if (el.type === 'text') setText(el, value);
+                else el.value = value;
             });
+            showAccent(settings.AccentColor);
+            updateCustomUrlRow();
+        }
+
+        // Auch Adressen ohne »https://« gelten, wie in der Adressleiste
+        function isAddress(text) { return URL.canParse(text) || URL.canParse('https://' + text); }
+
+        document.querySelector('main').addEventListener('change', e => {
+            const el = e.target;
+            const key = el.name;
+            if (!key) return;
+
+            const value = el.type === 'checkbox' ? el.checked
+                : typeof initialSettings[key] === 'number' ? Number(el.value)
+                : el.value.trim();
+
+            if (el === customUrl && !isAddress(value)) {
+                setFieldError(customUrl, {{js:Sidebar_InvalidUrl}});
+                return;
+            }
+            // Der Sprachwechsel lädt die Seite neu; danach soll der Fokus wieder auf der Liste stehen
+            if (key === 'Language') history.replaceState({ focus: el.id }, '');
+
+            if (key === 'ThemePreset') sendMessage({ type: 'setThemePreset', preset: value });
+            else if (key === 'AccentColor') sendMessage({ type: 'setAccentColor', hex: value });
+            else sendMessage({ type: 'updateSetting', key: key, value: value });
+
+            if (key === 'AccentColor') showAccent(value);
+            updateCustomUrlRow();
+
+            const chosen = el.closest('.choice')?.querySelector('.row-title').textContent ?? value;
+            showToast(fmt(el.closest('[data-toast]')?.dataset.toast ?? {{js:Settings_Saved}}, chosen));
         });
+
+        [customUrl, customAccent].forEach(field => field.addEventListener('input', () => setFieldError(field, '')));
+
+        byId('accentForm').addEventListener('submit', e => {
+            e.preventDefault();
+            const hex = '#' + customAccent.value.trim().replace(/^#/, '').toUpperCase();
+            if (!/^#[0-9A-F]{6}$/.test(hex)) {
+                setFieldError(customAccent, {{js:Settings_InvalidHex}});
+                customAccent.focus();
+                return;
+            }
+            customAccent.value = hex;
+            showAccent(hex);
+            sendMessage({ type: 'setAccentColor', hex: hex });
+            showToast({{js:Settings_ToastCustomAccent}});
+        });
+
+        /* ---------- Bereiche und Navigation ---------- */
+        const search = byId('searchSettings');
+        const nav = document.querySelector('.sections');
+        const navItems = Array.from(nav.querySelectorAll('.nav-item'));
+        const sections = Array.from(document.querySelectorAll('main > section'));
+        let jumping = false;
+
+        function setCurrentSection(section) {
+            navItems.forEach(item => {
+                const current = item.dataset.target === section?.id;
+                if (current === item.hasAttribute('aria-current')) return;
+                if (!current) { item.removeAttribute('aria-current'); return; }
+                item.setAttribute('aria-current', 'true');
+                // In der schmalen Ansicht ist die Navigation eine Zeile zum Blättern
+                nav.scrollLeft = item.offsetLeft - (nav.clientWidth - item.offsetWidth) / 2;
+            });
+        }
+
+        function updateCurrentSection() {
+            // Die Leselinie wandert mit dem Rollweg nach unten: So kommt auch ein kurzer letzter Bereich an die Reihe
+            const way = document.documentElement.scrollHeight - innerHeight;
+            const line = way > 0 ? innerHeight * scrollY / way : 0;
+            const visible = sections.filter(section => !section.hidden);
+            setCurrentSection(visible.findLast(section => section.getBoundingClientRect().top <= line) ?? visible[0]);
+        }
+
+        function goToSection(section) {
+            if (section.hidden) resetSearch();
+            // Bis zum Ziel gilt der gewählte Bereich – auch wenn die Seite ihn nicht ganz nach oben schieben kann
+            jumping = true;
+            setCurrentSection(section);
+            section.scrollIntoView();
+            section.querySelector('h2').focus({ preventScroll: true });
+        }
+
+        window.addEventListener('scroll', () => { if (!jumping) updateCurrentSection(); }, { passive: true });
+        ['scrollend', 'wheel', 'pointerdown', 'keydown'].forEach(type =>
+            window.addEventListener(type, () => { jumping = false; }, { passive: true }));
+
+        navItems.forEach(item => item.addEventListener('click', () => goToSection(byId(item.dataset.target))));
 
         // echo://settings#section-… (z.B. aus der Befehlspalette) springt direkt zum Bereich
-        function showSectionFromHash() {
-            const id = decodeURIComponent(location.hash.slice(1));
-            const nav = id && Array.from(document.querySelectorAll('.nav-item')).find(i => i.getAttribute('data-target') === id);
-            if (nav) nav.click();
+        function goToHash() {
+            const section = sections.find(s => '#' + s.id === location.hash);
+            if (section) goToSection(section);
         }
-        showSectionFromHash();
-        window.addEventListener('hashchange', showSectionFromHash);
+        window.addEventListener('hashchange', goToHash);
 
-        // Search Input Filter
-        document.getElementById('searchSettings').addEventListener('input', (e) => {
-            const query = e.target.value.toLowerCase().trim();
-            const cards = document.querySelectorAll('.settings-card, .about-card');
-            cards.forEach(card => {
-                const text = card.innerText.toLowerCase();
-                if (!query || text.includes(query)) {
-                    card.style.display = '';
-                } else {
-                    card.style.display = 'none';
-                }
+        /* ---------- Suche ---------- */
+        function filterSettings() {
+            const query = search.value.trim().toLowerCase();
+            const matches = el => el.textContent.toLowerCase().includes(query);
+            let hits = 0;
+            sections.forEach(section => {
+                const cards = Array.from(section.querySelectorAll('.card'));
+                // Passt der Name des Bereichs, gehört alles darin zum Ergebnis
+                const all = matches(section.querySelector('h2'));
+                cards.forEach(card => { card.hidden = !all && !matches(card); });
+                const found = cards.filter(card => !card.hidden).length;
+                section.hidden = found === 0;
+                hits += found;
             });
-        });
 
-        // Startup Behavior Radios
-        document.querySelectorAll('#startupGroup .radio-option').forEach(el => {
-            el.addEventListener('click', () => {
-                document.querySelectorAll('#startupGroup .radio-option').forEach(r => r.classList.remove('selected'));
-                el.classList.add('selected');
-                const val = el.getAttribute('data-val');
-                document.getElementById('txtCustomUrl').style.display = val === 'custom_url' ? 'block' : 'none';
-                sendMessage({ type: 'updateSetting', key: 'StartupBehavior', value: val });
-                showToast({{js:Settings_ToastStartup}});
-            });
-        });
-
-        document.getElementById('txtCustomUrl').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'CustomStartupUrl', value: e.target.value.trim() });
-            showToast({{js:Settings_ToastStartUrl}});
-        });
-
-        // General Toggles
-        document.getElementById('chkShowHomeButton').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'ShowHomeButton', value: e.target.checked });
-            showToast({{js:Settings_ToastHomeButton}});
-        });
-
-        document.getElementById('chkStartpageFavorites').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'IsStartpageFavoritesVisible', value: e.target.checked });
-            showToast({{js:Settings_ToastStartpageShortcuts}});
-        });
-
-        const selLanguageEl = document.getElementById('selLanguage');
-        if (selLanguageEl) {
-            selLanguageEl.addEventListener('change', (e) => {
-                sendMessage({ type: 'updateSetting', key: 'Language', value: e.target.value });
-                showToast({{js:Settings_ToastLanguage}});
-            });
+            const none = hits === 0;
+            byId('searchEmpty').classList.toggle('empty', none);
+            byId('btnResetSearch').hidden = !none;
+            // Treffer sieht man; angesagt werden sie nur für Screenreader
+            byId('searchStatus').classList.toggle('sr-only', !none);
+            byId('searchStatus').textContent = query === '' ? ''
+                : none ? fmt({{js:Settings_SearchNoResults}}, search.value.trim())
+                : fmt({{js:Settings_SearchHits}}, hits);
+            updateCurrentSection();
         }
 
-        // Search Engine Cards
-        document.querySelectorAll('#engineGrid .engine-card').forEach(el => {
-            el.addEventListener('click', () => {
-                document.querySelectorAll('#engineGrid .engine-card').forEach(c => c.classList.remove('active'));
-                el.classList.add('active');
-                const engine = el.getAttribute('data-engine');
-                sendMessage({ type: 'updateSetting', key: 'SearchEngine', value: engine });
-                showToast(fmt({{js:Settings_ToastSearchEngine}}, engine));
-            });
-        });
-
-        document.getElementById('chkSearchSuggestions').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'EnableSearchSuggestions', value: e.target.checked });
-            showToast({{js:Settings_ToastSuggestions}});
-        });
-
-        // Theme Presets
-        document.querySelectorAll('#themeGrid .theme-card').forEach(el => {
-            el.addEventListener('click', () => {
-                document.querySelectorAll('#themeGrid .theme-card').forEach(c => c.classList.remove('active'));
-                el.classList.add('active');
-                const preset = el.getAttribute('data-preset');
-                sendMessage({ type: 'setThemePreset', preset: preset });
-                showToast({{js:Settings_ToastTheme}});
-            });
-        });
-
-        // Accent Color Swatches
-        document.querySelectorAll('#accentPalette .color-swatch').forEach(el => {
-            el.addEventListener('click', () => {
-                document.querySelectorAll('#accentPalette .color-swatch').forEach(s => s.classList.remove('active'));
-                el.classList.add('active');
-                const hex = el.getAttribute('data-color');
-                document.getElementById('txtCustomAccent').value = hex;
-                sendMessage({ type: 'setAccentColor', hex: hex });
-                showToast({{js:Settings_ToastAccent}});
-            });
-        });
-
-        document.getElementById('btnApplyAccent').addEventListener('click', () => {
-            let hex = document.getElementById('txtCustomAccent').value.trim();
-            if (!hex.startsWith('#')) hex = '#' + hex;
-            if (/^#[0-9A-Fa-f]{6}$/.test(hex)) {
-                sendMessage({ type: 'setAccentColor', hex: hex });
-                showToast({{js:Settings_ToastCustomAccent}});
-            } else {
-                alert({{js:Settings_InvalidHex}});
-            }
-        });
-
-        // Appearance Toggles & Zoom
-        document.getElementById('chkBookmarksBar').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'IsBookmarksBarVisible', value: e.target.checked });
-            showToast({{js:Settings_ToastBookmarksBar}});
-        });
-
-        document.getElementById('chkSidebar').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'IsSidebarVisible', value: e.target.checked });
-            showToast({{js:Settings_ToastSidebar}});
-        });
-
-        document.getElementById('btnChooseBackground').addEventListener('click', () => sendMessage({ type: 'chooseStartpageBackground' }));
-        document.getElementById('btnClearBackground').addEventListener('click', () => sendMessage({ type: 'clearStartpageBackground' }));
-
-        document.getElementById('chkUseMica').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'UseMica', value: e.target.checked });
-            showToast({{js:Settings_Saved}});
-        });
-
-        document.getElementById('selZoom').addEventListener('change', (e) => {
-            const zoom = parseInt(e.target.value, 10);
-            sendMessage({ type: 'updateSetting', key: 'DefaultZoomPercent', value: zoom });
-            showToast(fmt({{js:Settings_ToastZoom}}, zoom));
-        });
-
-        // Toolbar Buttons Visibility Toggles
-        const toolbarButtons = [
-            { id: 'chkShowSidebarButton', key: 'ShowSidebarButton' },
-            { id: 'chkShowBackButton', key: 'ShowBackButton' },
-            { id: 'chkShowForwardButton', key: 'ShowForwardButton' },
-            { id: 'chkShowReloadButton', key: 'ShowReloadButton' },
-            { id: 'chkShowSearchEngineSelector', key: 'ShowSearchEngineSelector' },
-            { id: 'chkShowExtensionsButton', key: 'ShowExtensionsButton' },
-            { id: 'chkShowDownloadsButton', key: 'ShowDownloadsButton' }
-        ];
-
-        toolbarButtons.forEach(btn => {
-            const el = document.getElementById(btn.id);
-            if (el) {
-                el.addEventListener('change', (e) => {
-                    sendMessage({ type: 'updateSetting', key: btn.key, value: e.target.checked });
-                    showToast({{js:Settings_ToastToolbar}});
-                });
-            }
-        });
-
-        // AdBlocker (Echo Shield) Toggles & Update
-        const chkAdBlock = document.getElementById('chkIsAdBlockerEnabled');
-        if (chkAdBlock) {
-            chkAdBlock.addEventListener('change', (e) => {
-                sendMessage({ type: 'updateSetting', key: 'IsAdBlockerEnabled', value: e.target.checked });
-                showToast({{js:Settings_ToastAdBlocker}});
-            });
+        function resetSearch() {
+            search.value = '';
+            filterSettings();
         }
 
-        const btnUpdateFilter = document.getElementById('btnUpdateAdBlockFilter');
-        if (btnUpdateFilter) {
-            btnUpdateFilter.addEventListener('click', () => {
-                btnUpdateFilter.disabled = true;
-                btnUpdateFilter.innerText = {{js:Shield_LoadingFilters}};
-                sendMessage({ type: 'updateAdBlockFilter' });
-            });
-        }
-
-        window.onAdBlockFilterUpdated = function(count) {
-            const btn = document.getElementById('btnUpdateAdBlockFilter');
-            if (btn) {
-                btn.disabled = false;
-                btn.innerText = {{js:Shield_Updated}};
-                setTimeout(() => { btn.innerText = {{js:Shield_UpdateFilters}}; }, 2000);
-            }
-            const desc = document.getElementById('lblFilterRuleDesc');
-            if (desc) {
-                desc.innerText = fmt({{js:Settings_FilterRulesActive}}, count ? count.toLocaleString(document.documentElement.lang) : {{js:Settings_FilterRulesMany}});
-            }
-            showToast(fmt({{js:Settings_ToastFilterUpdated}}, count));
-        };
-
-        window.onAdBlockFilterUpdateFailed = function(message) {
-            const btn = document.getElementById('btnUpdateAdBlockFilter');
-            if (btn) {
-                btn.disabled = false;
-                btn.innerText = {{js:Shield_UpdateFilters}};
-            }
-            showToast(fmt({{js:Shield_UpdateFailed}}, message || ''));
-        };
-
-        // Shield Level Cards
-        document.querySelectorAll('#shieldGrid .shield-card').forEach(el => {
-            el.addEventListener('click', () => {
-                document.querySelectorAll('#shieldGrid .shield-card').forEach(c => c.classList.remove('active'));
-                el.classList.add('active');
-                const lvl = el.getAttribute('data-level');
-                sendMessage({ type: 'updateSetting', key: 'TrackingPreventionLevel', value: lvl });
-                showToast(fmt({{js:Settings_ToastShieldLevel}}, lvl));
-            });
+        search.addEventListener('input', filterSettings);
+        byId('btnResetSearch').addEventListener('click', () => {
+            resetSearch();
+            search.focus();
         });
 
-        // Privacy Toggles
-        document.getElementById('chkBlockPopups').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'BlockPopups', value: e.target.checked });
-            showToast({{js:Settings_ToastPopups}});
-        });
-
-        document.getElementById('chkEnableJavaScript').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'EnableJavaScript', value: e.target.checked });
-            showToast({{js:Settings_ToastJavaScript}});
-        });
-
-        document.getElementById('chkExtensionsInIncognito').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'AllowExtensionsInIncognito', value: e.target.checked });
-            showToast({{js:Settings_ToastExtensionsInIncognito}});
-        });
-
-        document.getElementById('chkSendDoNotTrack').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'SendDoNotTrack', value: e.target.checked });
-            showToast({{js:Settings_ToastDnt}});
-        });
-
-        document.getElementById('chkSavePasswords').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'SavePasswords', value: e.target.checked });
-            showToast({{js:Settings_Saved}});
-        });
-
-        document.getElementById('chkClearDataOnExit').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'ClearDataOnExit', value: e.target.checked });
-            showToast({{js:Settings_Saved}});
-        });
-
-        document.getElementById('chkAutofillForms').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'AutofillForms', value: e.target.checked });
-            showToast({{js:Settings_Saved}});
-        });
-
-        // Standardbrowser & Lesezeichen-Import/Export
-        document.getElementById('btnMakeDefault').addEventListener('click', () => {
+        /* ---------- Knöpfe ---------- */
+        byId('btnMakeDefault').addEventListener('click', () => {
             sendMessage({ type: 'makeDefaultBrowser' });
             showToast({{js:Settings_ToastDefaultBrowser}});
         });
 
-        document.querySelectorAll('.btn-import').forEach(btn => {
-            btn.addEventListener('click', () => sendMessage({ type: 'importBookmarks', source: btn.getAttribute('data-source') }));
+        document.querySelectorAll('[data-source]').forEach(btn => {
+            btn.addEventListener('click', () => sendMessage({ type: 'importBookmarks', source: btn.dataset.source }));
+        });
+        byId('btnExportBookmarks').addEventListener('click', () => sendMessage({ type: 'exportBookmarks' }));
+
+        byId('btnChooseBackground').addEventListener('click', () => sendMessage({ type: 'chooseStartpageBackground' }));
+        byId('btnClearBackground').addEventListener('click', () => sendMessage({ type: 'clearStartpageBackground' }));
+
+        byId('btnChangeDownloadPath').addEventListener('click', () => sendMessage({ type: 'browseDownloadFolder' }));
+        byId('btnOpenDownloadFolder').addEventListener('click', () => sendMessage({ type: 'openDownloadFolder' }));
+
+        const btnUpdateFilter = byId('btnUpdateAdBlockFilter');
+        function setFilterLoading(loading) {
+            setBusy(btnUpdateFilter, loading);
+            btnUpdateFilter.textContent = loading ? {{js:Shield_LoadingFilters}} : {{js:Shield_UpdateFilters}};
+        }
+        btnUpdateFilter.addEventListener('click', () => {
+            if (isBusy(btnUpdateFilter)) return;
+            setFilterLoading(true);
+            byId('filterError').textContent = '';
+            sendMessage({ type: 'updateAdBlockFilter' });
         });
 
-        document.getElementById('btnExportBookmarks').addEventListener('click', () => {
-            sendMessage({ type: 'exportBookmarks' });
-        });
+        /* ---------- Dialoge ---------- */
+        // Fokusfalle, Esc und Fokus-Rückgabe erledigt der Browser (showModal)
+        document.querySelectorAll('[data-dialog]').forEach(btn => btn.addEventListener('click', () => byId(btn.dataset.dialog).showModal()));
+        document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => btn.closest('dialog').close()));
 
-        // Clear Browsing Data Modal
-        const modalClear = document.getElementById('modalClearData');
-        document.getElementById('btnOpenClearData').addEventListener('click', () => {
-            modalClear.classList.add('open');
-        });
-        document.getElementById('btnCancelClearData').addEventListener('click', () => {
-            modalClear.classList.remove('open');
-        });
-        document.getElementById('btnConfirmClearData').addEventListener('click', () => {
-            const isChecked = id => document.getElementById(id).checked;
-            sendMessage({
-                type: 'clearBrowsingData',
-                range: document.getElementById('selClearRange').value,
-                clearHistory: isChecked('cbClearHistory'),
-                clearCookies: isChecked('cbClearCookies'),
-                clearCache: isChecked('cbClearCache'),
-                clearPasswords: isChecked('cbClearPasswords'),
-                clearFormData: isChecked('cbClearFormData'),
-                clearPermissions: isChecked('cbClearPermissions')
-            });
-            modalClear.classList.remove('open');
+        const clearDialog = byId('clearDialog');
+        const clearOptions = Array.from(clearDialog.querySelectorAll('.check input'));
+        clearDialog.addEventListener('change', () => { byId('clearNothing').textContent = ''; });
+        byId('btnConfirmClearData').addEventListener('click', () => {
+            if (!clearOptions.some(option => option.checked)) {
+                byId('clearNothing').textContent = {{js:Settings_ClearNothingSelected}};
+                clearOptions[0].focus();
+                return;
+            }
+            const message = { type: 'clearBrowsingData', range: byId('selClearRange').value };
+            clearOptions.forEach(option => { message[option.value] = option.checked; });
+            sendMessage(message);
+            clearDialog.close();
+            byId('clearError').textContent = '';
             showToast({{js:Settings_ToastClearing}});
         });
 
-        // Downloads
-        document.getElementById('btnChangeDownloadPath').addEventListener('click', () => {
-            sendMessage({ type: 'browseDownloadFolder' });
+        byId('btnConfirmReset').addEventListener('click', () => {
+            sendMessage({ type: 'resetSettings' });
+            byId('resetDialog').close();
+            showToast({{js:Settings_ToastReset}});
         });
 
-        document.getElementById('btnOpenDownloadFolder').addEventListener('click', () => {
-            sendMessage({ type: 'openDownloadFolder' });
-        });
-
-        document.getElementById('chkAskDownloadLocation').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'AskDownloadLocation', value: e.target.checked });
-            showToast({{js:Settings_ToastDownloadOption}});
-        });
-
-        // Tabs & Reset
-        document.getElementById('chkOpenTabsInBackground').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'OpenNewTabInBackground', value: e.target.checked });
-            showToast({{js:Settings_ToastTabBehavior}});
-        });
-
-        document.getElementById('chkVerticalTabs').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'VerticalTabs', value: e.target.checked });
-        });
-
-        document.getElementById('selTabSleep').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'TabSleepMinutes', value: parseInt(e.target.value, 10) });
-        });
-
-        document.getElementById('chkWarnCloseTabs').addEventListener('change', (e) => {
-            sendMessage({ type: 'updateSetting', key: 'WarnOnClosingMultipleTabs', value: e.target.checked });
-            showToast({{js:Settings_ToastWarning}});
-        });
-
-        document.getElementById('btnResetSettings').addEventListener('click', () => {
-            if (confirm({{js:Settings_ResetConfirm}})) {
-                sendMessage({ type: 'resetSettings' });
-                showToast({{js:Settings_ToastReset}});
-            }
-        });
-
-        // Updates
-        if (document.getElementById('chkAutoCheckUpdates')) {
-            document.getElementById('chkAutoCheckUpdates').addEventListener('change', (e) => {
-                sendMessage({ type: 'updateSetting', key: 'AutoCheckForUpdates', value: e.target.checked });
-            });
-        }
-
-        if (document.getElementById('chkCheckPrereleases')) {
-            document.getElementById('chkCheckPrereleases').addEventListener('change', (e) => {
-                sendMessage({ type: 'updateSetting', key: 'CheckPrereleaseUpdates', value: e.target.checked });
-            });
-        }
-
-        const btnCheckUpdates = document.getElementById('btnCheckUpdates');
-        if (btnCheckUpdates) {
-            btnCheckUpdates.addEventListener('click', () => {
-                if (btnCheckUpdates.getAttribute('data-action') === 'restart') {
-                    sendMessage({ type: 'restartToApplyUpdate' });
-                } else {
-                    sendMessage({ type: 'checkForUpdates' });
-                }
-            });
-        }
-
-        // Host callbacks
-        window.onUpdateStatusChanged = function(data) {
-            const box = document.getElementById('aboutStatusBox');
-            const lbl = document.getElementById('lblAboutStatus');
-            const btn = document.getElementById('btnCheckUpdates');
-            const svgIcon = document.getElementById('svgStatusIcon');
-            const progCont = document.getElementById('updateProgressContainer');
-            const progBar = document.getElementById('updateProgressBar');
-
-            if (!box || !lbl || !btn) return;
-
-            const btnSpan = btn.querySelector('span') || btn;
-            box.className = 'about-status';
-            if (progCont) progCont.style.display = 'none';
-            btn.removeAttribute('data-action');
-            btn.disabled = false;
-
-            if (data.status === 'Checking') {
-                box.classList.add('checking');
-                lbl.innerText = data.message || {{js:Update_Checking}};
-                if (svgIcon) svgIcon.innerHTML = '<path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>';
-                btn.disabled = true;
-                btnSpan.innerText = {{js:Update_Checking}};
-            } else if (data.status === 'Downloading') {
-                box.classList.add('checking');
-                lbl.innerText = data.message || (data.progress + '%');
-                if (svgIcon) svgIcon.innerHTML = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>';
-                if (progCont) progCont.style.display = 'block';
-                if (progBar) progBar.style.width = (data.progress || 0) + '%';
-                btn.disabled = true;
-                btnSpan.innerText = (data.progress || 0) + '%';
-            } else if (data.status === 'ReadyToRestart') {
-                box.classList.add('ready');
-                lbl.innerText = data.message || {{js:Update_Ready}};
-                if (svgIcon) svgIcon.innerHTML = '<path d="M20 6L9 17l-5-5"/>';
-                btn.setAttribute('data-action', 'restart');
-                btnSpan.innerText = {{js:Update_RestartNow}};
-            } else if (data.status === 'UpToDate') {
-                lbl.innerText = data.message || {{js:Settings_AboutUpToDate}};
-                if (svgIcon) svgIcon.innerHTML = '<path d="M20 6L9 17l-5-5"/>';
-                btnSpan.innerText = {{js:Settings_CheckForUpdates}};
-            } else if (data.status === 'NotInstalled') {
-                box.classList.add('warning');
-                lbl.innerText = data.message || {{js:Update_DevMode}};
-                if (svgIcon) svgIcon.innerHTML = '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>';
-                btnSpan.innerText = {{js:Settings_CheckForUpdates}};
-            } else if (data.status === 'Error') {
-                box.classList.add('warning');
-                lbl.innerText = data.message || {{js:Update_Error}};
-                if (svgIcon) svgIcon.innerHTML = '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>';
-                btnSpan.innerText = {{js:Settings_CheckForUpdates}};
-            } else {
-                lbl.innerText = {{js:Settings_AboutUpToDate}};
-                if (svgIcon) svgIcon.innerHTML = '<path d="M20 6L9 17l-5-5"/>';
-                btnSpan.innerText = {{js:Settings_CheckForUpdates}};
-            }
+        /* ---------- Updates ---------- */
+        const btnCheckUpdates = byId('btnCheckUpdates');
+        const updateStatus = byId('updateStatus');
+        const ICON_CHECK = 'M20 6 9 17l-5-5';
+        const ICON_DOWNLOAD = 'M12 3v12m-5-5 5 5 5-5M4 20h16';
+        const ICON_REFRESH = 'M23 4v6h-6M1 20v-6h6M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15';
+        const ICON_INFO = 'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20m0 5v6m0 4v.01';
+        const UPDATE_ICONS = {
+            Checking: ICON_REFRESH, UpdateAvailable: ICON_DOWNLOAD, Downloading: ICON_DOWNLOAD,
+            UpToDate: ICON_CHECK, ReadyToRestart: ICON_CHECK
         };
 
-        if (typeof initialUpdateStatus === 'object' && initialUpdateStatus !== null) {
-            window.onUpdateStatusChanged(initialUpdateStatus);
-        }
+        btnCheckUpdates.addEventListener('click', () => {
+            if (isBusy(btnCheckUpdates)) return;
+            sendMessage({ type: updateStatus.dataset.state === 'ReadyToRestart' ? 'restartToApplyUpdate' : 'checkForUpdates' });
+        });
 
-        window.onSettingUpdatedFromHost = function(newSettings) {
-            applySettingsToUI(newSettings);
-            showToast({{js:Settings_ToastSynced}});
+        window.onUpdateStatusChanged = function(data) {
+            const text = byId('updateText');
+            // Beim Herunterladen kommt jeder Prozentschritt an: nur den Wechsel des Zustands ansagen
+            text.setAttribute('aria-live', data.status === updateStatus.dataset.state ? 'off' : 'polite');
+            text.textContent = data.message || {{js:Update_Idle}};
+            updateStatus.dataset.state = data.status;
+            byId('updateIcon').setAttribute('d', UPDATE_ICONS[data.status] ?? ICON_INFO);
+
+            byId('updateProgress').hidden = data.status !== 'Downloading';
+            byId('updateProgress').value = data.progress || 0;
+
+            const ready = data.status === 'ReadyToRestart';
+            setBusy(btnCheckUpdates, ['Checking', 'UpdateAvailable', 'Downloading'].includes(data.status));
+            btnCheckUpdates.classList.toggle('btn-primary', ready);
+            btnCheckUpdates.textContent = ready ? {{js:Update_RestartNow}} : {{js:Settings_CheckForUpdates}};
+        };
+
+        /* ---------- Rückmeldungen von Echo ---------- */
+        // Ohne eigene Meldung: kommt auch bei Änderungen aus anderen Fenstern
+        window.onSettingUpdatedFromHost = applySettings;
+
+        window.onAdBlockFilterUpdated = function(count) {
+            const rules = count ? count.toLocaleString(document.documentElement.lang) : {{js:Settings_FilterRulesMany}};
+            setFilterLoading(false);
+            byId('filterDesc').textContent = fmt({{js:Settings_FilterRulesActive}}, rules);
+            showToast(fmt({{js:Settings_ToastFilterUpdated}}, rules));
+        };
+
+        window.onAdBlockFilterUpdateFailed = function(message) {
+            setFilterLoading(false);
+            reportFailure('filterError', fmt({{js:Shield_UpdateFailed}}, message || ''));
         };
 
         window.onBrowsingDataCleared = function(complete) {
-            showToast(complete ? {{js:Settings_ToastDataCleared}} : {{js:Settings_ToastClearFailed}});
+            if (complete) showToast({{js:Settings_ToastDataCleared}});
+            else reportFailure('clearError', {{js:Settings_ToastClearFailed}});
         };
 
         window.onStartBackgroundChanged = function(status) {
-            document.getElementById('lblStartBackground').innerText = status;
+            byId('backgroundDesc').textContent = status;
             showToast({{js:Settings_Saved}});
         };
 
-        window.onBookmarksImported = function(message) {
-            showToast(message);
-        };
-
-        window.onBookmarksExported = function(message) {
-            showToast(message);
-        };
+        window.onBookmarksImported = showToast;
+        window.onBookmarksExported = showToast;
 
         window.onDownloadPathChanged = function(newPath) {
-            document.getElementById('txtDownloadPath').value = newPath;
+            byId('txtDownloadPath').value = newPath;
             showToast({{js:Settings_ToastDownloadPath}});
         };
+
+        /* ---------- Start ---------- */
+        applySettings(initialSettings);
+        if (initialUpdateStatus) window.onUpdateStatusChanged(initialUpdateStatus);
+        updateCurrentSection();
+
+        if (history.state?.focus) {
+            byId(history.state.focus).focus({ preventScroll: true });
+            history.replaceState(null, '');
+        } else {
+            goToHash();
+        }
     </script>
 </body>
 </html>

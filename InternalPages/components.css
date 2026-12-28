@@ -3,6 +3,8 @@
  * Farben, Radien, Schrift und Bewegung kommen als --echo-* aus ThemeManager.GetCssVariables(); hier stehen keine festen Farben.
  */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* Auch für Elemente, deren Klasse display setzt */
+[hidden] { display: none !important; }
 
 body {
     font: 400 var(--echo-size-body)/1.5 var(--echo-font-ui);

@@ -20,6 +20,7 @@ namespace EchoBrowser.Services
             // Theme und Token zuerst einsetzen: danach eingefügte Nutzerdaten (Adressen, Titel) dürfen keine
             // Platzhalter mehr enthalten, die noch ersetzt werden – sonst landet z.B. das Token in einer fremden URL
             html = html.Replace("##THEME_CSS##", ThemeManager.Instance.GetCssVariables());
+            html = html.Replace("##PRESET_PREVIEW_CSS##", string.Join('\n', Enum.GetValues<ThemePreset>().Select(PreviewRule)));
             html = InternalPageSecurity.InjectToken(html, nonce);
             html = html.Replace("##UPDATE_STATUS_JSON##", updateStatusJson);
             html = html.Replace("##WEBVIEW_VERSION##", webViewVersion);
@@ -28,11 +29,17 @@ namespace EchoBrowser.Services
             bool isDefault = DefaultBrowserService.IsDefault();
             html = html.Replace("##DEFAULT_BROWSER_STATUS##", System.Net.WebUtility.HtmlEncode(
                 Tr.Get(isDefault ? "Settings_DefaultBrowserIs" : "Settings_DefaultBrowserIsNot")));
-            html = html.Replace("##DEFAULT_BROWSER_BUTTON_STYLE##", isDefault ? "display: none;" : "");
+            html = html.Replace("##DEFAULT_BROWSER_HIDDEN##", isDefault ? "hidden" : "");
             // Einstellungen (mit Nutzertexten) zuletzt, damit darin keine Platzhalter mehr ersetzt werden
             html = html.Replace("##SETTINGS_JSON##", settingsJson);
 
             return html;
+        }
+
+        private static string PreviewRule(ThemePreset preset)
+        {
+            var (first, second) = ThemePalettes.Preview(preset);
+            return $".theme-dot[data-preset=\"{preset}\"] {{ background: linear-gradient(135deg, {ThemeManager.ToHex(first)} 50%, {ThemeManager.ToHex(second)} 50%); }}";
         }
 
         /// <summary>Statuszeile zum Hintergrundbild: Dateiname oder Hinweis auf den Farbverlauf des Themes.</summary>

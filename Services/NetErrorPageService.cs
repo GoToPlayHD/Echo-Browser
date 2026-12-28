@@ -49,10 +49,12 @@ namespace EchoBrowser.Services
                    "if (!location.href.startsWith('chrome-error://')) return false;" +
                    $"document.documentElement.innerHTML = {JsonSerializer.Serialize(html)};" +
                    $"document.title = {JsonSerializer.Serialize(Title(kind))};" +
+                   $"document.documentElement.lang = {JsonSerializer.Serialize(LocalizationService.Instance.CurrentLanguage)};" +
                    $"const target = {JsonSerializer.Serialize(canRetry ? failedUrl : "")};" +
                    "const retry = () => { if (target) location.replace(target); };" +
                    "const button = document.getElementById('echo-retry');" +
-                   "if (button) { button.addEventListener('click', retry); button.focus(); }" +
+                   // Adresse, die Echo von hier aus nicht erneut öffnet: kein Knopf, der nichts tut
+                   "if (target) { button.addEventListener('click', retry); button.focus(); } else button.remove();" +
                    // Offline: automatisch neu laden, sobald die Verbindung wieder da ist
                    "window.addEventListener('online', retry, { once: true });" +
                    "return true; })()";
@@ -84,14 +86,16 @@ namespace EchoBrowser.Services
                 // Wolke mit Ausrufezeichen
                 : "M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM13 17h-2v-2h2v2zm0-4h-2V8h2v5z";
 
-            return "<head><meta charset=\"UTF-8\"><style>" + ThemeManager.Instance.GetCssVariables() + Css + "</style></head>" +
-                   "<body><main class=\"card\">" +
-                   $"<svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"{icon}\"/></svg>" +
-                   $"<h1>{E(Title(kind))}</h1>" +
-                   $"<p>{E(Message(kind, host))}</p>" +
-                   $"<p class=\"url\">{E(failedUrl)}</p>" +
-                   $"<button id=\"echo-retry\" type=\"button\">{E(Tr.Get("NetError_Retry"))}</button>" +
-                   $"<p class=\"code\">{E(ErrorCode(status))}</p>" +
+            return "<head><meta charset=\"UTF-8\"><style>" + ThemeManager.Instance.GetCssVariables() +
+                   PageTemplates.Raw("components.css") + MessageCss + "</style></head>" +
+                   "<body><main class=\"message\">" +
+                   $"<svg class=\"message-icon\" viewBox=\"-12 -12 48 48\" aria-hidden=\"true\"><path d=\"{icon}\"/></svg>" +
+                   $"<h1 id=\"echo-title\">{E(Title(kind))}</h1>" +
+                   $"<p id=\"echo-message\">{E(Message(kind, host))}</p>" +
+                   // Der Knopf bekommt den Fokus: Screenreader lesen damit auch, was passiert ist
+                   $"<button id=\"echo-retry\" type=\"button\" class=\"btn btn-primary\" aria-describedby=\"echo-title echo-message\">{E(Tr.Get("NetError_Retry"))}</button>" +
+                   $"<p class=\"message-details\">{E(failedUrl)}</p>" +
+                   $"<p class=\"message-details\">{E(ErrorCode(status))}</p>" +
                    "</main></body>";
         }
 
@@ -99,21 +103,26 @@ namespace EchoBrowser.Services
         internal static string ErrorCode(CoreWebView2WebErrorStatus status) =>
             System.Text.RegularExpressions.Regex.Replace(status.ToString(), "(?<=[a-z])(?=[A-Z])", "_").ToUpperInvariant();
 
-        private const string Css = @"
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; }
-body { font-family: 'Segoe UI Variable Text', 'Segoe UI', sans-serif; background: var(--echo-window); color: var(--echo-text);
-       display: flex; align-items: center; justify-content: center; }
-.card { max-width: 540px; padding: 32px; text-align: center; }
-.icon { width: 56px; height: 56px; margin-bottom: 20px; fill: var(--echo-accent-dim); }
-h1 { font-size: 22px; font-weight: 600; margin-bottom: 10px; }
-p { color: var(--echo-text-secondary); font-size: 14px; line-height: 1.5; }
-.url { margin-top: 10px; font-size: 12px; color: var(--echo-text-muted); word-break: break-all; }
-.code { margin-top: 18px; font-size: 11px; letter-spacing: .04em; color: var(--echo-text-muted); }
-button { margin-top: 24px; padding: 9px 22px; border: 1px solid var(--echo-border); border-radius: 8px;
-         background: var(--echo-surface); color: var(--echo-text); font: inherit; font-size: 14px; cursor: pointer; }
-button:hover { background: var(--echo-surface-hover); }
-button:active { background: var(--echo-surface-active); }
-button:focus-visible { outline: 2px solid var(--echo-focus); outline-offset: 2px; }";
+        /// <summary>Aufbau der Seiten, die nur eine Meldung zeigen: diese und die Absturzseite (InternalPages/crashed.html).</summary>
+        internal const string MessageCss = @"
+body {
+    display: grid; place-items: center; min-height: 100vh; padding: var(--echo-space-5) var(--echo-space-4);
+    background: radial-gradient(120% 70% at 50% 0, var(--echo-toolbar), var(--echo-window)) no-repeat var(--echo-window);
+}
+.message { width: 100%; max-width: 520px; text-align: center; }
+/* viewBox mit Rand: das Zeichen sitzt halb so groß in einer Kachel mit Silberkante, wie auf der Startseite */
+.message-icon {
+    width: 64px; height: 64px; margin-bottom: var(--echo-space-5);
+    border: 1px solid var(--echo-border); border-top-color: var(--echo-edge); border-radius: var(--echo-radius-xl);
+    background: var(--echo-surface); color: var(--echo-accent);
+}
+.message h1 { font-size: var(--echo-size-headline); margin-bottom: var(--echo-space-2); }
+.message p { color: var(--echo-text-secondary); font-size: var(--echo-size-input); overflow-wrap: anywhere; }
+.message .btn { margin: var(--echo-space-5) 0; }
+/* Nebensache: lange Adressen nach drei Zeilen abschneiden, vollständig stehen sie in der Adressleiste */
+.message .message-details {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+    color: var(--echo-text-muted); font-size: var(--echo-size-caption);
+}";
     }
 }
