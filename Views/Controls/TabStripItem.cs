@@ -103,8 +103,9 @@ namespace EchoBrowser.Views.Controls
         protected override string GetClassNameCore() => nameof(TabStripItem);
         protected override AutomationControlType GetAutomationControlTypeCore() =>
             IsGroup ? AutomationControlType.Button : AutomationControlType.TabItem;
-        protected override bool IsControlElementCore() => true;
-        protected override bool IsContentElementCore() => true;
+        // Die gerade nicht gezeigte Leiste (waagrecht oder senkrecht) hat dieselben Tabs – sie zählt nicht
+        protected override bool IsControlElementCore() => Owner.IsVisible;
+        protected override bool IsContentElementCore() => Owner.IsVisible;
 
         public override object? GetPattern(PatternInterface patternInterface) => patternInterface switch
         {

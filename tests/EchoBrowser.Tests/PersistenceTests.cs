@@ -66,6 +66,18 @@ public sealed class PersistenceTests : IDisposable
         Assert.Equal(new[] { "gut" }, file.LoadJson<List<string>>());
         Assert.True(file.WasLoaded);
         Assert.Single(Directory.GetFiles(_folder, "settings.json.corrupt-*"));
+        Assert.Contains(new DamagedFile(path, WasRestored: true), DataFile.DamagedFiles);
+    }
+
+    [Fact]
+    public void DataFile_DamagedFileWithoutBackup_IsReportedAsLost()
+    {
+        string path = PathOf("bookmarks.json");
+        File.WriteAllText(path, "[\"a\", ");
+        var file = new DataFile(path, keepBackup: true);
+        Assert.Null(file.LoadJson<List<string>>());
+        Assert.False(file.IsWriteBlocked);
+        Assert.Contains(new DamagedFile(path, WasRestored: false), DataFile.DamagedFiles);
     }
 
     [Fact]

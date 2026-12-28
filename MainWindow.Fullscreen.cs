@@ -160,6 +160,7 @@ namespace EchoBrowser
             _toastAction = action;
             popupToast.HorizontalOffset = 0;
             popupToast.IsOpen = true;
+            _newNotice = popupToast; // auch wenn noch ein älterer Hinweis zu sehen war
             Announce(action != null ? Tr.Format("Toast_WithAction", message, actionText) : message);
 
             if (_toastTimer == null)

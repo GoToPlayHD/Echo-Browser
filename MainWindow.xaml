@@ -864,6 +864,7 @@
                     <ItemsControl x:Name="itemsBookmarksBar" ItemsSource="{Binding Bookmarks, RelativeSource={RelativeSource AncestorType=Window}}"
                                   AutomationProperties.Name="{loc:Loc Menu_BookmarksBar}"
                                   Focusable="False"
+                                  KeyDown="BookmarkList_KeyDown"
                                   KeyboardNavigation.TabNavigation="Once"
                                   KeyboardNavigation.DirectionalNavigation="Contained">
                         <ItemsControl.ItemsPanel>
@@ -896,7 +897,7 @@
                                                 <MenuItem Header="{loc:Loc Bookmark_MoveBack}" Click="MenuItemMoveBookmarkBack_Click" Tag="{Binding}"/>
                                                 <MenuItem Header="{loc:Loc Bookmark_MoveForward}" Click="MenuItemMoveBookmarkForward_Click" Tag="{Binding}"/>
                                                 <Separator/>
-                                                <MenuItem Header="{loc:Loc Bookmark_Delete}" Click="MenuItemDeleteBookmark_Click" Tag="{Binding}"/>
+                                                <MenuItem Header="{loc:Loc Bookmark_Delete}" InputGestureText="{loc:Loc Key_Delete}" Click="MenuItemDeleteBookmark_Click" Tag="{Binding}"/>
                                             </ContextMenu>
                                         </Button.ContextMenu>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -928,7 +929,7 @@
                                                 <MenuItem Header="{loc:Loc Bookmark_MoveBack}" Click="MenuItemMoveBookmarkBack_Click" Tag="{Binding}"/>
                                                 <MenuItem Header="{loc:Loc Bookmark_MoveForward}" Click="MenuItemMoveBookmarkForward_Click" Tag="{Binding}"/>
                                                 <Separator/>
-                                                <MenuItem Header="{loc:Loc Bookmark_DeleteGroup}" Click="MenuItemDeleteBookmark_Click" Tag="{Binding}"/>
+                                                <MenuItem Header="{loc:Loc Bookmark_DeleteGroup}" InputGestureText="{loc:Loc Key_Delete}" Click="MenuItemDeleteBookmark_Click" Tag="{Binding}"/>
                                             </ContextMenu>
                                         </Button.ContextMenu>
                                         <Border x:Name="groupChipBorder"
@@ -1268,6 +1269,7 @@
                                       Margin="0,6,0,6"
                                       AutomationProperties.Name="{loc:Loc Toolbar_Sidebar}"
                                       Focusable="False"
+                                      KeyDown="BookmarkList_KeyDown"
                                       KeyboardNavigation.TabNavigation="Once"
                                       KeyboardNavigation.DirectionalNavigation="Contained">
                             <ItemsControl.ItemTemplate>
@@ -1288,7 +1290,7 @@
                                                     <MenuItem Header="{loc:Loc Bookmark_MoveBack}" Click="MenuItemMoveBookmarkBack_Click" Tag="{Binding}"/>
                                                     <MenuItem Header="{loc:Loc Bookmark_MoveForward}" Click="MenuItemMoveBookmarkForward_Click" Tag="{Binding}"/>
                                                     <Separator/>
-                                                    <MenuItem Header="{loc:Loc Sidebar_DeleteFavorite}" Click="MenuItemDeleteBookmark_Click" Tag="{Binding}"/>
+                                                    <MenuItem Header="{loc:Loc Sidebar_DeleteFavorite}" InputGestureText="{loc:Loc Key_Delete}" Click="MenuItemDeleteBookmark_Click" Tag="{Binding}"/>
                                                 </ContextMenu>
                                             </Button.ContextMenu>
                                             <Grid>
@@ -1316,7 +1318,7 @@
                                                     <MenuItem Header="{loc:Loc Bookmark_MoveBack}" Click="MenuItemMoveBookmarkBack_Click" Tag="{Binding}"/>
                                                     <MenuItem Header="{loc:Loc Bookmark_MoveForward}" Click="MenuItemMoveBookmarkForward_Click" Tag="{Binding}"/>
                                                     <Separator/>
-                                                    <MenuItem Header="{loc:Loc Bookmark_DeleteGroup}" Click="MenuItemDeleteBookmark_Click" Tag="{Binding}"/>
+                                                    <MenuItem Header="{loc:Loc Bookmark_DeleteGroup}" InputGestureText="{loc:Loc Key_Delete}" Click="MenuItemDeleteBookmark_Click" Tag="{Binding}"/>
                                                 </ContextMenu>
                                             </Button.ContextMenu>
                                             <Path Data="{StaticResource IconFolder}"
@@ -1636,7 +1638,7 @@
                                        Style="{StaticResource EmptyStateTextStyle}"
                                        Visibility="Collapsed"/>
 
-                            <ItemsControl x:Name="itemsGroupBookmarks" Focusable="False" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
+                            <ItemsControl x:Name="itemsGroupBookmarks" Focusable="False" KeyDown="BookmarkList_KeyDown" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type models:Bookmark}">
                                         <Button Style="{StaticResource RowButtonStyle}"
@@ -1661,7 +1663,7 @@
                                                     <MenuItem Header="{loc:Loc Bookmark_MoveDown}" Click="MenuItemMoveBookmarkForward_Click" Tag="{Binding}"/>
                                                     <MenuItem Header="{loc:Loc Bookmark_MoveToBar}" Click="MenuGroupBookmarkMoveToBar_Click" Tag="{Binding}"/>
                                                     <Separator/>
-                                                    <MenuItem Header="{loc:Loc Bookmark_Delete}" Click="MenuItemDeleteBookmark_Click" Tag="{Binding}"/>
+                                                    <MenuItem Header="{loc:Loc Bookmark_Delete}" InputGestureText="{loc:Loc Key_Delete}" Click="MenuItemDeleteBookmark_Click" Tag="{Binding}"/>
                                                 </ContextMenu>
                                             </Button.ContextMenu>
                                             <Grid>

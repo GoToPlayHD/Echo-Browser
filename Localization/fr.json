@@ -678,7 +678,7 @@
   "Settings_ClearOnExit": "Supprimer les données de navigation à la fermeture",
   "Settings_ClearOnExitDesc": "Supprime l’historique, les cookies, les données de sites et le cache à la fermeture de la dernière fenêtre. Les mots de passe sont conservés.",
   "Bookmark_DeletedToast": "Favori « {0} » supprimé",
-  "Bookmark_GroupDeletedToast": "Groupe « {0} » supprimé avec {1} favoris",
+  "Bookmark_GroupDeletedToast": "Groupe « {0} » supprimé (favoris : {1})",
   "Bookmark_Edit": "Modifier…",
   "Bookmark_EditAction": "Modifier",
   "Bookmark_SavedToast": "Favori enregistré",
@@ -700,7 +700,7 @@
   "Cmd_UngroupTab": "Retirer l’onglet du groupe",
   "Data_UnreadableTitle": "Certaines données n’ont pas pu être lues",
   "Data_UnreadableMessage": "Echo n’a pas pu ouvrir ces fichiers : {0}\n\nVos données n’ont pas été supprimées. Echo n’écrasera pas ces fichiers pendant cette session ; les modifications ne seront donc pas enregistrées. Fermez les programmes susceptibles de les utiliser (sauvegarde ou antivirus, par exemple), puis redémarrez Echo.",
-  "Group_AccessibleName": "Groupe d’onglets {0}, {1} onglets",
+  "Group_AccessibleName": "Groupe d’onglets {0}, onglets : {1}",
   "Key_Ctrl": "Ctrl",
   "Key_Shift": "Maj",
   "Key_Delete": "Suppr",
@@ -761,5 +761,9 @@
   "Downloads_FailBlocked": "Bloqué : fichier jugé dangereux ou non autorisé",
   "Downloads_FailNetwork": "Échec : connexion interrompue",
   "Downloads_FailForbidden": "Échec : le site n'autorise pas l'accès",
-  "Downloads_FailServer": "Échec : le serveur n'a pas fourni le fichier complet"
+  "Downloads_FailServer": "Échec : le serveur n'a pas fourni le fichier complet",
+  "Data_DamagedTitle": "Certaines données étaient endommagées",
+  "Data_DamagedRestored": "Restauré dans l'état du dernier démarrage : {0}",
+  "Data_DamagedLost": "Impossible à restaurer, Echo repart de zéro pour : {0}",
+  "Data_DamagedKept": "Les fichiers endommagés n'ont pas été supprimés. Ils se trouvent dans ce dossier, avec la mention « corrupt » :\n{0}"
 }

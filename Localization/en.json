@@ -678,7 +678,7 @@
   "Settings_ClearOnExit": "Delete browsing data on exit",
   "Settings_ClearOnExitDesc": "Deletes history, cookies, site data and cache when you close the last window. Passwords are kept.",
   "Bookmark_DeletedToast": "Bookmark “{0}” deleted",
-  "Bookmark_GroupDeletedToast": "Group “{0}” with {1} bookmarks deleted",
+  "Bookmark_GroupDeletedToast": "Group “{0}” deleted (bookmarks: {1})",
   "Bookmark_Edit": "Edit…",
   "Bookmark_EditAction": "Edit",
   "Bookmark_SavedToast": "Bookmark saved",
@@ -700,7 +700,7 @@
   "Cmd_UngroupTab": "Remove tab from group",
   "Data_UnreadableTitle": "Some data could not be read",
   "Data_UnreadableMessage": "Echo could not open these files: {0}\n\nYour data has not been deleted. Echo will not overwrite the files in this session, so changes to them will not be saved. Close programs that may be using them (e.g. backup or antivirus software) and restart Echo.",
-  "Group_AccessibleName": "Tab group {0}, {1} tabs",
+  "Group_AccessibleName": "Tab group {0}, tabs: {1}",
   "Key_Ctrl": "Ctrl",
   "Key_Shift": "Shift",
   "Key_Delete": "Del",
@@ -761,5 +761,9 @@
   "Downloads_FailBlocked": "Blocked: the file was rated unsafe or is not allowed",
   "Downloads_FailNetwork": "Failed: the connection was lost",
   "Downloads_FailForbidden": "Failed: the website does not allow access",
-  "Downloads_FailServer": "Failed: the server did not deliver the complete file"
+  "Downloads_FailServer": "Failed: the server did not deliver the complete file",
+  "Data_DamagedTitle": "Some data was damaged",
+  "Data_DamagedRestored": "Restored to how it was when Echo last started: {0}",
+  "Data_DamagedLost": "Could not be restored, so Echo starts over with: {0}",
+  "Data_DamagedKept": "The damaged files were not deleted. They are in this folder, with “corrupt” added to their names:\n{0}"
 }

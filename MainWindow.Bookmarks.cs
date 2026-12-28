@@ -12,6 +12,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using EchoBrowser.Models;
 using EchoBrowser.Services;
 using EchoBrowser.Views;
@@ -84,7 +85,19 @@ namespace EchoBrowser
 
         private void MenuItemDeleteBookmark_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is MenuItem { Tag: Bookmark bookmark }) DeleteBookmark(bookmark);
+            if (sender is not MenuItem { Tag: Bookmark bookmark } item) return;
+            var list = FindVisualParent<ItemsControl>(OwnerOf(item));
+            // Erst wenn das Menü zu ist: Es gibt den Fokus vorher noch an den gelöschten Eintrag zurück
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => DeleteBookmark(bookmark, list));
+        }
+
+        /// <summary>Entf löscht den Eintrag mit dem Fokus – in Leiste, Seitenleiste und Gruppe.</summary>
+        private void BookmarkList_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Delete || e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None) return;
+            if (e.OriginalSource is not FrameworkElement { DataContext: Bookmark bookmark }) return;
+            DeleteBookmark(bookmark, (ItemsControl)sender);
+            e.Handled = true;
         }
 
         private void MenuItemMoveBookmarkBack_Click(object sender, RoutedEventArgs e)
@@ -101,15 +114,28 @@ namespace EchoBrowser
         private static FrameworkElement? OwnerOf(MenuItem item) =>
             (item.Parent as ContextMenu)?.PlacementTarget as FrameworkElement;
 
-        /// <summary>Lesezeichen oder ganze Gruppe löschen – ohne Rückfrage, dafür mit »Rückgängig«.</summary>
-        private void DeleteBookmark(Bookmark bookmark)
+        /// <summary>
+        /// Lesezeichen oder ganze Gruppe löschen – ohne Rückfrage, dafür mit »Rückgängig«. Stand der Fokus in der Liste,
+        /// geht er an den Nachbarn, sonst finge die Tastatur wieder oben im Fenster an.
+        /// </summary>
+        private void DeleteBookmark(Bookmark bookmark, ItemsControl? list = null)
         {
+            int index = list is { IsKeyboardFocusWithin: true } ? list.Items.IndexOf(bookmark) : -1;
             if (_bookmarkService.RemoveBookmark(bookmark) is not { } removed) return;
+            if (index >= 0) FocusBookmarkAt(list!, index);
             ShowToast(
                 bookmark.IsGroup
                     ? Tr.Format("Bookmark_GroupDeletedToast", bookmark.Title, bookmark.Children.Count)
                     : Tr.Format("Bookmark_DeletedToast", bookmark.Title),
                 Tr.Get("Common_Undo"), () => _bookmarkService.Restore(removed));
+        }
+
+        private static void FocusBookmarkAt(ItemsControl list, int index)
+        {
+            if (list.Items.Count == 0) return;
+            list.UpdateLayout();
+            var container = list.ItemContainerGenerator.ContainerFromIndex(Math.Min(index, list.Items.Count - 1)) as FrameworkElement;
+            container?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         }
 
         // Bookmark Drag-and-Drop Reordering with Live Feedback

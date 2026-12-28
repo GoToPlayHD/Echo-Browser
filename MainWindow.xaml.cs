@@ -249,6 +249,15 @@ namespace EchoBrowser
             {
                 ThemedDialogWindow.ShowMessage(this, Tr.Get("Data_UnreadableTitle"), Tr.Format("Data_UnreadableMessage", string.Join(", ", files)));
             }
+
+            var damaged = DataFile.DamagedFiles;
+            if (damaged.Count == 0) return;
+            var lines = new[] { (Key: "Data_DamagedRestored", WasRestored: true), (Key: "Data_DamagedLost", WasRestored: false) }
+                .Select(group => (group.Key, Names: string.Join(", ", damaged.Where(f => f.WasRestored == group.WasRestored).Select(f => f.Name).Distinct())))
+                .Where(group => group.Names != "")
+                .Select(group => Tr.Format(group.Key, group.Names))
+                .Append(Tr.Format("Data_DamagedKept", Path.GetDirectoryName(damaged[0].Path)));
+            ThemedDialogWindow.ShowMessage(this, Tr.Get("Data_DamagedTitle"), string.Join("\n\n", lines));
         }
 
         /// <summary>

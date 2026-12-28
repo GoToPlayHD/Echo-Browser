@@ -120,6 +120,14 @@ namespace EchoBrowser
         /// </summary>
         private async void HandleDownloadStarting(BrowserTab tab, CoreWebView2 core, CoreWebView2DownloadStartingEventArgs args)
         {
+            if (RestartedDownload(tab, args.DownloadOperation) is { } restarted)
+            {
+                args.ResultFilePath = restarted.FilePath;
+                args.Handled = true;
+                FollowDownload(restarted, tab, core, args.DownloadOperation);
+                return;
+            }
+
             string fileName = Path.GetFileName(args.ResultFilePath);
             string folder = AppSettingsService.Instance.Settings.DownloadPath;
             if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
@@ -177,6 +185,20 @@ namespace EchoBrowser
             }
         }
 
+        /// <summary>
+        /// Reißt die Verbindung ab, beginnt Chromium einen Download, den der Server nicht fortsetzen kann, bis zu fünfmal von
+        /// vorn – und WebView2 meldet ihn jedes Mal wie einen neuen, mit neuem Objekt. Zu erkennen ist das am Grund der
+        /// Unterbrechung, den ein neuer Download nicht hat. Gibt den Eintrag zurück, der dann weiterläuft.
+        /// </summary>
+        private static DownloadItem? RestartedDownload(BrowserTab tab, CoreWebView2DownloadOperation operation)
+        {
+            if (operation.InterruptReason == CoreWebView2DownloadInterruptReason.None) return null;
+            string source = DownloadItem.StorableSource(operation.Uri);
+            return DownloadService.Instance.Items.FirstOrDefault(i =>
+                i.IsInProgress && i.OwnerTab == tab && i.Operation != null && i.SourceUrl == source &&
+                i.Operation.InterruptReason != CoreWebView2DownloadInterruptReason.None);
+        }
+
         private static bool IsDownloadPathTaken(string path) =>
             File.Exists(path) || Directory.Exists(path) ||
             DownloadService.Instance.Items.Any(i => i.IsInProgress && i.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
@@ -184,17 +206,16 @@ namespace EchoBrowser
         /// <summary>Download in die gemeinsame Liste aufnehmen und seinen Zustand verfolgen.</summary>
         private void TrackDownload(BrowserTab tab, CoreWebView2 core, CoreWebView2DownloadOperation operation, string filePath)
         {
-            // Welche Seite den Download ausgelöst hat – bestimmt, ob eine Erweiterung sofort angeboten wird
-            string initiatedBy = core.Source;
             var download = new DownloadItem
             {
                 FileName = Path.GetFileName(filePath),
                 FilePath = filePath,
                 SourceUrl = DownloadItem.StorableSource(operation.Uri),
-                InitiatedBy = UrlHelper.HostOf(initiatedBy) ?? "",
+                InitiatedBy = UrlHelper.HostOf(core.Source) ?? "",
                 IsIncognito = _isIncognito,
                 TotalBytes = operation.TotalBytesToReceive.HasValue ? (long)operation.TotalBytesToReceive.Value : 0,
-                Operation = operation,
+                // Bestimmt, ob eine Erweiterung sofort angeboten wird
+                IsFromWebStorePage = InternalPageSecurity.IsWebStorePage(core.Source),
                 OwnerTab = tab
             };
 
@@ -202,13 +223,7 @@ namespace EchoBrowser
 
             // Der Download braucht die WebView des Tabs bis zum Ende
             tab.ActiveDownloads++;
-            bool finished = false;
-            void Finished()
-            {
-                if (finished) return;
-                finished = true;
-                OnTabDownloadFinished(tab);
-            }
+            FollowDownload(download, tab, core, operation);
 
             // Tab nur für den Download geöffnet ("Erneut versuchen", Link mit target=_blank): kein leerer Tab zurück
             if ((string.IsNullOrEmpty(core.Source) || core.Source == "about:blank") && !core.CanGoBack && Tabs.Contains(tab) && Tabs.Count > 1)
@@ -222,9 +237,16 @@ namespace EchoBrowser
                 downloadsPanel.Refresh();
                 OpenWithoutTakingFocus(popupDownloads);
             }
+        }
+
+        private void FollowDownload(DownloadItem download, BrowserTab tab, CoreWebView2 core, CoreWebView2DownloadOperation operation)
+        {
+            download.Operation = operation;
+            download.IsPaused = false;
 
             operation.BytesReceivedChanged += (s, e) =>
             {
+                if (download.Operation != operation) return;
                 download.BytesReceived = (long)operation.BytesReceived;
                 if (download.TotalBytes == 0 && operation.TotalBytesToReceive is ulong total)
                 {
@@ -234,6 +256,8 @@ namespace EchoBrowser
 
             operation.StateChanged += (s, e) =>
             {
+                // Beendet, aufgegeben oder neu begonnen: Dieses Objekt steht nicht mehr für den Eintrag
+                if (download.Operation != operation) return;
                 switch (operation.State)
                 {
                     case CoreWebView2DownloadState.Completed:
@@ -246,13 +270,13 @@ namespace EchoBrowser
                         // Erweiterung sofort zur Installation anbieten – nur wenn der Nutzer selbst im Chrome Web Store ist.
                         // Von Googles Server kann jede Seite laden lassen und so den Dialog über ihrem eigenen Text
                         // aufgehen lassen; solche .crx lassen sich über "Installieren" im Download-Flyout installieren.
-                        // Profil VOR Finished() holen: das gibt einen nur für den Download aufbewahrten Tab samt Core frei.
-                        if (download.IsCrx && File.Exists(download.FilePath) && InternalPageSecurity.IsWebStorePage(initiatedBy) &&
+                        // Profil vorher holen: OnTabDownloadFinished gibt einen nur für den Download aufbewahrten Tab samt Core frei.
+                        if (download.IsCrx && File.Exists(download.FilePath) && download.IsFromWebStorePage &&
                             DownloadService.IsTrustedCrxSource(operation.Uri))
                         {
                             _ = OfferCrxInstallAsync(TryGetProfile(core), download.FilePath);
                         }
-                        Finished();
+                        OnTabDownloadFinished(tab);
                         break;
 
                     case CoreWebView2DownloadState.Interrupted:
@@ -269,7 +293,7 @@ namespace EchoBrowser
                             download.IsCancelled = true;
                             download.Operation = null;
                             download.OwnerTab = null;
-                            Finished();
+                            OnTabDownloadFinished(tab);
                         }
                         break;
 

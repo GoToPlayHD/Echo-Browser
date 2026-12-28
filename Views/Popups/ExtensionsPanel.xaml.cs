@@ -35,6 +35,9 @@ namespace EchoBrowser.Views.Popups
         public string Id { get; }
         public string Name { get; }
         public string Details => $"{Name}\n{Id}";
+
+        /// <summary>Name des Eintrags für Screenreader – Listen lesen sonst den Typnamen vor.</summary>
+        public override string ToString() => Name;
         public ImageSource? Icon { get; }
 
         public bool IsEnabled

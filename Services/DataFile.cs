@@ -23,6 +23,7 @@ namespace EchoBrowser.Services
 
         private static readonly object BlockedSync = new();
         private static readonly List<string> Blocked = new();
+        private static readonly List<DamagedFile> Damaged = new();
 
         private readonly bool _keepBackup;
 
@@ -38,6 +39,12 @@ namespace EchoBrowser.Services
         public static IReadOnlyList<string> BlockedFiles
         {
             get { lock (BlockedSync) return Blocked.ToList(); }
+        }
+
+        /// <summary>Alle Dateien, die beschädigt waren und beiseitegelegt wurden (für den Hinweis an den Nutzer).</summary>
+        public static IReadOnlyList<DamagedFile> DamagedFiles
+        {
+            get { lock (BlockedSync) return Damaged.ToList(); }
         }
 
         /// <param name="keepBackup">
@@ -67,16 +74,15 @@ namespace EchoBrowser.Services
             }
             if (error == null) return null; // es gibt noch keine Datei
 
-            if (error is IOException or UnauthorizedAccessException)
-            {
-                Block(error);
-            }
-            else if (!AtomicFile.Quarantine(Path, error))
-            {
-                Block(error);
-            }
+            bool isDamaged = error is not (IOException or UnauthorizedAccessException) && AtomicFile.Quarantine(Path, error);
+            if (!isDamaged) Block(error);
 
-            if (!_keepBackup || TryLoad(BackupPath, parse, out _) is not { } restored) return null;
+            var restored = _keepBackup ? TryLoad(BackupPath, parse, out _) : null;
+            if (isDamaged)
+            {
+                lock (BlockedSync) Damaged.Add(new DamagedFile(Path, restored != null));
+            }
+            if (restored == null) return null;
             Log.Info($"{System.IO.Path.GetFileName(Path)}: Sicherung vom letzten Start verwendet");
             WasLoaded = true;
             return restored;
@@ -146,5 +152,11 @@ namespace EchoBrowser.Services
 
         /// <summary>Aus JSON lesen; ungültiges JSON löst <see cref="JsonException"/> aus und legt die Datei beiseite.</summary>
         public T? LoadJson<T>() where T : class => Load(json => JsonSerializer.Deserialize<T>(json));
+    }
+
+    /// <summary>Beschädigte Datendatei; die Kopie liegt daneben (»name.json.corrupt-…«).</summary>
+    public sealed record DamagedFile(string Path, bool WasRestored)
+    {
+        public string Name => System.IO.Path.GetFileName(Path);
     }
 }

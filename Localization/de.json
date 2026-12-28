@@ -678,7 +678,7 @@
   "Settings_ClearOnExit": "Browserdaten beim Beenden löschen",
   "Settings_ClearOnExitDesc": "Löscht Verlauf, Cookies, Website-Daten und Cache, sobald du das letzte Fenster schließt. Passwörter bleiben.",
   "Bookmark_DeletedToast": "Lesezeichen »{0}« gelöscht",
-  "Bookmark_GroupDeletedToast": "Gruppe »{0}« mit {1} Lesezeichen gelöscht",
+  "Bookmark_GroupDeletedToast": "Gruppe »{0}« gelöscht (Lesezeichen: {1})",
   "Bookmark_Edit": "Bearbeiten…",
   "Bookmark_EditAction": "Bearbeiten",
   "Bookmark_SavedToast": "Lesezeichen gespeichert",
@@ -700,7 +700,7 @@
   "Cmd_UngroupTab": "Tab aus der Gruppe entfernen",
   "Data_UnreadableTitle": "Einige Daten konnten nicht gelesen werden",
   "Data_UnreadableMessage": "Echo konnte diese Dateien nicht öffnen: {0}\n\nDeine Daten sind nicht gelöscht. Echo überschreibt die Dateien in dieser Sitzung nicht; Änderungen daran werden deshalb nicht gespeichert. Schließe Programme, die sie verwenden könnten (z.B. Datensicherung oder Virenschutz), und starte Echo neu.",
-  "Group_AccessibleName": "Tab-Gruppe {0}, {1} Tabs",
+  "Group_AccessibleName": "Tab-Gruppe {0}, Tabs: {1}",
   "Key_Ctrl": "Strg",
   "Key_Shift": "Umschalt",
   "Key_Delete": "Entf",
@@ -761,5 +761,9 @@
   "Downloads_FailBlocked": "Blockiert: Datei wurde als unsicher eingestuft oder ist nicht erlaubt",
   "Downloads_FailNetwork": "Fehlgeschlagen: Verbindung unterbrochen",
   "Downloads_FailForbidden": "Fehlgeschlagen: Die Website erlaubt den Zugriff nicht",
-  "Downloads_FailServer": "Fehlgeschlagen: Der Server hat die Datei nicht vollständig geliefert"
+  "Downloads_FailServer": "Fehlgeschlagen: Der Server hat die Datei nicht vollständig geliefert",
+  "Data_DamagedTitle": "Einige Daten waren beschädigt",
+  "Data_DamagedRestored": "Auf dem Stand des letzten Starts wiederhergestellt: {0}",
+  "Data_DamagedLost": "Ließ sich nicht wiederherstellen, Echo beginnt damit neu: {0}",
+  "Data_DamagedKept": "Die beschädigten Dateien sind nicht gelöscht. Sie liegen mit dem Zusatz „corrupt“ in diesem Ordner:\n{0}"
 }

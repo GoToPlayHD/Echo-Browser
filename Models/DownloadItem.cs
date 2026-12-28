@@ -11,6 +11,9 @@ namespace EchoBrowser.Models
     /// <summary>Ein Download – laufend (mit WebView2-Operation) oder aus der gespeicherten Liste.</summary>
     public class DownloadItem : INotifyPropertyChanged
     {
+        /// <summary>Name des Eintrags für Screenreader – Listen lesen sonst den Typnamen vor.</summary>
+        public override string ToString() => FileName;
+
         private long _bytesReceived;
         private long _totalBytes;
         private bool _isCompleted;
@@ -81,6 +84,10 @@ namespace EchoBrowser.Models
         /// <summary>Aus einem Inkognito-Fenster: wird nie in downloads.json gespeichert.</summary>
         [JsonIgnore]
         public bool IsIncognito { get; init; }
+
+        /// <summary>Im Chrome Web Store angeklickt: Nur dann bietet Echo eine Erweiterung sofort zur Installation an.</summary>
+        [JsonIgnore]
+        public bool IsFromWebStorePage { get; init; }
 
         [JsonIgnore]
         public bool IsCrx => FileName.EndsWith(".crx", StringComparison.OrdinalIgnoreCase);

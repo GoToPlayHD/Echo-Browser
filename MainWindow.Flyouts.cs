@@ -59,6 +59,7 @@ namespace EchoBrowser
             foreach (var popup in Notices)
             {
                 KeepKeyboardInPopup(popup);
+                popup.Opened += (s, e) => _newNotice = popup;
                 if (popup.Child is not { } child) continue;
                 KeyboardNavigation.SetTabNavigation(child, KeyboardNavigationMode.Cycle);
                 child.KeyDown += (s, e) =>
@@ -216,6 +217,11 @@ namespace EchoBrowser
 
         #region Bereiche des Fensters (F6)
 
+        /// <summary>Hinweis, der erschienen ist und in dem die Tastatur noch nicht war.</summary>
+        private Popup? _newNotice;
+
+        private bool CanTakeFocus(Popup notice) => notice != popupToast || btnToastAction.IsVisible;
+
         private sealed record FocusPane(Func<bool> HasFocus, Action Focus);
 
         /// <summary>
@@ -224,10 +230,18 @@ namespace EchoBrowser
         /// </summary>
         private void CycleFocusPane(int direction)
         {
+            // Ein neuer Hinweis kommt zuerst dran: »Rückgängig« ist nur kurz zu sehen. Danach geht es normal im Kreis weiter
+            if (_newNotice is { IsOpen: true } notice && CanTakeFocus(notice))
+            {
+                _newNotice = null;
+                FocusInto(notice);
+                return;
+            }
+
             var panes = new List<FocusPane>();
             foreach (var popup in Notices)
             {
-                if (popup.IsOpen && (popup != popupToast || btnToastAction.IsVisible))
+                if (popup.IsOpen && CanTakeFocus(popup))
                 {
                     panes.Add(new(() => popup.Child.IsKeyboardFocusWithin, () => FocusInto(popup)));
                 }
@@ -264,7 +278,7 @@ namespace EchoBrowser
 
         private void RepositionNotices()
         {
-            foreach (var popup in new[] { popupPageNotice, popupToast })
+            foreach (var popup in Notices)
             {
                 if (!popup.IsOpen) continue;
                 // WPF berechnet die Lage eines offenen Popups nur neu, wenn sich eine seiner Eigenschaften ändert

@@ -9,6 +9,9 @@ namespace EchoBrowser.Services
         public string Name => SitePermissionTexts.Name(Kind);
 
         public string StateText => Tr.Get(State == CoreWebView2PermissionState.Allow ? "Perm_Allowed" : "Perm_Blocked");
+
+        /// <summary>Name des Eintrags für Screenreader – Listen lesen sonst alle Felder des Records vor.</summary>
+        public override string ToString() => $"{Name}: {StateText}";
     }
 
     /// <summary>Übersetzte Bezeichnungen für Berechtigungen und welche davon Echo selbst abfragt.</summary>

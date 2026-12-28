@@ -678,7 +678,7 @@
   "Settings_ClearOnExit": "Eliminar los datos de navegación al salir",
   "Settings_ClearOnExitDesc": "Elimina historial, cookies, datos de sitios y caché al cerrar la última ventana. Las contraseñas se conservan.",
   "Bookmark_DeletedToast": "Marcador «{0}» eliminado",
-  "Bookmark_GroupDeletedToast": "Grupo «{0}» eliminado con {1} marcadores",
+  "Bookmark_GroupDeletedToast": "Grupo «{0}» eliminado (marcadores: {1})",
   "Bookmark_Edit": "Editar…",
   "Bookmark_EditAction": "Editar",
   "Bookmark_SavedToast": "Marcador guardado",
@@ -700,7 +700,7 @@
   "Cmd_UngroupTab": "Quitar la pestaña del grupo",
   "Data_UnreadableTitle": "No se pudieron leer algunos datos",
   "Data_UnreadableMessage": "Echo no pudo abrir estos archivos: {0}\n\nTus datos no se han eliminado. Echo no sobrescribirá los archivos en esta sesión, por lo que los cambios no se guardarán. Cierra los programas que puedan estar usándolos (por ejemplo, copias de seguridad o antivirus) y reinicia Echo.",
-  "Group_AccessibleName": "Grupo de pestañas {0}, {1} pestañas",
+  "Group_AccessibleName": "Grupo de pestañas {0}, pestañas: {1}",
   "Key_Ctrl": "Ctrl",
   "Key_Shift": "Mayús",
   "Key_Delete": "Supr",
@@ -761,5 +761,9 @@
   "Downloads_FailBlocked": "Bloqueado: el archivo se considera peligroso o no está permitido",
   "Downloads_FailNetwork": "Error: se interrumpió la conexión",
   "Downloads_FailForbidden": "Error: el sitio web no permite el acceso",
-  "Downloads_FailServer": "Error: el servidor no entregó el archivo completo"
+  "Downloads_FailServer": "Error: el servidor no entregó el archivo completo",
+  "Data_DamagedTitle": "Algunos datos estaban dañados",
+  "Data_DamagedRestored": "Restaurado al estado del último inicio: {0}",
+  "Data_DamagedLost": "No se pudo restaurar, Echo empieza de nuevo con: {0}",
+  "Data_DamagedKept": "Los archivos dañados no se han eliminado. Están en esta carpeta, con el añadido «corrupt»:\n{0}"
 }

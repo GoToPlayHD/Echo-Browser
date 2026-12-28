@@ -9,6 +9,9 @@ namespace EchoBrowser.Models
 {
     public class Bookmark : INotifyPropertyChanged
     {
+        /// <summary>Name des Eintrags für Screenreader – Listen lesen sonst den Typnamen vor.</summary>
+        public override string ToString() => Title;
+
         private string _title = string.Empty;
         private string _url = string.Empty;
         private bool _isGroup = false;
