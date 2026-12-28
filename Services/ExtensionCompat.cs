@@ -111,12 +111,13 @@ namespace EchoBrowser.Services
                 }
 
                 string original = worker.TrimStart('/');
+                string? oldWrapper = null;
                 if (Path.GetFileName(original) == WrapperFileName)
                 {
                     // Schon umgestellt: nur die Schicht aktualisieren (der Verweis auf das Original steht im Wrapper) …
                     if (original != WrapperFileName || OriginalInOldWrapper(extensionFolder) is not { } moved) return true;
                     // … außer der Wrapper stammt aus einer älteren Version und liegt im falschen Ordner
-                    File.Delete(Path.Combine(extensionFolder, WrapperFileName));
+                    oldWrapper = Path.GetFullPath(Path.Combine(extensionFolder, WrapperFileName));
                     original = moved;
                 }
 
@@ -130,18 +131,29 @@ namespace EchoBrowser.Services
                     return false;
                 }
 
-                string compat = JsString("/" + CompatFileName);
-                string file = JsString("./" + original[(slash + 1)..]);
-                const string note = "// Von Echo-Browser eingefügt: Kompatibilitätsschicht vor dem eigentlichen Service Worker laden.\n";
-                File.WriteAllText(wrapperPath, note + (isModule ? $"import {compat};\nimport {file};\n" : $"importScripts({compat}, {file});\n"));
+                // Nach einer Rückkehr zu 1.3.1 zeigt deren Wrapper auf unseren: Der ist schon richtig, neu geschrieben riefe er
+                // sich selbst auf
+                if (original[(slash + 1)..] != WrapperFileName)
+                {
+                    string compat = JsString("/" + CompatFileName);
+                    string file = JsString("./" + original[(slash + 1)..]);
+                    const string note = "// Von Echo-Browser eingefügt: Kompatibilitätsschicht vor dem eigentlichen Service Worker laden.\n";
+                    File.WriteAllText(wrapperPath, note + (isModule ? $"import {compat};\nimport {file};\n" : $"importScripts({compat}, {file});\n"));
+                }
+                else if (!File.Exists(wrapperPath))
+                {
+                    return false;
+                }
 
                 background["service_worker"] = directory + WrapperFileName;
                 File.Delete(Path.Combine(extensionFolder, RegisteredMarkerFileName));
-                File.WriteAllText(manifestPath, manifest.ToJsonString(new JsonSerializerOptions
+                AtomicFile.WriteAllText(manifestPath, manifest.ToJsonString(new JsonSerializerOptions
                 {
                     WriteIndented = true,
                     Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
                 }));
+                // Erst jetzt: Nur der alte Wrapper kennt das Original. Bricht der Umzug vorher ab, klappt er beim nächsten Start
+                if (oldWrapper != null && !oldWrapper.Equals(wrapperPath, StringComparison.OrdinalIgnoreCase)) File.Delete(oldWrapper);
                 return true;
             }
             catch (Exception ex)

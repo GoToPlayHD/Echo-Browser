@@ -209,8 +209,12 @@ namespace EchoBrowser
         {
             var opener = index > 0 && index <= Tabs.Count ? Tabs[index - 1] : null;
             var tab = AddNewTab(url, title: title);
-            if (tab == null) return;
+            if (tab != null) PlaceNewTab(tab, index, opener);
+        }
 
+        /// <summary>Gerade angehängten Tab an seine Stelle und in die Gruppe des Tabs holen, aus dem er kommt.</summary>
+        private void PlaceNewTab(BrowserTab tab, int index, BrowserTab? opener)
+        {
             int last = Tabs.Count - 1;
             int target = Math.Clamp(index, 0, last);
             if (target != last)

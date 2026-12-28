@@ -98,6 +98,52 @@ public class ExtensionCompatTests
         finally { Directory.Delete(dir, true); }
     }
 
+    [Fact]
+    public void WrapperMove_InterruptedByLockedManifest_SucceedsNextTime()
+    {
+        string dir = NewExtension("""{ "manifest_version": 3, "background": { "service_worker": "echo-service-worker.js" } }""");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "js"));
+            File.WriteAllText(Path.Combine(dir, ExtensionCompat.WrapperFileName), "importScripts('echo-compat.js', 'js/bg.js');");
+
+            using (new FileStream(Path.Combine(dir, "manifest.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Assert.False(ExtensionCompat.Apply(dir));
+            }
+            Assert.True(File.Exists(Path.Combine(dir, Worker(dir)))); // läuft bis dahin mit dem alten Wrapper weiter
+
+            Assert.True(ExtensionCompat.Apply(dir));
+            Assert.Equal("js/" + ExtensionCompat.WrapperFileName, Worker(dir));
+            Assert.Contains("\"./bg.js\"", File.ReadAllText(Path.Combine(dir, "js", ExtensionCompat.WrapperFileName)));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Theory]
+    [InlineData("importScripts('echo-compat.js', 'js/echo-service-worker.js');", "")]
+    [InlineData("import './echo-compat.js';\nimport './js/echo-service-worker.js';", ", \"type\": \"module\"")]
+    public void WrapperAroundOurWrapper_AfterReturnFromOlderVersion_KeepsTheOriginal(string oldWrapper, string type)
+    {
+        string dir = NewExtension($$"""{ "manifest_version": 3, "background": { "service_worker": "js/bg.js"{{type}} } }""");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "js"));
+            Assert.True(ExtensionCompat.Apply(dir));
+
+            // Das macht 1.3.1 daraus
+            string manifest = Path.Combine(dir, "manifest.json");
+            File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("js/" + ExtensionCompat.WrapperFileName, ExtensionCompat.WrapperFileName));
+            File.WriteAllText(Path.Combine(dir, ExtensionCompat.WrapperFileName), oldWrapper);
+
+            Assert.True(ExtensionCompat.Apply(dir));
+            Assert.Equal("js/" + ExtensionCompat.WrapperFileName, Worker(dir));
+            Assert.Contains("\"./bg.js\"", File.ReadAllText(Path.Combine(dir, "js", ExtensionCompat.WrapperFileName)));
+            Assert.False(File.Exists(Path.Combine(dir, ExtensionCompat.WrapperFileName)));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Theory]
     [InlineData("../../outside/bg.js")]
     [InlineData("C:/Windows/bg.js")]

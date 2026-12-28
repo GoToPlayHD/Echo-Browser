@@ -364,10 +364,13 @@ namespace EchoBrowser
             // Per Skript geöffnete Fenster (OAuth, Zahlung) immer im Vordergrund, Links mit target=_blank
             // wie eingestellt; die Seite behält über window.opener die Verbindung zum neuen Tab
             bool isScriptPopup = args.WindowFeatures?.HasPosition == true || args.WindowFeatures?.HasSize == true;
-            bool activate = isScriptPopup || !AppSettingsService.Instance.Settings.OpenNewTabInBackground;
+            // Strg+U aus der Seite führt Chromium aus: vorne und neben der Seite, wie bei Echos eigenem Befehl
+            bool isSource = args.Uri.StartsWith("view-source:", StringComparison.OrdinalIgnoreCase);
+            bool activate = isSource || isScriptPopup || !AppSettingsService.Instance.Settings.OpenNewTabInBackground;
             string url = string.IsNullOrWhiteSpace(args.Uri) ? BlankUrl : args.Uri;
             // Der Tab-Titel gehört ohnehin der Seite – dort darf das Ziel schon während des Ladens stehen
-            AddNewTab(url, activateTab: activate, title: UrlHelper.ShortHost(url) ?? BlankUrl, openerRequest: args);
+            var newTab = AddNewTab(url, activateTab: activate, title: UrlHelper.ShortHost(url) ?? BlankUrl, openerRequest: args);
+            if (isSource && newTab != null) PlaceNewTab(newTab, Tabs.IndexOf(tab) + 1, tab);
         }
 
         private async Task ConfigureCoreWebViewAsync(BrowserTab tab, WebView2 webView, CoreWebView2 core)
