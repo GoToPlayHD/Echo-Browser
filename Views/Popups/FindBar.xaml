@@ -46,7 +46,7 @@
                           Content="Aa"
                           FontWeight="SemiBold"
                           ToolTip="{loc:Loc Find_MatchCase}"
-                          Click="BtnMatchCase_Click"/>
+                          Checked="BtnMatchCase_Changed" Unchecked="BtnMatchCase_Changed"/>
             <Button Style="{DynamicResource IconButtonStyle}"
                     ToolTip="{loc:Loc Find_Previous}"
                     Click="BtnPrevious_Click">

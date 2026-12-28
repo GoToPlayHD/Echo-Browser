@@ -322,10 +322,11 @@ namespace EchoBrowser
         {
             extensionsPanel.PinToggleRequested += TogglePinExtension;
             extensionsPanel.OpenSettingsRequested += OpenExtensionSettings;
-            extensionsPanel.OpenPopupRequested += (ext, anchor) =>
+            extensionsPanel.OpenPopupRequested += ext =>
             {
+                // Unter dem Knopf der Symbolleiste: Die Zeile im Flyout gibt es gleich nicht mehr
                 popupExtensions.IsOpen = false;
-                OpenExtensionPopup(ext, anchor);
+                OpenExtensionPopup(ext, btnExtensions);
             };
             extensionsPanel.EnableRequested += async (ext, enable) => await SetExtensionEnabledAsync(ext, enable);
             extensionsPanel.RemoveRequested += async ext => await ConfirmAndRemoveExtensionAsync(ext);

@@ -46,8 +46,11 @@ namespace EchoBrowser.Views.Popups
         // Nicht sofort: Eine neue Akzentfarbe steht erst nach dem Ereignis in den Einstellungen
         private void OnThemeChanged(ThemePreset preset) => Dispatcher.BeginInvoke(new Action(ShowCurrentChoice));
 
+        private bool _isShowingChoice;
+
         private void ShowCurrentChoice()
         {
+            _isShowingChoice = true;
             string preset = ThemeManager.Instance.CurrentPreset.ToString();
             foreach (RadioButton choice in panelPresets.Children)
             {
@@ -70,18 +73,20 @@ namespace EchoBrowser.Views.Popups
             {
                 choice.IsChecked = (string?)choice.Content == accent;
             }
+            _isShowingChoice = false;
         }
 
-        private void Preset_Click(object sender, RoutedEventArgs e)
+        // Checked statt Click: Screenreader wählen aus, ohne zu klicken
+        private void Preset_Checked(object sender, RoutedEventArgs e)
         {
-            ThemeManager.Instance.ApplyAndSavePreset((string)((RadioButton)e.OriginalSource).Tag);
-            SelectionMade?.Invoke();
+            if (!_isShowingChoice) ThemeManager.Instance.ApplyAndSavePreset((string)((RadioButton)e.OriginalSource).Tag);
         }
 
-        private void Accent_Click(object sender, RoutedEventArgs e)
+        private void Accent_Checked(object sender, RoutedEventArgs e)
         {
-            ThemeManager.Instance.ApplyAndSaveAccentColor((string)((RadioButton)e.OriginalSource).Content);
-            SelectionMade?.Invoke();
+            if (!_isShowingChoice) ThemeManager.Instance.ApplyAndSaveAccentColor((string)((RadioButton)e.OriginalSource).Content);
         }
+
+        private void Choice_Click(object sender, RoutedEventArgs e) => SelectionMade?.Invoke();
     }
 }

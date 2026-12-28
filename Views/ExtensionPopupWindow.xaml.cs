@@ -76,8 +76,10 @@ namespace EchoBrowser.Views
             btnKeepOpen.ToolTip = Tr.Get(keepOpen ? "ExtPopup_KeepOpenActive" : "ExtPopup_KeepOpen");
         }
 
-        private void BtnKeepOpen_Click(object sender, RoutedEventArgs e)
+        // Nicht Click: Screenreader schalten um, ohne zu klicken
+        private void BtnKeepOpen_Changed(object sender, RoutedEventArgs e)
         {
+            if (btnKeepOpen.IsChecked == IsKeptOpen) return;
             SetKeptOpen(!IsKeptOpen);
             KeepOpenChanged?.Invoke(ExtensionId, IsKeptOpen);
         }

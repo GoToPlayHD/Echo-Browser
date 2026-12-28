@@ -87,7 +87,7 @@
             <StackPanel x:Name="panelPresets"
                         KeyboardNavigation.TabNavigation="Once"
                         KeyboardNavigation.DirectionalNavigation="Contained"
-                        ButtonBase.Click="Preset_Click">
+                        ToggleButton.Checked="Preset_Checked" ButtonBase.Click="Choice_Click">
                 <RadioButton Style="{StaticResource PresetStyle}" Tag="System" Content="{loc:Loc Theme_System}"/>
                 <RadioButton Style="{StaticResource PresetStyle}" Tag="SilverAnthracite" Content="{loc:Loc Theme_SilverAnthracite}"/>
                 <RadioButton Style="{StaticResource PresetStyle}" Tag="MidnightOled" Content="{loc:Loc Theme_MidnightOled}"/>
@@ -100,7 +100,7 @@
             <WrapPanel x:Name="panelAccents"
                        KeyboardNavigation.TabNavigation="Once"
                        KeyboardNavigation.DirectionalNavigation="Contained"
-                       ButtonBase.Click="Accent_Click">
+                       ToggleButton.Checked="Accent_Checked" ButtonBase.Click="Choice_Click">
                 <RadioButton Style="{StaticResource AccentStyle}" Content="#C4C7CC" ToolTip="{loc:Loc Color_Silver}"/>
                 <RadioButton Style="{StaticResource AccentStyle}" Content="#38BDF8" ToolTip="{loc:Loc Color_IceBlue}"/>
                 <RadioButton Style="{StaticResource AccentStyle}" Content="#34D399" ToolTip="{loc:Loc Color_Emerald}"/>

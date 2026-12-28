@@ -63,7 +63,7 @@ namespace EchoBrowser.Views.Popups
         private void TxtFind_TextChanged(object sender, TextChangedEventArgs e) =>
             SearchChanged?.Invoke(txtFind.Text, MatchCase);
 
-        private void BtnMatchCase_Click(object sender, RoutedEventArgs e) =>
+        private void BtnMatchCase_Changed(object sender, RoutedEventArgs e) =>
             SearchChanged?.Invoke(txtFind.Text, MatchCase);
 
         /// <summary>Esc schließt von überall in der Leiste; Enter sucht nur im Eingabefeld weiter, sonst löst es den Knopf aus.</summary>

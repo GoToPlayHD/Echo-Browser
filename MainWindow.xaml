@@ -847,7 +847,7 @@
                     <MenuItem Header="{loc:Loc Bookmark_AddMenu}" Click="MenuAddBookmark_Click"/>
                     <MenuItem Header="{loc:Loc Bookmark_NewGroupMenu}" Click="MenuAddGroup_Click"/>
                     <Separator/>
-                    <MenuItem x:Name="menuLockBookmarksBar" Header="{loc:Loc Bookmark_LockBar}" IsCheckable="True" Click="MenuLockBookmarksBar_Click"/>
+                    <MenuItem x:Name="menuLockBookmarksBar" Header="{loc:Loc Bookmark_LockBar}" IsCheckable="True" Checked="MenuLockBookmarksBar_Changed" Unchecked="MenuLockBookmarksBar_Changed"/>
                     <MenuItem Header="{loc:Loc Bookmark_HideBar}" Click="MenuToggleBookmarksBar_Click"/>
                 </ContextMenu>
             </Border.ContextMenu>
@@ -1520,8 +1520,8 @@
                     <Separator/>
 
                     <MenuItem x:Name="menuChkBookmarksBar" Header="{loc:Loc Menu_BookmarksBar}" InputGestureText="{loc:Gesture toggleBookmarksBar}"
-                              IsCheckable="True" Click="MenuToggleBookmarksBar_Click"/>
-                    <MenuItem x:Name="menuChkSidebar" Header="{loc:Loc Toolbar_Sidebar}" IsCheckable="True" Click="MenuToggleSidebar_Click"/>
+                              IsCheckable="True" Checked="MenuChkBookmarksBar_Changed" Unchecked="MenuChkBookmarksBar_Changed"/>
+                    <MenuItem x:Name="menuChkSidebar" Header="{loc:Loc Toolbar_Sidebar}" IsCheckable="True" Checked="MenuChkSidebar_Changed" Unchecked="MenuChkSidebar_Changed"/>
                     <MenuItem Header="{loc:Loc Menu_CustomizeTheme}" Click="MenuOpenThemePicker_Click"/>
                     <Separator/>
 

@@ -435,6 +435,18 @@ private void BtnMenu_Click(object sender, RoutedEventArgs e)
             win.Show();
         }
 
+        // Haken im Menü: nicht Click, denn Screenreader schalten um, ohne zu klicken. Beim bloßen Anzeigen des Stands
+        // (MainWindow.SettingsSync.cs) stimmt er schon überein
+        private void MenuChkBookmarksBar_Changed(object sender, RoutedEventArgs e)
+        {
+            if (menuChkBookmarksBar.IsChecked != _isBookmarksBarVisible) MenuToggleBookmarksBar_Click(sender, e);
+        }
+
+        private void MenuChkSidebar_Changed(object sender, RoutedEventArgs e)
+        {
+            if (menuChkSidebar.IsChecked != AppSettingsService.Instance.Settings.IsSidebarVisible) MenuToggleSidebar_Click(sender, e);
+        }
+
         private void MenuToggleBookmarksBar_Click(object sender, RoutedEventArgs e)
         {
             // Gilt für alle Fenster (MainWindow.SettingsSync.cs)

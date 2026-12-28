@@ -51,7 +51,7 @@
                                     <StackPanel>
                                         <DockPanel>
                                             <CheckBox DockPanel.Dock="Right" Style="{DynamicResource ModernToggleSwitch}"
-                                                      IsChecked="{Binding IsEnabled}" Click="ChkExtensionToggle_Click"
+                                                      IsChecked="{Binding IsEnabled}" Checked="ChkExtension_Changed" Unchecked="ChkExtension_Changed"
                                                       AutomationProperties.Name="{Binding Name}" ToolTip="{loc:Loc Ext_ToggleTooltip}"/>
                                             <TextBlock x:Name="txtOff" DockPanel.Dock="Right" Text="{loc:Loc Ext_Off}" Style="{DynamicResource CaptionTextStyle}"
                                                        VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Collapsed"/>

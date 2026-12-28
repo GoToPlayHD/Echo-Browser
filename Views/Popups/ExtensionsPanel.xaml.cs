@@ -99,8 +99,8 @@ namespace EchoBrowser.Views.Popups
 
         public event Action<CoreWebView2BrowserExtension>? PinToggleRequested;
 
-        /// <summary>Popup der Erweiterung öffnen; das zweite Argument ist der Button, unter dem es erscheinen soll.</summary>
-        public event Action<CoreWebView2BrowserExtension, FrameworkElement>? OpenPopupRequested;
+        /// <summary>Popup der Erweiterung öffnen.</summary>
+        public event Action<CoreWebView2BrowserExtension>? OpenPopupRequested;
 
         public event Action<CoreWebView2BrowserExtension>? OpenSettingsRequested;
         public event Action<CoreWebView2BrowserExtension, bool>? EnableRequested;
@@ -192,7 +192,7 @@ namespace EchoBrowser.Views.Popups
 
         private void BtnOpenExtensionPopup_Click(object sender, RoutedEventArgs e)
         {
-            if (RowOf(sender) is { } row) OpenPopupRequested?.Invoke(row.Extension, (FrameworkElement)sender);
+            if (RowOf(sender) is { } row) OpenPopupRequested?.Invoke(row.Extension);
         }
 
         private void BtnOpenExtensionSettings_Click(object sender, RoutedEventArgs e)
@@ -200,9 +200,11 @@ namespace EchoBrowser.Views.Popups
             if (RowOf(sender) is { } row) OpenSettingsRequested?.Invoke(row.Extension);
         }
 
-        private void ChkExtensionToggle_Click(object sender, RoutedEventArgs e)
+        // Nicht Click: Screenreader schalten um, ohne zu klicken. Zeigt der Schalter nur den Stand der Liste, ist nichts zu tun
+        private void ChkExtension_Changed(object sender, RoutedEventArgs e)
         {
-            if (RowOf(sender) is { } row) EnableRequested?.Invoke(row.Extension, row.IsEnabled);
+            bool isOn = ((CheckBox)sender).IsChecked == true;
+            if (RowOf(sender) is { } row && row.Extension.IsEnabled != isOn) EnableRequested?.Invoke(row.Extension, isOn);
         }
 
         private void BtnRemoveExtension_Click(object sender, RoutedEventArgs e)

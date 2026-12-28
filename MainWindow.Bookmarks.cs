@@ -146,8 +146,9 @@ namespace EchoBrowser
         private void BookmarksBar_ContextMenuOpening(object sender, ContextMenuEventArgs e) =>
             menuLockBookmarksBar.IsChecked = IsBookmarksBarLocked;
 
-        private void MenuLockBookmarksBar_Click(object sender, RoutedEventArgs e)
+        private void MenuLockBookmarksBar_Changed(object sender, RoutedEventArgs e)
         {
+            if (menuLockBookmarksBar.IsChecked == IsBookmarksBarLocked) return;
             AppSettingsService.Instance.Settings.IsBookmarksBarLocked = menuLockBookmarksBar.IsChecked;
             AppSettingsService.Instance.Save();
         }
