@@ -126,14 +126,9 @@ public partial class App : Application
 
         if (target == null && global::EchoBrowser.MainWindow.ReopenAfterClearing(urls)) return;
 
-        // Kein zweites Fenster, solange die Ersteinrichtung offen ist
-        if (urls.Count == 0 && Windows.OfType<FirstRunWindow>().FirstOrDefault() is { } setup)
-        {
-            setup.Activate();
-            return;
-        }
-
-        if (urls.Count == 0 || target == null)
+        // Kein zweites Fenster, solange die Ersteinrichtung aussteht oder offen ist
+        bool isSettingUp = FirstRunSetup.IsNeeded(AppSettingsService.Instance.Settings) || global::EchoBrowser.MainWindow.IsSettingUp;
+        if (target == null || (urls.Count == 0 && !isSettingUp))
         {
             var window = new MainWindow { StartupUrls = urls };
             window.Show();

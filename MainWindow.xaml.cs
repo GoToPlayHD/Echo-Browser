@@ -137,7 +137,12 @@ namespace EchoBrowser
             InitializeNetworkRecovery();
             Closing += MainWindow_Closing;
             BrowsingDataService.HistoryCleared += _closedTabs.Clear;
-            Activated += (s, e) => LastActive = this;
+            Activated += (s, e) =>
+            {
+                LastActive = this;
+                // Erst danach: Gerade schließt sich vielleicht der Dialog, der das Fenster noch sperrt
+                if (NativeScreen.IsBlocked(this)) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, ReturnFocusToDialog);
+            };
             RegisterWebMessageHandlers();
             LocalizationService.Instance.LanguageChanged += ApplyLocalizationToUi;
 
@@ -218,7 +223,7 @@ namespace EchoBrowser
             }
 
             // Beim ersten Start vor dem ersten Tab: Suchmaschine, Schutz und Startverhalten gelten so schon für ihn
-            if (!_isIncognito && FirstRunSetup.IsNeeded(AppSettingsService.Instance.Settings) && !ShowSetup()) return;
+            if (NeedsSetup && !ShowSetup()) return;
 
             ApplyLocalizationToUi();
 
@@ -345,6 +350,20 @@ namespace EchoBrowser
             Topmost = true;  // Windows verweigert sonst manchmal das Fokussieren aus dem Hintergrund
             Topmost = false;
             Focus();
+        }
+
+        /// <summary>
+        /// Ein Dialog sperrt die Fenster dahinter nur für die Maus. Wird eines trotzdem aktiv, weil ein Link aus einer anderen
+        /// App es nach vorne holt oder weil es minimiert war, bediente die Tastatur unbemerkt das gesperrte Fenster.
+        /// </summary>
+        private void ReturnFocusToDialog()
+        {
+            if (!IsActive || !NativeScreen.IsBlocked(this)) return;
+
+            // WPF sperrt für einen Dialog alle anderen Fenster: Das freie ist er
+            var dialog = Application.Current.Windows.OfType<Window>()
+                .FirstOrDefault(w => w is not MainWindow && w.IsVisible && !NativeScreen.IsBlocked(w));
+            if (dialog != null) NativeScreen.ActivateOwnWindow(dialog);
         }
 
         #region TitleBar Window Movement & System Buttons
