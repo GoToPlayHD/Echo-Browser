@@ -170,12 +170,30 @@ namespace EchoBrowser.Services
         /// <summary>Stand vor dem Zurücksetzen, für »Rückgängig«.</summary>
         public sealed record Backup(StartPageSettings Page, string BackgroundPath, bool AreShortcutsOpen);
 
+        /// <summary>Gibt es nichts zurückzusetzen? Der Text der Notiz zählt nicht, er bleibt ohnehin.</summary>
+        public static bool IsDefault(AppSettings settings)
+        {
+            var page = settings.StartPage;
+            // Ob der Farbverlauf ausdrücklich gewählt wurde oder nie etwas anderes, sieht gleich aus
+            var untouched = new StartPageSettings { Note = page.Note, Background = page.Background };
+            return ActiveBackground(settings) == DefaultBackground
+                && string.IsNullOrEmpty(settings.StartpageBackgroundPath)
+                && settings.IsStartpageFavoritesVisible
+                && JsonSerializer.Serialize(page) == JsonSerializer.Serialize(untouched);
+        }
+
         /// <summary>
         /// Startseite wieder wie am Anfang. Was der Nutzer selbst geschrieben oder angelegt hat, bleibt: die Verknüpfungen
         /// und der Text der Notiz (sie wird nur ausgeblendet).
         /// </summary>
-        public static Backup Reset(AppSettings settings)
+        /// <param name="lastBackup">
+        /// Bisher gemerkter Stand. Er gilt weiter, wenn es nichts zurückzusetzen gibt: Nach einem Doppelklick brächte
+        /// »Rückgängig« sonst nur die schon zurückgesetzte Seite.
+        /// </param>
+        public static Backup? Reset(AppSettings settings, Backup? lastBackup = null)
         {
+            if (IsDefault(settings)) return lastBackup;
+
             var backup = new Backup(settings.StartPage, settings.StartpageBackgroundPath, settings.IsStartpageFavoritesVisible);
             settings.StartPage = new StartPageSettings { Note = backup.Page.Note };
             settings.StartpageBackgroundPath = "";
@@ -183,8 +201,10 @@ namespace EchoBrowser.Services
             return backup;
         }
 
+        /// <summary>Zurücksetzen rückgängig machen. Die Notiz hat es nicht angerührt, also bleibt, was inzwischen darin steht.</summary>
         public static void Restore(AppSettings settings, Backup backup)
         {
+            backup.Page.Note = settings.StartPage.Note;
             settings.StartPage = backup.Page;
             settings.StartpageBackgroundPath = backup.BackgroundPath;
             settings.IsStartpageFavoritesVisible = backup.AreShortcutsOpen;

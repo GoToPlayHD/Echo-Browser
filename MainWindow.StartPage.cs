@@ -40,7 +40,7 @@ namespace EchoBrowser
         private void OnResetStartPageMessage(WebMessageContext ctx)
         {
             if (_isIncognito) return;
-            _startPageBackup = StartPageOptions.Reset(AppSettingsService.Instance.Settings);
+            _startPageBackup = StartPageOptions.Reset(AppSettingsService.Instance.Settings, _startPageBackup);
             AppSettingsService.Instance.Changed(nameof(AppSettings.StartPage));
         }
 

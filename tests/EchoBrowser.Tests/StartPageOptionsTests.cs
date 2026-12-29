@@ -262,9 +262,48 @@ public class StartPageOptionsTests
         Assert.True(settings.IsStartpageFavoritesVisible);
         Assert.Single(settings.StartpageShortcuts);
 
-        StartPageOptions.Restore(settings, backup);
+        // Inzwischen weitergeschrieben: Rückgängig gilt dem Aussehen, nicht dem Text
+        settings.StartPage.Note = "Milch, Brot";
+        StartPageOptions.Restore(settings, backup!);
         Assert.Equal(("Max", true, 8, file, false),
             (settings.StartPage.Name, settings.StartPage.ShowNote, settings.StartPage.Columns, settings.StartpageBackgroundPath, settings.IsStartpageFavoritesVisible));
+        Assert.Equal("Milch, Brot", settings.StartPage.Note);
+    }
+
+    [Fact]
+    public void ResettingTwice_StillUndoesToTheFirstState()
+    {
+        var settings = new AppSettings { StartPage = { Background = "hills", Name = "Max", Note = "Milch" } };
+        var backup = StartPageOptions.Reset(settings);
+        Assert.Same(backup, StartPageOptions.Reset(settings, backup));
+
+        // Denselben Farbverlauf noch einmal anzuklicken ändert nichts
+        settings.StartPage.Background = StartPageOptions.DefaultBackground;
+        Assert.Same(backup, StartPageOptions.Reset(settings, backup));
+
+        StartPageOptions.Restore(settings, backup!);
+        Assert.Equal(("hills", "Max"), (settings.StartPage.Background, settings.StartPage.Name));
+
+        // Seitdem Geändertes ist ein neuer Stand
+        StartPageOptions.Reset(settings);
+        settings.StartPage.Columns = 8;
+        Assert.Equal(8, StartPageOptions.Reset(settings, backup)!.Page.Columns);
+    }
+
+    [Fact]
+    public void IsDefault_NoticesEverythingAResetWouldChange()
+    {
+        Assert.True(StartPageOptions.IsDefault(new AppSettings()));
+        Assert.True(StartPageOptions.IsDefault(new AppSettings { StartPage = { Note = "bleibt" } }));
+
+        Assert.False(StartPageOptions.IsDefault(new AppSettings { IsStartpageFavoritesVisible = false }));
+        Assert.False(StartPageOptions.IsDefault(new AppSettings { StartPage = { Background = "dots" } }));
+        // Auch, was gerade nicht zu sehen ist
+        Assert.False(StartPageOptions.IsDefault(new AppSettings { StartPage = { Name = "Max" } }));
+        Assert.False(StartPageOptions.IsDefault(new AppSettings { StartPage = { BackgroundColor = "#123456" } }));
+        var settings = WithImage(out _);
+        settings.StartPage.Background = StartPageOptions.DefaultBackground;
+        Assert.False(StartPageOptions.IsDefault(settings));
     }
 
     /// <summary>Seite und Programm müssen dieselben Namen und Grenzen kennen.</summary>
@@ -295,6 +334,12 @@ public class StartPageOptionsTests
         foreach (Match control in Regex.Matches(sheet, " name=\"([^\"]+)\""))
         {
             Assert.NotNull(typeof(StartPageSettings).GetProperty(control.Groups[1].Value));
+        }
+
+        // … und der Teil der Seite, den sie ins Bild holt, ist da
+        foreach (Match shown in Regex.Matches(sheet, " data-shows=\"([^\"]+)\""))
+        {
+            Assert.Contains($"id=\"{shown.Groups[1].Value}\"", html);
         }
     }
 

@@ -22,6 +22,9 @@
             --sheet-block: 0px;
         }
 
+        /* Was ins Bild rollt, klebt nicht am Rand; auch der Fokusring ist ganz zu sehen */
+        html { scroll-padding-block: var(--echo-space-3); }
+
         /* Die Attribute (data-background, data-header …) setzt applyLayout() aus den Einstellungen */
         body { position: relative; min-height: 100vh; padding: 0 var(--sheet-inline) var(--sheet-block) 0; }
 
@@ -244,9 +247,14 @@
         .note-count { margin: var(--echo-space-1) var(--echo-space-2) 0; color: var(--echo-text-secondary); font-size: var(--echo-size-caption); text-align: right; }
 
         /* ---------- Anpassen ---------- */
-        /* Unten rechts im freien Rand der Seite, nicht schwebend: verdeckt auch in einem kleinen Fenster nichts */
+        /* Unten rechts im freien Rand der Seite. Schweben darf er nur, wo neben dem Inhalt Platz ist: So sieht man ihn auch
+           in einem niedrigen Fenster, und in einem schmalen verdeckt er nichts */
         .customize { position: absolute; right: var(--echo-space-4); bottom: var(--echo-space-4); }
+        @media (min-width: 1000px) { body:not([data-search-width="wide"]) .customize { position: fixed; } }
+        @media (min-width: 1200px) { .customize { position: fixed; } }
         .has-plates .customize { border-color: var(--echo-border); background: var(--echo-window); }
+        /* Innen: Außen läge der Ring auf einem beliebigen Bild oder einer beliebigen Farbe */
+        .has-plates .customize:focus-visible { outline-offset: -3px; }
         .customizing .customize { display: none; }
 
         .sheet {
@@ -332,6 +340,8 @@
         @media (max-width: 599px) {
             :root { --sheet-size: max(54vh, min(340px, 100vh - 2 * var(--sheet-gap))); }
             .customizing { --sheet-inline: 0px; --sheet-block: calc(var(--sheet-size) + var(--sheet-gap)); }
+            /* Was den Fokus bekommt oder sich gerade ändert, rollt über die Seitenleiste statt dahinter */
+            html:has(.customizing) { scroll-padding-bottom: calc(var(--sheet-size) + 2 * var(--sheet-gap)); }
             .sheet { inset: auto var(--sheet-gap) var(--sheet-gap); width: auto; height: var(--sheet-size); }
             @keyframes sheet-in { from { opacity: 0; transform: translate(0, var(--sheet-gap)); } }
         }
@@ -375,7 +385,7 @@
     <div class="page">
         <main class="start">
             <h1 class="sr-only">Echo</h1>
-            <header class="brand plate">
+            <header id="brand" class="brand plate">
                 <svg class="rings" viewBox="-300 -300 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                     <circle r="116"/>
                     <circle r="164" stroke-opacity="0.7"/>
@@ -517,7 +527,8 @@
             </button>
         </div>
 
-        <!-- name = Eigenschaft von StartPageSettings; data-when: nur sichtbar, wenn diese Einstellung den Wert hat -->
+        <!-- name = Eigenschaft von StartPageSettings; data-when: nur sichtbar, wenn diese Einstellung den Wert hat;
+             data-shows: Teil der Seite, der sich dabei ändert -->
         <div class="sheet-body">
             <div class="group" role="group" aria-labelledby="groupBackground">
                 <h3 id="groupBackground">{{t:Start_Background}}</h3>
@@ -562,7 +573,7 @@
                 </div>
             </div>
 
-            <div class="group" role="group" aria-labelledby="groupHeader">
+            <div class="group" role="group" aria-labelledby="groupHeader" data-shows="brand">
                 <h3 id="groupHeader">{{t:Start_Header}}</h3>
                 <div class="segments" role="radiogroup" aria-labelledby="groupHeader">
                     <label><input type="radio" class="sr-only" name="Header" value="logo">{{t:Start_HeaderLogo}}</label>
@@ -576,7 +587,7 @@
                 </div>
             </div>
 
-            <div class="group" role="group" aria-labelledby="groupSearch">
+            <div class="group" role="group" aria-labelledby="groupSearch" data-shows="searchForm">
                 <div class="option">
                     <h3 id="groupSearch"><label for="swShowSearch">{{t:Start_SearchField}}</label></h3>
                     <span class="switch"><input type="checkbox" role="switch" id="swShowSearch" name="ShowSearch"><span></span></span>
@@ -601,7 +612,7 @@
                 </div>
             </div>
 
-            <div class="group" role="group" aria-labelledby="groupShortcuts">
+            <div class="group" role="group" aria-labelledby="groupShortcuts" data-shows="sites">
                 <div class="option">
                     <h3 id="groupShortcuts"><label for="swShowShortcuts">{{t:Start_Shortcuts}}</label></h3>
                     <span class="switch"><input type="checkbox" role="switch" id="swShowShortcuts" name="ShowShortcuts"><span></span></span>
@@ -609,7 +620,7 @@
                 <p class="hint" data-when="ShowShortcuts">{{t:Start_SortHint}}</p>
             </div>
 
-            <div class="group" role="group" aria-labelledby="groupMostVisited">
+            <div class="group" role="group" aria-labelledby="groupMostVisited" data-shows="mostVisitedSection">
                 <div class="option">
                     <h3 id="groupMostVisited"><label for="swShowMostVisited">{{t:Start_MostVisited}}</label></h3>
                     <span class="switch"><input type="checkbox" role="switch" id="swShowMostVisited" name="ShowMostVisited"><span></span></span>
@@ -629,7 +640,7 @@
                 </div>
             </div>
 
-            <div class="group" role="group" aria-labelledby="groupTiles">
+            <div class="group" role="group" aria-labelledby="groupTiles" data-shows="sites">
                 <h3 id="groupTiles">{{t:Start_Tiles}}</h3>
                 <div class="option">
                     <span id="sizeTitle">{{t:Start_Size}}</span>
@@ -659,7 +670,7 @@
                 </div>
             </div>
 
-            <div class="group" role="group" aria-labelledby="groupNote">
+            <div class="group" role="group" aria-labelledby="groupNote" data-shows="note">
                 <div class="option">
                     <h3 id="groupNote"><label for="swShowNote">{{t:Start_Note}}</label></h3>
                     <span class="switch"><input type="checkbox" role="switch" id="swShowNote" name="ShowNote"><span></span></span>
@@ -781,7 +792,7 @@
         function renderShortcuts() {
             const tiles = shortcuts.map(item => {
                 const tile = createTile(item);
-                tile.querySelector('.tile-link').setAttribute('aria-keyshortcuts', 'Control+ArrowLeft Control+ArrowRight Control+ArrowUp Control+ArrowDown');
+                if (!isIncognito) tile.querySelector('.tile-link').setAttribute('aria-keyshortcuts', 'Control+ArrowLeft Control+ArrowRight Control+ArrowUp Control+ArrowDown');
                 const edit = tile.querySelector('.tile-edit');
                 edit.title = fmt({{js:Start_EditNamed}}, item.Title || item.Url);
                 edit.setAttribute('aria-label', edit.title);
@@ -850,6 +861,7 @@
         });
 
         /* ---------- Sortieren: ziehen, Strg + Pfeiltasten oder die Position im Dialog ---------- */
+        // Nicht im Inkognito-Fenster: Die Reihenfolge ist Teil des Aussehens, das es mit den normalen Fenstern teilt
         let draggedTile = null;
 
         function saveShortcutOrder() {
@@ -866,7 +878,7 @@
         }
 
         shortcutsGrid.addEventListener('dragstart', e => {
-            draggedTile = e.target.closest?.('.tile');
+            draggedTile = isIncognito ? null : e.target.closest?.('.tile');
             if (!draggedTile) return;
             const box = draggedTile.getBoundingClientRect();
             e.dataTransfer.setDragImage(draggedTile, e.clientX - box.left, e.clientY - box.top);
@@ -897,7 +909,7 @@
         });
 
         shortcutsGrid.addEventListener('keydown', e => {
-            if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+            if (isIncognito || !e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
             const perRow = getComputedStyle(shortcutsGrid).gridTemplateColumns.split(' ').length;
             const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -perRow, ArrowDown: perRow }[e.key];
             const tile = e.target.closest('.tile');
@@ -922,7 +934,7 @@
             urlInput.value = item ? item.Url : '';
             showUrlError('');
             byId('shortcutDelete').hidden = !item;
-            byId('shortcutPositionRow').hidden = !item || shortcuts.length < 2;
+            byId('shortcutPositionRow').hidden = !item || shortcuts.length < 2 || isIncognito;
             positionSelect.replaceChildren(...shortcuts.map((_, i) => new Option(i + 1, i, false, i === index)));
             dialog.showModal();
         }
@@ -1055,6 +1067,12 @@
         document.addEventListener('focusout', saveTexts);
         window.addEventListener('blur', saveTexts);
         window.addEventListener('beforeunload', saveTexts);
+        // Einen Tab schließt Echo, ohne dass die Seite davon erfährt. Vorher sieht sie noch Strg oder Alt – danach erst kommt
+        // das W – oder den Mauszeiger, der sie verlässt. keyup, weil Strg nach dem Einfügen gedrückt bleiben kann
+        for (const type of ['keydown', 'keyup']) {
+            document.addEventListener(type, e => { if (e.ctrlKey || e.altKey) saveTexts(); }, true);
+        }
+        document.documentElement.addEventListener('mouseleave', saveTexts);
 
         function renderLayout() {
             applyLayout();
@@ -1097,6 +1115,8 @@
             }
             if (name === 'ShowShortcuts') layout.AreShortcutsOpen = checked;
             renderLayout();
+            // Die Änderung zeigen, auch wenn dieser Teil gerade außerhalb des Fensters liegt
+            byId(e.target.closest('[data-shows]')?.dataset.shows)?.scrollIntoView({ block: 'nearest' });
             if (type === 'text') saveTextLater(name);
         });
 
@@ -1135,17 +1155,18 @@
             sheet.querySelector('[name="Background"]:checked').focus();
         }
 
-        function closeSheet() {
+        function closeSheet(e) {
             saveTexts();
             sheet.close();
             document.body.classList.remove('customizing');
-            btnCustomize.focus({ preventScroll: true });
+            // Mit der Tastatur geschlossen muss der Fokus zu sehen sein; nach einem Mausklick (detail > 0) spränge die Seite nur
+            btnCustomize.focus({ preventScroll: e?.detail > 0 });
         }
 
         btnCustomize.addEventListener('click', openSheet);
         byId('btnCloseSheet').addEventListener('click', closeSheet);
         document.addEventListener('keydown', e => {
-            if (e.key === 'Escape' && !e.defaultPrevented && sheet.open && !dialog.open) closeSheet();
+            if (e.key === 'Escape' && !e.defaultPrevented && sheet.open && !dialog.open) closeSheet(e);
         });
 
         // Echo öffnet einen Dateidialog; das Bild kommt mit onStartSettingsChanged
@@ -1169,6 +1190,12 @@
         /* ---------- Kurzmeldung mit »Rückgängig« ---------- */
         let undoAction = null;
         let toastTimer = 0;
+
+        // Mit der Tastatur zurückgesetzt oder gelöscht, steht der Fokus gleich auf »Rückgängig«: Eine gehaltene Eingabetaste
+        // darf es nicht auch noch auslösen
+        document.addEventListener('keydown', e => {
+            if (e.repeat && e.key === 'Enter' && e.target.closest('button')) e.preventDefault();
+        });
 
         function showUndo(message, undo) {
             undoAction = undo;
