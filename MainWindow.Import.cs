@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using EchoBrowser.Services;
@@ -29,19 +28,7 @@ namespace EchoBrowser
             }
         }
 
-        /// <summary>Echo bei Windows anmelden und die Standard-Apps-Einstellungen öffnen (dort wählt der Nutzer Echo).</summary>
-        private void OnMakeDefaultBrowserMessage(WebMessageContext ctx)
-        {
-            try
-            {
-                DefaultBrowserService.Register(DefaultBrowserService.ExecutablePath);
-                DefaultBrowserService.OpenDefaultAppsSettings();
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Registrierung als Standardbrowser fehlgeschlagen", ex);
-            }
-        }
+        private void OnMakeDefaultBrowserMessage(WebMessageContext ctx) => DefaultBrowserService.AskToMakeDefault();
 
         private async System.Threading.Tasks.Task OnImportBookmarksMessage(WebMessageContext ctx)
         {
@@ -50,9 +37,7 @@ namespace EchoBrowser
 
             try
             {
-                List<ImportedBookmark> items;
-                string sourceName;
-
+                int added;
                 if (source == "html")
                 {
                     var dialog = new Microsoft.Win32.OpenFileDialog
@@ -62,22 +47,20 @@ namespace EchoBrowser
                     };
                     if (dialog.ShowDialog(this) != true) return;
 
-                    items = BookmarkImportService.ParseNetscapeHtml(File.ReadAllText(dialog.FileName));
-                    sourceName = Path.GetFileNameWithoutExtension(dialog.FileName);
+                    var items = BookmarkImportService.ParseNetscapeHtml(File.ReadAllText(dialog.FileName));
+                    added = _bookmarkService.ImportAsGroup(Tr.Format("Import_GroupName", Path.GetFileNameWithoutExtension(dialog.FileName)), items);
+                }
+                else if (await BookmarkImportService.ImportFromBrowserAsync(source, _bookmarkService) is { } count)
+                {
+                    added = count;
                 }
                 else
                 {
-                    sourceName = source switch { "edge" => "Edge", "brave" => "Brave", _ => "Chrome" };
-                    string? file = BookmarkImportService.ChromiumBookmarksPath(source);
-                    if (file == null)
-                    {
-                        await ctx.CallPageAsync("onBookmarksImported", Tr.Format("Settings_ToastImportNotFound", sourceName));
-                        return;
-                    }
-                    items = BookmarkImportService.ParseChromium(File.ReadAllText(file));
+                    await ctx.CallPageAsync("onBookmarksImported",
+                        Tr.Format("Settings_ToastImportNotFound", BookmarkImportService.BrowserName(source)));
+                    return;
                 }
 
-                int added = _bookmarkService.ImportAsGroup(Tr.Format("Import_GroupName", sourceName), items);
                 message = added > 0 ? Tr.Format("Settings_ToastImported", added) : Tr.Get("Settings_ToastImportNone");
             }
             catch (Exception ex)

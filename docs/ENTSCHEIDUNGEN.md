@@ -61,6 +61,10 @@ Grundannahme: Jede Website und jede Erweiterungsdatei kann bösartig sein.
 | Der Hintergrund der Startseite ändert sich nur auf Wunsch: Das eigene Bild bleibt gemerkt, wenn man einen anderen ausprobiert | Ausprobieren soll nichts kosten |
 | Echo zeichnet das Fenstermenü selbst | Mit Mica muss das von Windows abgeschaltet sein |
 | Beim ersten Start gilt die Sprache von Windows, sonst Englisch | |
+| In der Ersteinrichtung gilt jede Auswahl sofort, „Überspringen“ verwirft nichts | Alles ist vorbelegt; niemand soll überlegen müssen, ob etwas verloren geht. Geht der PC mittendrin aus, macht sie beim selben Schritt weiter |
+| Der erste Tab öffnet erst nach der Ersteinrichtung | Suchmaschine, Tracking-Schutz und Startverhalten gelten so schon für ihn |
+| Die Ersteinrichtung hakt keinen Browser zum Import an | Echo liest erst in fremden Daten, wenn der Nutzer das will |
+| Der Import liest je Browser nur ein Profil: das Standardprofil, ohne Lesezeichen dort das zuletzt geänderte | Hinter jedem Profil kann ein anderer Mensch stehen |
 
 ## Technik
 

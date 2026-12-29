@@ -74,7 +74,7 @@ namespace EchoBrowser
 
         /// <summary>
         /// Links aus anderen Apps öffnen. Startet das Fenster noch (WebView2 braucht beim ersten Mal Sekunden, oder die
-        /// Sprachauswahl ist offen), warten sie – sonst gingen sie verloren.
+        /// Ersteinrichtung ist offen), warten sie – sonst gingen sie verloren.
         /// </summary>
         public void OpenExternalUrls(IEnumerable<string> urls)
         {

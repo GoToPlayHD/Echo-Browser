@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 
 namespace EchoBrowser.Services
 {
@@ -53,6 +54,15 @@ namespace EchoBrowser.Services
             SetWindowPos(hwnd, IntPtr.Zero, (int)Math.Round(topLeft.X), (int)Math.Round(topLeft.Y), 0, 0,
                 SwpNoSize | SwpNoZOrder | SwpNoActivate);
 
+        /// <summary>Sperrt ein Dialog dieses Fenster? WPF sagt es nicht: <see cref="UIElement.IsEnabled"/> bleibt dabei true.</summary>
+        public static bool IsBlocked(Window window) => !IsWindowEnabled(new WindowInteropHelper(window).Handle);
+
+        /// <summary>
+        /// Tastatur an ein anderes Fenster von Echo geben. <see cref="Window.Activate"/> fragt Windows nach dem Vordergrund und
+        /// kann abgelehnt werden; zwischen den eigenen Fenstern braucht es keine Erlaubnis.
+        /// </summary>
+        public static void ActivateOwnWindow(Window window) => SetActiveWindow(new WindowInteropHelper(window).Handle);
+
         /// <summary>Drag-Vorschau: durchklickbar, ohne Taskleisten-Eintrag und ohne den Fokus zu nehmen.</summary>
         public static void MakeClickThroughToolWindow(IntPtr hwnd)
         {
@@ -104,6 +114,8 @@ namespace EchoBrowser.Services
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(IntPtr hwnd, int index);
         [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+        [DllImport("user32.dll")] private static extern bool IsWindowEnabled(IntPtr hwnd);
+        [DllImport("user32.dll")] private static extern IntPtr SetActiveWindow(IntPtr hwnd);
         [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     }

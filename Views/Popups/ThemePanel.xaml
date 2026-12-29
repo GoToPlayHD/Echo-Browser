@@ -45,36 +45,9 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Farbknopf: Content ist die Farbe (#RRGGBB), der Tooltip ihr Name; gewählt = Ring und Häkchen -->
-        <Style x:Key="AccentStyle" TargetType="{x:Type RadioButton}" BasedOn="{StaticResource IconButtonStyle}">
+        <Style x:Key="AccentStyle" TargetType="{x:Type RadioButton}" BasedOn="{StaticResource SwatchStyle}">
             <Setter Property="AutomationProperties.HelpText" Value="{loc:Loc Theme_AccentColor}"/>
             <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True"/>
-            <Setter Property="Margin" Value="0,0,4,0"/>
-            <Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="Foreground" Value="{DynamicResource GroupForegroundBrush}"/>
-            <Setter Property="c:Look.HoverForeground" Value="{DynamicResource GroupForegroundBrush}"/>
-            <Setter Property="c:Look.Radius" Value="{StaticResource RadiusPill}"/>
-            <Setter Property="ContentTemplate">
-                <Setter.Value>
-                    <DataTemplate>
-                        <Grid>
-                            <Ellipse Width="20" Height="20" Fill="{Binding}" Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1"/>
-                            <Path x:Name="mark" Data="{StaticResource IconCheck}" Width="10" Height="10" Stretch="Uniform" Visibility="Hidden"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
-                        </Grid>
-                        <DataTemplate.Triggers>
-                            <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
-                                <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
-                            </DataTrigger>
-                        </DataTemplate.Triggers>
-                    </DataTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsChecked" Value="True">
-                    <Setter Property="BorderBrush" Value="{DynamicResource TextPrimaryBrush}"/>
-                </Trigger>
-            </Style.Triggers>
         </Style>
     </UserControl.Resources>
 

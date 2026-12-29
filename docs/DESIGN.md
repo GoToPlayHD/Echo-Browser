@@ -76,6 +76,9 @@ Symbole: `Icon…` in `Tokens.xaml`, einfarbig, 24er-Raster. Ein Symbol, das zwe
 | – | `.slider` | Regler, daneben der Wert als Text |
 | `FlyoutCardStyle` | `.card`, `.dialog` | erhabene Fläche |
 | – | `.row` | Zeile einer Einstellung: Text links, Bedienelement rechts |
+| `SwatchStyle` | `.swatch` | Farbknopf; gewählt = Ring und Häkchen |
+| `EmblemTemplate` | `#emblem` | Emblem in den Farben des Designs, für `<Control Template=…>` |
+| `c:BrowserPreview` | – | Echo im Kleinen: zeigt ein Design (`Preset`) oder folgt der Oberfläche |
 | `ContextMenu`, `MenuItem` (Standard) | – | Menüs; Kürzel stehen in `InputGestureText`, die Symbolspalte erscheint nur, wenn ein Eintrag sie braucht |
 | `c:TabStrip`, `c:TabStripItem` | – | Tab-Leiste: ein Tab-Stopp, Pfeiltasten, Screenreader-Rollen |
 | `PermissionPrompt`, `PageNotice`, `popupToast` | – | Hinweise, die von selbst erscheinen |
