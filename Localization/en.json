@@ -785,13 +785,13 @@
   "Setup_LevelStrictDesc": "Blocks most trackers. A few sites may break.",
   "Setup_LevelNoneDesc": "No extra protection. Not recommended.",
   "Setup_Suggestions": "Suggestions as you type",
-  "Setup_SuggestionsDesc": "What you type in the address bar goes to the search engine.",
+  "Setup_SuggestionsDesc": "What you type in the address bar is then sent to the search engine.",
   "Setup_StartTitle": "Almost done",
   "Setup_StartText": "Bring your bookmarks along and choose how Echo starts.",
-  "Setup_Import": "Bring bookmarks from",
+  "Setup_Import": "Bookmarks",
   "Setup_ImportButton": "Import",
-  "Setup_ImportHint": "They’ll go into their own group on the bookmarks bar.",
-  "Setup_ImportNoBrowser": "No bookmarks found in other browsers. You can import them from a file in the settings.",
+  "Setup_ImportHint": "They’ll go into their own group on the bookmarks bar. For other browsers, import a bookmarks file in the settings.",
+  "Setup_ImportNoBrowser": "No bookmarks found in Chrome, Edge or Brave. For other browsers, import a bookmarks file in the settings.",
   "Setup_ImportBusy": "Importing bookmarks…",
   "Setup_ImportDone": "{0}: {1} bookmarks imported",
   "Setup_ImportNothingNew": "{0}: nothing new",
@@ -802,5 +802,6 @@
   "Settings_SetupDesc": "Walks through language, look, search and import again in four short steps. Your settings stay as they are until you change something.",
   "Settings_SetupShow": "Show again",
   "Setup_Hello": "Hello!",
-  "Setup_SkippedHint": "You’ll find the first-time setup in the settings anytime."
+  "Setup_SkippedHint": "You’ll find the first-time setup in the settings anytime.",
+  "Setup_PrivacyTextNoAdBlocker": "Choose your search engine and how strictly Echo blocks trackers."
 }

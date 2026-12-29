@@ -788,10 +788,10 @@
   "Setup_SuggestionsDesc": "Ce que vous tapez est alors envoyé au moteur de recherche.",
   "Setup_StartTitle": "C’est presque prêt",
   "Setup_StartText": "Emportez vos favoris et choisissez comment Echo démarre.",
-  "Setup_Import": "Reprendre les favoris de",
+  "Setup_Import": "Favoris",
   "Setup_ImportButton": "Importer",
-  "Setup_ImportHint": "Ils seront dans leur propre groupe, dans la barre de favoris.",
-  "Setup_ImportNoBrowser": "Aucun favori trouvé dans d’autres navigateurs. Vous pouvez en importer depuis un fichier dans les paramètres.",
+  "Setup_ImportHint": "Ils seront dans leur propre groupe, dans la barre de favoris. Pour les autres navigateurs, importez un fichier dans les paramètres.",
+  "Setup_ImportNoBrowser": "Aucun favori trouvé dans Chrome, Edge et Brave. Pour les autres navigateurs, importez un fichier dans les paramètres.",
   "Setup_ImportBusy": "Importation des favoris…",
   "Setup_ImportDone": "{0} : {1} favoris importés",
   "Setup_ImportNothingNew": "{0} : rien de nouveau",
@@ -802,5 +802,6 @@
   "Settings_SetupDesc": "Reprend la langue, l’apparence, la recherche et l’importation en quatre courtes étapes. Vos paramètres restent tels quels tant que vous ne changez rien.",
   "Settings_SetupShow": "Afficher à nouveau",
   "Setup_Hello": "Bonjour !",
-  "Setup_SkippedHint": "Vous retrouverez la première configuration à tout moment dans les paramètres."
+  "Setup_SkippedHint": "Vous retrouverez la première configuration à tout moment dans les paramètres.",
+  "Setup_PrivacyTextNoAdBlocker": "Choisissez votre moteur de recherche et le niveau de blocage des traqueurs."
 }

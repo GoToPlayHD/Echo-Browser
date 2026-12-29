@@ -788,10 +788,10 @@
   "Setup_SuggestionsDesc": "Was du in die Adressleiste tippst, geht dafür an die Suchmaschine.",
   "Setup_StartTitle": "Fast fertig",
   "Setup_StartText": "Nimm deine Lesezeichen mit und leg fest, wie Echo startet.",
-  "Setup_Import": "Lesezeichen mitnehmen aus",
+  "Setup_Import": "Lesezeichen",
   "Setup_ImportButton": "Importieren",
-  "Setup_ImportHint": "Sie kommen in eine eigene Gruppe in der Lesezeichenleiste.",
-  "Setup_ImportNoBrowser": "In keinem anderen Browser liegen Lesezeichen. Aus einer Datei importierst du sie in den Einstellungen.",
+  "Setup_ImportHint": "Sie kommen in eine eigene Gruppe in der Lesezeichenleiste. Aus anderen Browsern importierst du sie als Datei in den Einstellungen.",
+  "Setup_ImportNoBrowser": "In Chrome, Edge und Brave wurden keine Lesezeichen gefunden. Aus anderen Browsern importierst du sie als Datei in den Einstellungen.",
   "Setup_ImportBusy": "Lesezeichen werden importiert …",
   "Setup_ImportDone": "{0}: {1} Lesezeichen importiert",
   "Setup_ImportNothingNew": "{0}: nichts Neues",
@@ -802,5 +802,6 @@
   "Settings_SetupDesc": "Geht Sprache, Aussehen, Suche und Import noch einmal in vier kurzen Schritten durch. Deine Einstellungen bleiben, bis du etwas änderst.",
   "Settings_SetupShow": "Erneut zeigen",
   "Setup_Hello": "Hallo!",
-  "Setup_SkippedHint": "Die Ersteinrichtung findest du jederzeit in den Einstellungen."
+  "Setup_SkippedHint": "Die Ersteinrichtung findest du jederzeit in den Einstellungen.",
+  "Setup_PrivacyTextNoAdBlocker": "Wähle deine Suchmaschine und wie stark Echo Tracker sperrt."
 }

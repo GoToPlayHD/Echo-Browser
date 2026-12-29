@@ -788,10 +788,10 @@
   "Setup_SuggestionsDesc": "Lo que escribes se envía entonces al buscador.",
   "Setup_StartTitle": "Ya casi está",
   "Setup_StartText": "Tráete tus marcadores y elige cómo se inicia Echo.",
-  "Setup_Import": "Traer marcadores de",
+  "Setup_Import": "Marcadores",
   "Setup_ImportButton": "Importar",
-  "Setup_ImportHint": "Irán a un grupo propio en la barra de marcadores.",
-  "Setup_ImportNoBrowser": "No hay marcadores en otros navegadores. Puedes importarlos desde un archivo en la configuración.",
+  "Setup_ImportHint": "Irán a un grupo propio en la barra de marcadores. Para otros navegadores, importa un archivo en la configuración.",
+  "Setup_ImportNoBrowser": "No se han encontrado marcadores en Chrome, Edge ni Brave. Para otros navegadores, importa un archivo en la configuración.",
   "Setup_ImportBusy": "Importando marcadores…",
   "Setup_ImportDone": "{0}: {1} marcadores importados",
   "Setup_ImportNothingNew": "{0}: nada nuevo",
@@ -802,5 +802,6 @@
   "Settings_SetupDesc": "Repasa el idioma, el aspecto, la búsqueda y la importación en cuatro pasos breves. Tu configuración se mantiene hasta que cambies algo.",
   "Settings_SetupShow": "Mostrar de nuevo",
   "Setup_Hello": "¡Hola!",
-  "Setup_SkippedHint": "Puedes retomar estos pasos cuando quieras en la configuración."
+  "Setup_SkippedHint": "Puedes retomar estos pasos cuando quieras en la configuración.",
+  "Setup_PrivacyTextNoAdBlocker": "Elige tu buscador y con qué rigor bloquea Echo los rastreadores."
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
@@ -94,7 +95,7 @@ namespace EchoBrowser.Views
             panelRoot.Margin = new Thickness(layout.Margin);
             panelPicture.Visibility = layout.ShowsPicture ? Visibility.Visible : Visibility.Collapsed;
             panelQuestions.Margin = layout.IsCompact ? new Thickness(28, 18, 28, 16) : new Thickness(32, 28, 32, 24);
-            scrollSteps.Margin = new Thickness(0, layout.IsCompact ? 10 : 16, -20, 0);
+            scrollSteps.Margin = scrollSteps.Margin with { Top = layout.IsCompact ? 10 : 16 };
             IsCompact = layout.IsCompact;
         }
 
@@ -107,8 +108,21 @@ namespace EchoBrowser.Views
 
         private void BtnBack_Click(object sender, RoutedEventArgs e) => ShowStep(_step - 1);
 
+        // Ein gehaltenes Enter liefe sonst in einer Sekunde durch alle Schritte und schlösse das Fenster
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.IsRepeat && e.Key == Key.Enter) e.Handled = true;
+        }
+
+        /// <summary>Seit wann der Schritt zu sehen ist (Environment.TickCount64); MaxValue, bis er gezeichnet ist.</summary>
+        private long _stepShownAt = long.MaxValue;
+
         private async void BtnNext_Click(object sender, RoutedEventArgs e)
         {
+            // Der zweite Klick eines Doppelklicks gilt nicht dem neuen Schritt: Er überspränge ihn, und im letzten schlösse er
+            // das Fenster. Gezählt wird ab dem Zeichnen – auf einem langsamen PC wartet der zweite Klick so lange in der Schlange.
+            if (Environment.TickCount64 - _stepShownAt < GetDoubleClickTime()) return;
+
             if (_step < FirstRunSetup.StepCount)
             {
                 ShowStep(_step + 1);
@@ -129,6 +143,7 @@ namespace EchoBrowser.Views
         {
             int previous = _step;
             _step = step;
+            _stepShownAt = long.MaxValue;
             FirstRunSetup.Reached(step);
 
             for (int i = 0; i < FirstRunSetup.StepCount; i++)
@@ -144,9 +159,12 @@ namespace EchoBrowser.Views
             if (step == FirstRunSetup.StepCount) UpdateDefaultBrowser();
 
             if (IsLoaded) Animate(forward: step >= previous);
-            // Der Fokus steht auf der ersten Frage: Pfeiltasten ändern sie, Enter geht weiter
+            // Nach dem Zeichnen: Der Fokus steht auf der ersten Frage. Pfeiltasten ändern sie, Enter geht weiter
             _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
-                panelSteps.Children[_step - 1].MoveFocus(new TraversalRequest(FocusNavigationDirection.First)));
+            {
+                _stepShownAt = Environment.TickCount64;
+                panelSteps.Children[_step - 1].MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            });
             if (previous != 0) UIElementAutomationPeer.CreatePeerForElement(txtProgress)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
 
@@ -154,6 +172,7 @@ namespace EchoBrowser.Views
         private void UpdateTexts()
         {
             txtProgress.Text = Tr.Format("Setup_Step", _step, FirstRunSetup.StepCount);
+            stepPrivacy.Tag = Tr.Get(_settings.IsAdBlockerEnabled ? "Setup_PrivacyText" : "Setup_PrivacyTextNoAdBlocker");
             btnNext.Content = Tr.Get(_step < FirstRunSetup.StepCount ? "Setup_Continue" : _isRepeat ? "Common_Done" : "Setup_Finish");
             btnSkip.Content = Tr.Get(_isRepeat ? "Common_Close" : "Setup_Skip");
             txtDefaultBrowser.Text = Tr.Get(_defaultBrowserText);
@@ -201,6 +220,9 @@ namespace EchoBrowser.Views
                 });
             }
         }
+
+        [DllImport("user32.dll")]
+        private static extern uint GetDoubleClickTime();
 
         #endregion
 

@@ -13,7 +13,8 @@
         FontFamily="{StaticResource UiFont}"
         UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Display"
-        Activated="Window_Activated">
+        Activated="Window_Activated"
+        PreviewKeyDown="Window_PreviewKeyDown">
 
     <Window.Resources>
         <!-- Gewählt: Häkchen auf der Akzentfarbe -->
@@ -376,8 +377,9 @@
                     </StackPanel>
 
                     <!-- Reicht der Platz nicht (sehr starke Vergrößerung), scrollen die Fragen; die Knöpfe bleiben stehen -->
-                    <ScrollViewer x:Name="scrollSteps" Grid.Row="1" Margin="0,16,-20,0" Focusable="False" VerticalScrollBarVisibility="Auto">
-                        <Grid x:Name="panelSteps" Margin="0,0,20,0" ToggleButton.Checked="Choice_Checked" PreviewKeyDown="Choice_KeyDown">
+                    <!-- Links und unten 4 Pixel mehr, als die Fragen brauchen: Die Scrollfläche schnitte sonst den Fokusrahmen ab -->
+                    <ScrollViewer x:Name="scrollSteps" Grid.Row="1" Margin="-4,16,-20,-4" Focusable="False" VerticalScrollBarVisibility="Auto">
+                        <Grid x:Name="panelSteps" Margin="4,0,20,4" ToggleButton.Checked="Choice_Checked" PreviewKeyDown="Choice_KeyDown">
 
                             <!-- 1: Sprache -->
                             <GroupBox Style="{StaticResource StepStyle}" Header="{loc:Loc Setup_WelcomeTitle}" Tag="{loc:Loc Setup_WelcomeText}">
@@ -446,7 +448,7 @@
                             </GroupBox>
 
                             <!-- 3: Suche und Datenschutz -->
-                            <GroupBox Style="{StaticResource StepStyle}" Header="{loc:Loc Setup_PrivacyTitle}" Tag="{loc:Loc Setup_PrivacyText}">
+                            <GroupBox x:Name="stepPrivacy" Style="{StaticResource StepStyle}" Header="{loc:Loc Setup_PrivacyTitle}">
                                 <StackPanel>
                                     <GroupBox Header="{loc:Loc Settings_NavSearch}">
                                         <UniformGrid x:Name="panelEngines" Tag="SearchEngine" Columns="3">
