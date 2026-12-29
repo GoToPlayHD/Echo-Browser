@@ -39,7 +39,7 @@ Grundannahme: Jede Website und jede Erweiterungsdatei kann bösartig sein.
 | Der Verlauf behält 5000 Einträge | Schnelle Vorschläge und kleine Datei |
 | „Zurücksetzen“ lässt Lesezeichen, Kacheln, den Text der Notiz, Erweiterungen und Sprache stehen | Es geht um Einstellungen, nicht um eigene Daten. Die Notiz wird dabei nur ausgeblendet |
 | Die Notiz der Startseite steht unverschlüsselt in `settings.json` | Sie ist ein Merkzettel, kein Tresor; Echo schickt sie nirgendwohin |
-| Eine Inkognito-Startseite zeigt das gewählte Aussehen, aber weder Name noch Notiz noch „Meistbesucht“, und lässt sich nicht anpassen | Wer daneben sitzt, soll nichts Persönliches sehen. Änderungen träfen die normalen Fenster |
+| Eine Inkognito-Startseite zeigt das gewählte Aussehen, aber weder Name noch Notiz noch „Meistbesucht“, und lässt sich nicht anpassen, auch nicht sortieren. Verknüpfungen hinzufügen und bearbeiten geht wie bisher | Wer daneben sitzt, soll nichts Persönliches sehen. Änderungen träfen die normalen Fenster |
 | Ein falscher Wert der Startseite in `settings.json` kostet nur sich selbst | Sonst gälte die ganze Datei als beschädigt |
 | Bricht eine Verbindung ab, läuft der Download unter demselben Eintrag weiter | WebView2 meldet jeden der bis zu fünf Neuversuche wie einen neuen Download |
 

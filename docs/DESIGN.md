@@ -106,7 +106,7 @@ Der Nutzer kann sie umgestalten (`InternalPages/start.html`, Werte und Grenzen i
 - **Gezeichnete Hintergründe** sind CSS aus `--echo-window`, `--echo-toolbar`, `--echo-border` und den Tönen `--tint…` (höchstens 18 % Akzent). Damit passen sie zu jedem Design, und Text bleibt ohne eigene Fläche lesbar.
 - **Eigenes Bild und eigene Farbe** können alles sein. Text steht dort immer auf einer deckenden Fläche (`.plate`).
 - **Umgeschaltet wird über Attribute am `body`** (`data-header="clock"`), gesetzt in `applyLayout()` vor dem ersten Zeichnen. So blitzt und springt nichts.
-- Die Seitenleiste ist kein modaler Dialog: Die Seite rückt zur Seite, bleibt bedienbar und zeigt jede Änderung sofort. In schmalen Fenstern sitzt sie unten.
+- Die Seitenleiste ist kein modaler Dialog: Die Seite rückt zur Seite, bleibt bedienbar und zeigt jede Änderung sofort. In schmalen Fenstern sitzt sie unten; was sich ändert (`data-shows` an der Gruppe) oder den Fokus bekommt, rollt in das freie Stück darüber.
 
 ## Was die Tests bewachen
 
