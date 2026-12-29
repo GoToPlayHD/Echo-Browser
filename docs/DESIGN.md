@@ -72,7 +72,10 @@ Symbole: `Icon…` in `Tokens.xaml`, einfarbig, 24er-Raster. Ein Symbol, das zwe
 | `EchoComboBoxStyle` (Standard) | `select.field` | Auswahlliste |
 | `ModernToggleSwitch` | `.switch` | Schalter |
 | `RadioButton` | `.choice` | Auswahlkarte |
+| `SwatchStyle` | `.swatch` | Farbknopf; gewählt = Ring und Häkchen |
 | `FlyoutCardStyle` | `.card`, `.dialog` | erhabene Fläche |
+| `EmblemTemplate` | `#emblem` | Emblem in den Farben des Designs, für `<Control Template=…>` |
+| `c:BrowserPreview` | – | Echo im Kleinen: zeigt ein Design (`Preset`) oder folgt der Oberfläche |
 | `ContextMenu`, `MenuItem` (Standard) | – | Menüs; Kürzel stehen in `InputGestureText`, die Symbolspalte erscheint nur, wenn ein Eintrag sie braucht |
 | `c:TabStrip`, `c:TabStripItem` | – | Tab-Leiste: ein Tab-Stopp, Pfeiltasten, Screenreader-Rollen |
 | `PermissionPrompt`, `PageNotice`, `popupToast` | – | Hinweise, die von selbst erscheinen |

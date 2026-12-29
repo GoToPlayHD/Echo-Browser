@@ -67,10 +67,8 @@ namespace EchoBrowser.Services
         private void Apply()
         {
             bool highContrast = SystemParameters.HighContrast;
-            _palette = highContrast ? ThemePalettes.HighContrast() : ThemePalettes.For(EffectivePreset);
-
             // Eigene Akzentfarbe gilt für alle Presets, aber nie gegen ein Kontrastdesign von Windows
-            if (_customAccent is { } accent && !highContrast) SetAccent(_palette, accent);
+            _palette = highContrast ? ThemePalettes.HighContrast() : PaletteOf(EffectivePreset);
 
             // Schrift auf Akzentflächen
             _palette["AccentForegroundBrush"] = Contrast.TextOn(_palette["AccentSilverBrush"]);
@@ -87,6 +85,14 @@ namespace EchoBrowser.Services
             SetShadow("ElevationShadowStrong", 30, 7, highContrast ? 0 : light ? 0.22 : 0.6);
 
             ThemeChanged?.Invoke(CurrentPreset);
+        }
+
+        /// <summary>Farben eines Designs samt eigener Akzentfarbe: So sieht Echo aus, wenn der Nutzer es wählt.</summary>
+        public Dictionary<string, Color> PaletteOf(ThemePreset preset)
+        {
+            var palette = ThemePalettes.For(preset);
+            if (_customAccent is { } accent) SetAccent(palette, accent);
+            return palette;
         }
 
         public void SetAccentColor(Color color)

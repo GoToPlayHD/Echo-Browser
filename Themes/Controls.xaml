@@ -246,6 +246,36 @@
         <Setter Property="c:Look.PressedBackground" Value="{DynamicResource ClosePressedBackgroundBrush}"/>
     </Style>
 
+    <!-- Farbknopf: Content ist die Farbe (#RRGGBB), der Tooltip ihr Name; gewählt = Ring und Häkchen -->
+    <Style x:Key="SwatchStyle" TargetType="{x:Type RadioButton}" BasedOn="{StaticResource IconButtonStyle}">
+        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="BorderThickness" Value="2"/>
+        <Setter Property="Foreground" Value="{DynamicResource GroupForegroundBrush}"/>
+        <Setter Property="c:Look.HoverForeground" Value="{DynamicResource GroupForegroundBrush}"/>
+        <Setter Property="c:Look.Radius" Value="{StaticResource RadiusPill}"/>
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Grid>
+                        <Ellipse Width="20" Height="20" Fill="{Binding}" Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1"/>
+                        <Path x:Name="mark" Data="{StaticResource IconCheck}" Width="10" Height="10" Stretch="Uniform" Visibility="Hidden"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                    </Grid>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                            <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource TextPrimaryBrush}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- ========================================== -->
     <!--  EINGABEFELDER                             -->
     <!-- ========================================== -->
@@ -518,6 +548,36 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- ========================================== -->
+    <!--  MARKE                                     -->
+    <!-- ========================================== -->
+    <!--
+        Emblem aus Logo.svg in den Farben des Designs, wie auf den internen Seiten. Der Metallverlauf entsteht aus zwei
+        Lagen: unten der dunklere Ton, darüber der hellere, der nach rechts unten ausläuft.
+    -->
+    <ControlTemplate x:Key="EmblemTemplate" TargetType="{x:Type Control}">
+        <Viewbox>
+            <Grid Width="320" Height="320">
+                <Grid.Resources>
+                    <GeometryGroup x:Key="Emblem" FillRule="Nonzero">
+                        <PathGeometry Figures="M 160 0 C 248.36 0 320 71.64 320 160 C 320 248.36 248.36 320 160 320 C 86.26 320 24.35 269.98 6.32 202 L 68.21 202 C 83.6 235.63 118.95 258 160 258 C 214.12 258 258 214.12 258 160 C 258 105.88 214.12 62 160 62 C 118.95 62 83.6 84.37 68.21 118 L 6.32 118 C 24.35 50.02 86.26 0 160 0 Z"/>
+                        <RectangleGeometry Rect="84,136 130,48" RadiusX="24" RadiusY="24"/>
+                        <EllipseGeometry Center="24,160" RadiusX="24" RadiusY="24"/>
+                    </GeometryGroup>
+                </Grid.Resources>
+                <Path Data="{StaticResource Emblem}" Fill="{DynamicResource ControlBorderBrush}"/>
+                <Path Data="{StaticResource Emblem}" Fill="{DynamicResource TextPrimaryBrush}">
+                    <Path.OpacityMask>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Offset="0.2" Color="Black"/>
+                            <GradientStop Offset="0.95" Color="Transparent"/>
+                        </LinearGradientBrush>
+                    </Path.OpacityMask>
+                </Path>
+            </Grid>
+        </Viewbox>
+    </ControlTemplate>
 
     <!-- ========================================== -->
     <!--  FLYOUTS                                   -->

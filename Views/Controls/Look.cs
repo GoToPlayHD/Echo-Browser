@@ -40,6 +40,11 @@ namespace EchoBrowser.Views.Controls
         public static bool GetInitialFocus(DependencyObject o) => (bool)o.GetValue(InitialFocusProperty);
         public static void SetInitialFocus(DependencyObject o, bool value) => o.SetValue(InitialFocusProperty, value);
 
+        /// <summary>Bild einer Auswahlkarte; der Name der Karte bleibt damit ihr Inhalt (Ersteinrichtung).</summary>
+        public static readonly DependencyProperty PictureProperty = Register<UIElement>("Picture", null);
+        public static UIElement? GetPicture(DependencyObject o) => (UIElement?)o.GetValue(PictureProperty);
+        public static void SetPicture(DependencyObject o, UIElement? value) => o.SetValue(PictureProperty, value);
+
         private static DependencyProperty Register<T>(string name, object? defaultValue) =>
             DependencyProperty.RegisterAttached(name, typeof(T), typeof(Look), new FrameworkPropertyMetadata(defaultValue));
     }
