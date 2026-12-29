@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
+using EchoBrowser.Models;
 using EchoBrowser.Services;
 using Microsoft.Web.WebView2.Core;
 
@@ -40,13 +41,11 @@ namespace EchoBrowser
             {
                 _isSettingsPageUpdateQueued = false;
                 var settings = AppSettingsService.Instance.Settings;
-                string json = JsonSerializer.Serialize(settings);
-                string startJson = $"{JsonSerializer.Serialize(settings.StartpageShortcuts)}, {JsonSerializer.Serialize(settings.SearchEngine)}";
                 foreach (var tab in Tabs.ToList())
                 {
                     if (tab.WebView?.CoreWebView2 is not { IsSuspended: false } core) continue;
-                    string? script = InternalPages.Is(core.Source, InternalPages.Settings) ? $"window.onSettingUpdatedFromHost && window.onSettingUpdatedFromHost({json});"
-                        : IsStartPage(core.Source) ? $"window.onStartSettingsChanged && window.onStartSettingsChanged({startJson});"
+                    string? script = InternalPages.Is(core.Source, InternalPages.Settings) ? SettingsPageUpdate(settings)
+                        : IsStartPage(core.Source) ? StartPageUpdate(settings)
                         : null;
                     if (script == null) continue;
                     try
@@ -61,6 +60,14 @@ namespace EchoBrowser
                 }
             });
         }
+
+        private static string SettingsPageUpdate(AppSettings settings) =>
+            $"window.onSettingUpdatedFromHost && window.onSettingUpdatedFromHost({JsonSerializer.Serialize(settings)}, " +
+            $"{JsonSerializer.Serialize(SettingsPageService.StartBackgroundStatus(settings))});";
+
+        private string StartPageUpdate(AppSettings settings) =>
+            $"window.onStartSettingsChanged && window.onStartSettingsChanged({JsonSerializer.Serialize(settings.StartpageShortcuts)}, " +
+            $"{JsonSerializer.Serialize(settings.SearchEngine)}, {StartPageOptions.ToPageJson(settings, _isIncognito)});";
 
         private void OnSettingChanged(string key)
         {

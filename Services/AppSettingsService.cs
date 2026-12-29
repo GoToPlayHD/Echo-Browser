@@ -76,7 +76,7 @@ namespace EchoBrowser.Services
         };
 
         /// <summary>
-        /// Einstellungen zurücksetzen. Was der Nutzer selbst angelegt hat, bleibt: Verknüpfungen, angeheftete
+        /// Einstellungen zurücksetzen. Was der Nutzer selbst angelegt hat, bleibt: Verknüpfungen, der Text der Notiz, angeheftete
         /// Erweiterungen, Ausnahmen pro Website – und die Sprache, sonst käme die Einrichtung vom ersten Start wieder.
         /// </summary>
         public void ResetToDefaults()
@@ -87,6 +87,7 @@ namespace EchoBrowser.Services
                 Language = old.Language,
                 HasCompletedFirstRunLanguageSetup = old.HasCompletedFirstRunLanguageSetup,
                 StartpageShortcuts = old.StartpageShortcuts.Count > 0 ? old.StartpageShortcuts : DefaultShortcuts(),
+                StartPage = new StartPageSettings { Note = old.StartPage.Note },
                 PinnedExtensionIds = old.PinnedExtensionIds,
                 DisabledExtensionIds = old.DisabledExtensionIds,
                 KeepOpenExtensionPopupIds = old.KeepOpenExtensionPopupIds,

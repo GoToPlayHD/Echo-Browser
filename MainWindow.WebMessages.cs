@@ -30,6 +30,7 @@ namespace EchoBrowser
             _webMessageRouter.Register("setSearchEngine", OnSetSearchEngineMessage);
             _webMessageRouter.Register("toggleStartpageFavorites", OnToggleStartpageFavoritesMessage);
             _webMessageRouter.Register("saveStartpageShortcuts", OnSaveStartpageShortcutsMessage);
+            RegisterStartPageHandlers();
 
             // Chrome Web Store
             _webMessageRouter.Register("installExtensionFromWebStore", OnInstallExtensionFromWebStoreMessage);
@@ -167,7 +168,11 @@ namespace EchoBrowser
                     break;
                 case "CustomStartupUrl": settings.CustomStartupUrl = UrlHelper.NormalizeStartupUrl(value.GetString()); break;
                 case "ShowHomeButton": settings.ShowHomeButton = value.GetBoolean(); break;
-                case "IsStartpageFavoritesVisible": settings.IsStartpageFavoritesVisible = value.GetBoolean(); break;
+                case "IsStartpageFavoritesVisible":
+                    settings.IsStartpageFavoritesVisible = value.GetBoolean();
+                    // Eingeschaltet sollen die Kacheln auch erscheinen, wenn der ganze Bereich auf der Startseite aus war
+                    if (settings.IsStartpageFavoritesVisible) settings.StartPage.ShowShortcuts = true;
+                    break;
                 case "Language":
                     if (SettingValues.Match(LocalizationService.Instance.AvailableLanguages, value.GetString()) is not { } language) return false;
                     settings.Language = language;
@@ -308,7 +313,7 @@ namespace EchoBrowser
             await ctx.CallPageAsync("onBrowsingDataCleared", complete);
         }
 
-        private async Task OnResetSettingsMessage(WebMessageContext ctx)
+        private void OnResetSettingsMessage(WebMessageContext ctx)
         {
             AppSettingsService.Instance.ResetToDefaults();
             BrowsingDataService.ClearPending(); // »Beim Beenden löschen« ist jetzt aus
@@ -322,8 +327,6 @@ namespace EchoBrowser
             }
             ApplyTabLayoutToAllWindows();
             UpdateService.Instance.StartAutoCheckTimer();
-            RefreshStartPages();
-            await ctx.CallPageAsync("onSettingsReset", SettingsPageService.StartBackgroundStatus(AppSettingsService.Instance.Settings));
         }
 
         private async Task OnUpdateAdBlockFilterMessage(WebMessageContext ctx)

@@ -42,14 +42,13 @@ namespace EchoBrowser.Services
             return $".theme-dot[data-preset=\"{preset}\"] {{ background: linear-gradient(135deg, {ThemeManager.ToHex(first)} 50%, {ThemeManager.ToHex(second)} 50%); }}";
         }
 
-        /// <summary>Statuszeile zum Hintergrundbild: Dateiname oder Hinweis auf den Farbverlauf des Themes.</summary>
-        public static string StartBackgroundStatus(AppSettings settings)
+        /// <summary>Statuszeile zum Hintergrund der Startseite: Dateiname des Bildes oder was stattdessen zu sehen ist.</summary>
+        public static string StartBackgroundStatus(AppSettings settings) => StartPageOptions.ActiveBackground(settings) switch
         {
-            string path = settings.StartpageBackgroundPath ?? "";
-            return path.Length > 0 && System.IO.File.Exists(path)
-                ? Tr.Format("Settings_StartBackgroundSet", System.IO.Path.GetFileName(path))
-                : Tr.Get("Settings_StartBackgroundNone");
-        }
+            StartPageOptions.ImageBackground => Tr.Format("Settings_StartBackgroundSet", System.IO.Path.GetFileName(settings.StartpageBackgroundPath)),
+            StartPageOptions.DefaultBackground => Tr.Get("Settings_StartBackgroundNone"),
+            var other => Tr.Format("Settings_StartBackgroundOther", Tr.Get("Start_Background" + char.ToUpperInvariant(other[0]) + other[1..]))
+        };
 
         private static string RawHtmlTemplate => PageTemplates.Raw("settings.html");
     }

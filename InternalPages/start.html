@@ -9,26 +9,89 @@
     <style>
         ##COMPONENTS_CSS##
 
-        body {
-            min-height: 100vh;
-            background: radial-gradient(120% 70% at 50% 0, var(--echo-toolbar), var(--echo-window)) no-repeat var(--echo-window);
+        :root {
+            /* Töne der gezeichneten Hintergründe. Mehr Akzent darf es nicht sein: Darauf steht Text ohne eigene Fläche
+               (StartPageOptionsTests prüft die Kontraste); --tint-line nur für Haarlinien */
+            --tint-line: color-mix(in srgb, var(--echo-accent) 28%, var(--echo-window));
+            --tint: color-mix(in srgb, var(--echo-accent) 18%, var(--echo-window));
+            --tint-mid: color-mix(in srgb, var(--echo-accent) 11%, var(--echo-window));
+            --tint-soft: color-mix(in srgb, var(--echo-accent) 6%, var(--echo-window));
+            --sheet-size: clamp(288px, 40vw, 344px);
+            --sheet-gap: var(--echo-space-3);
+            --sheet-inline: 0px;
+            --sheet-block: 0px;
         }
 
+        /* Die Attribute (data-background, data-header …) setzt applyLayout() aus den Einstellungen */
+        body { position: relative; min-height: 100vh; padding: 0 var(--sheet-inline) var(--sheet-block) 0; }
+
+        /* ---------- Hintergrund: gilt für die Seite und für die Vorschau in der Seitenleiste ---------- */
+        [data-background] { --unit: 1px; background: var(--echo-window) no-repeat; }
+        [data-background="default"] { background-image: radial-gradient(120% 70% at 50% 0, var(--echo-toolbar), var(--echo-window)); }
+        [data-background="glow"] {
+            background-image:
+                radial-gradient(75% 100% at 92% 106%, var(--tint), transparent),
+                radial-gradient(60% 80% at 0 0, var(--echo-toolbar), transparent);
+        }
+        [data-background="horizon"] {
+            background-image:
+                radial-gradient(130% 90% at 50% 166%, var(--echo-window) 91%, var(--tint) calc(100% - 7px), var(--tint-line) calc(100% - 4px), transparent),
+                radial-gradient(75% 42% at 50% 76%, var(--tint-mid), transparent);
+        }
+        [data-background="hills"] {
+            background-image:
+                radial-gradient(75% 42% at 8% 112%, var(--tint) calc(100% - 3px), transparent),
+                radial-gradient(80% 50% at 88% 118%, var(--tint-mid) calc(100% - 3px), transparent),
+                radial-gradient(95% 62% at 42% 122%, var(--tint-soft) calc(100% - 3px), transparent),
+                radial-gradient(120% 70% at 50% 0, var(--echo-toolbar), var(--echo-window));
+        }
+        [data-background="rings"] {
+            background-image:
+                radial-gradient(circle at 100% 100%, transparent, var(--echo-window) 80%),
+                repeating-radial-gradient(circle at 100% 100%, transparent 0 calc(76 * var(--unit) - 1.5px),
+                    var(--echo-border) calc(76 * var(--unit) - 0.75px), transparent calc(76 * var(--unit)));
+        }
+        [data-background="dots"] {
+            background-image:
+                radial-gradient(70% 70% at 50% 36%, var(--echo-window) 25%, transparent),
+                radial-gradient(circle, var(--echo-border) 1.5px, transparent 2.2px);
+            background-size: auto, calc(26 * var(--unit)) calc(26 * var(--unit));
+            background-repeat: no-repeat, repeat;
+        }
+        [data-background="facets"] {
+            background-image:
+                linear-gradient(114deg, transparent 68%, var(--tint-mid) calc(68% + 1px), transparent),
+                linear-gradient(148deg, var(--tint-soft), transparent 38%),
+                linear-gradient(24deg, var(--tint-soft) 22%, transparent calc(22% + 1px));
+        }
+        [data-background="color"] { background-color: var(--color); }
+        [data-background="image"]:not(.is-blurred), .is-blurred::before {
+            background: linear-gradient(rgb(0 0 0 / var(--image-dim)) 0 0), var(--image) center / cover no-repeat var(--echo-window);
+        }
+        body[data-background]:not([data-background="default"]) { background-attachment: fixed; }
+        /* Eigene Ebene, weil filter sonst die ganze Seite träfe; größer als das Fenster, damit die Ränder nicht ausfransen */
+        .is-blurred::before { content: ''; position: fixed; z-index: -2; inset: calc(-2 * var(--image-blur)); filter: blur(var(--image-blur)); }
+
+        /* Eigenes Bild oder eigene Farbe: Text steht nie direkt darauf, sondern auf deckenden Flächen – so bleibt er über
+           jedem Motiv lesbar, auch über reinem Weiß oder Schwarz */
+        .has-plates .plate {
+            border: 1px solid var(--echo-border); border-top-color: var(--echo-edge); border-radius: var(--echo-radius-xl);
+            background: var(--echo-window);
+        }
+
+        /* ---------- Aufbau ---------- */
+        /* Maßgeblich ist der Platz neben der Seitenleiste, nicht die Breite des Fensters */
+        .page { container: page / inline-size; }
         /* Von oben gesetzt statt mittig: Suche und Kacheln springen beim Ein- und Ausklappen nicht */
         .start {
             width: min(680px, calc(100% - 32px));
             margin: 0 auto;
             padding: clamp(24px, 12vh, 120px) 0 80px;
         }
-
-        /* Eigenes Hintergrundbild: Text steht nie auf dem Bild, sondern auf deckenden Flächen – so bleibt er über jedem
-           Motiv lesbar, auch über reinem Weiß oder Schwarz */
-        body.has-wallpaper {
-            background: url('echo://wallpaper/?v=##WALLPAPER_VERSION##') center / cover no-repeat fixed var(--echo-window);
-        }
-        .has-wallpaper .plate {
-            border: 1px solid var(--echo-border); border-top-color: var(--echo-edge); border-radius: var(--echo-radius-xl);
-            background: var(--echo-window);
+        [data-search-width="wide"] .start { width: min(880px, calc(100% - 32px)); }
+        [data-position="center"] .start {
+            display: flex; flex-direction: column; justify-content: center;
+            min-height: calc(100vh - var(--sheet-block)); padding: 80px 0;
         }
 
         /* ---------- Marke ---------- */
@@ -41,19 +104,36 @@
             background-clip: text; color: transparent;
         }
         /* Über einem Hintergrundbild ein schmales Namensschild, damit viel vom Motiv frei bleibt */
-        .has-wallpaper .brand {
+        .has-plates .brand {
             flex-direction: row; gap: var(--echo-space-4); width: fit-content; margin: 0 auto;
             padding: var(--echo-space-3) var(--echo-space-5) var(--echo-space-3) var(--echo-space-3);
         }
-        .has-wallpaper .emblem { width: 48px; height: 48px; }
-        .has-wallpaper .wordmark { font-size: var(--echo-size-display); }
+        .has-plates .emblem { width: 48px; height: 48px; }
+        .has-plates .wordmark { font-size: var(--echo-size-display); }
 
         /* Ein Echo: Haarlinien, die sich vom Emblem ausbreiten und verklingen */
         .rings {
             position: absolute; z-index: -1; left: 50%; top: 50%; width: min(600px, 100%); height: 600px; transform: translate(-50%, -50%);
             fill: none; stroke: var(--echo-border); pointer-events: none;
         }
-        .has-wallpaper .rings { display: none; }
+        body:not([data-background="default"]) .rings { display: none; }
+
+        /* Uhr oder Begrüßung statt der Marke, so hoch wie sie: Die Suche bleibt beim Umschalten stehen */
+        [data-header="clock"] .brand, [data-header="greeting"] .brand { gap: var(--echo-space-2); min-height: 126px; justify-content: flex-end; text-align: center; }
+        .clock-time {
+            font: 400 calc(var(--echo-size-display) * 2.4)/1 var(--echo-font-display); font-variant-numeric: tabular-nums;
+            min-height: 1em; /* steht schon, bevor die Uhrzeit eingesetzt ist */
+        }
+        .clock-time small { margin-left: 0.2em; font-size: 0.4em; }
+        .clock-date { min-height: 1.5em; color: var(--echo-text-secondary); font-size: var(--echo-size-title); }
+        .greeting { max-width: 100%; font-size: calc(var(--echo-size-display) * 1.2); overflow-wrap: anywhere; text-wrap: balance; }
+        .has-plates:is([data-header="clock"], [data-header="greeting"]) .brand {
+            flex-direction: column; max-width: 100%; min-height: 0; padding: var(--echo-space-4) var(--echo-space-5);
+        }
+        body:not([data-header="logo"]) :is(.rings, .emblem, .wordmark),
+        body:not([data-header="clock"]) :is(.clock-time, .clock-date),
+        body:not([data-header="greeting"]) .greeting,
+        [data-header="none"] .brand { display: none; }
 
         /* ---------- Suche ---------- */
         .search {
@@ -76,6 +156,10 @@
         .search-input:placeholder-shown ~ .clear-btn { visibility: hidden; }
         .engine { border-radius: var(--echo-radius-pill); font-size: var(--echo-size-body); }
         .search .btn { border-radius: var(--echo-radius-pill); }
+        [data-search-width="narrow"] .search { width: min(520px, 100%); margin-inline: auto; }
+        [data-show-search="false"] .search,
+        [data-show-search-engine="false"] .engine,
+        [data-show-search-button="false"] .search .btn { display: none; }
 
         .incognito { display: flex; gap: var(--echo-space-4); margin-top: var(--echo-space-5); padding: var(--echo-space-4); }
         .incognito svg { color: var(--echo-accent); }
@@ -83,17 +167,21 @@
         .incognito p { margin-top: var(--echo-space-1); color: var(--echo-text-secondary); }
 
         /* ---------- Kacheln ---------- */
-        .sites { margin-top: var(--echo-space-5); }
-        .has-wallpaper .sites { width: fit-content; padding: var(--echo-space-3); }
-        .has-wallpaper .sites:has([aria-expanded="true"]) { width: auto; }
-        .sites h2 { font-size: var(--echo-size-body); color: var(--echo-text-secondary); }
+        .sites, .note { width: min(680px, 100%); margin: var(--echo-space-5) auto 0; }
+        .has-plates .sites { padding: var(--echo-space-3); }
+        .has-plates .sites:has(#sitesBody[hidden]) { width: fit-content; margin-left: max(0px, (100% - 680px) / 2); }
+        .sites h2, .note h2 { font-size: var(--echo-size-body); color: var(--echo-text-secondary); }
         #mostVisitedSection h2 { margin: var(--echo-space-4) var(--echo-space-2) var(--echo-space-2); }
+        [data-show-shortcuts="false"] #mostVisitedSection h2 { margin-top: 0; }
         .sites-header { display: flex; align-items: center; justify-content: space-between; }
         .sites-header .btn { min-height: 28px; padding: 2px var(--echo-space-2); gap: var(--echo-space-1); }
         #btnToggleShortcuts svg { transition: transform var(--echo-motion-fast); }
         #btnToggleShortcuts[aria-expanded="false"] svg { transform: rotate(-90deg); }
 
-        .tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--echo-space-2); list-style: none; }
+        .tiles {
+            --tile-icon: 48px; --tile-image: 24px; --tile-min: 80px;
+            display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: var(--echo-space-2); list-style: none;
+        }
         #sitesBody { margin-top: var(--echo-space-2); }
         .tile { position: relative; }
         .tile-link {
@@ -105,13 +193,14 @@
         .tile-link:hover { background: var(--echo-surface-hover); color: var(--echo-text); }
         .tile-link:active { background: var(--echo-surface-active); color: var(--echo-text); }
         .tile-icon {
-            display: grid; place-items: center; width: 48px; height: 48px;
+            display: grid; place-items: center; width: var(--tile-icon); height: var(--tile-icon);
             border: 1px solid var(--echo-border); border-top-color: var(--echo-edge); border-radius: var(--echo-radius-lg);
             background: var(--echo-surface); color: var(--echo-accent);
             font: 600 var(--echo-size-title)/1 var(--echo-font-display);
             transition: border-color var(--echo-motion-fast);
         }
         .tile-link:hover .tile-icon { border-color: var(--echo-control-border); }
+        .tile-icon img { width: var(--tile-image); height: var(--tile-image); }
         .tile-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
         /* Durchsichtig statt ausgeblendet, damit der Knopf mit der Tastatur erreichbar bleibt */
@@ -123,11 +212,97 @@
         .tile:hover .tile-edit, .tile:focus-within .tile-edit { opacity: 1; }
         @media (hover: none) { .tile-edit { opacity: 1; } }
 
+        [data-tile-size="small"] .tiles { --tile-icon: 40px; --tile-image: 20px; --tile-min: 72px; }
+        [data-tile-size="small"] .tile-link { gap: var(--echo-space-1); padding-block: var(--echo-space-2); }
+        [data-tile-size="large"] .tiles { --tile-icon: 64px; --tile-image: 32px; --tile-min: 96px; }
+        [data-tile-size="large"] .tile-link { padding-block: var(--echo-space-4); font-size: var(--echo-size-body); }
+        [data-tile-size="large"] .tile-icon { font-size: var(--echo-size-headline); }
+
+        /* Schlicht: nur das Symbol, dafür größer. Gefüllt: die ganze Kachel ist die Fläche */
+        [data-tile-style="plain"] .tiles { --tile-image: calc(var(--tile-icon) * 0.7); }
+        [data-tile-style="plain"] .tile-icon { font-size: calc(var(--tile-icon) * 0.5); }
+        :is([data-tile-style="plain"], [data-tile-style="filled"]) .tile-icon { border-color: transparent; background: none; }
+        [data-tile-style="filled"] .tile-link { background: light-dark(var(--echo-surface), var(--echo-surface-hover)); }
+        [data-tile-style="filled"] .tile-link:hover { background: var(--echo-surface-active); }
+        [data-tile-style="filled"] .tile-icon { height: calc(var(--tile-icon) * 0.75); }
+
+        .tile.is-dragged { opacity: 0.4; }
+
         .empty {
             display: flex; flex-direction: column; align-items: center; gap: var(--echo-space-3); padding: var(--echo-space-5);
             border: 1px dashed var(--echo-border); border-radius: var(--echo-radius-lg);
             color: var(--echo-text-secondary); text-align: center;
         }
+
+        /* ---------- Notiz ---------- */
+        .has-plates .note { padding: var(--echo-space-3); }
+        .note h2 { margin: 0 var(--echo-space-2) var(--echo-space-2); }
+        .note .field {
+            display: block; width: 100%; min-height: 84px; max-height: 40vh; padding: var(--echo-space-3); resize: none;
+            field-sizing: content; line-height: 1.5;
+        }
+        .note-count { margin: var(--echo-space-1) var(--echo-space-2) 0; color: var(--echo-text-secondary); font-size: var(--echo-size-caption); text-align: right; }
+
+        /* ---------- Anpassen ---------- */
+        /* Unten rechts im freien Rand der Seite, nicht schwebend: verdeckt auch in einem kleinen Fenster nichts */
+        .customize { position: absolute; right: var(--echo-space-4); bottom: var(--echo-space-4); }
+        .has-plates .customize { border-color: var(--echo-border); background: var(--echo-window); }
+        .customizing .customize { display: none; }
+
+        .sheet {
+            position: fixed; inset: var(--sheet-gap) var(--sheet-gap) var(--sheet-gap) auto; z-index: 1; flex-direction: column;
+            width: var(--sheet-size); max-width: none; height: auto; max-height: none;
+            border: 1px solid var(--echo-border); border-top-color: var(--echo-edge); border-radius: var(--echo-radius-xl);
+            background: var(--echo-surface); color: var(--echo-text); box-shadow: 0 16px 40px rgb(0 0 0 / calc(0.5 * var(--echo-shadow-k)));
+            animation: sheet-in var(--echo-motion-base) ease-out;
+        }
+        .sheet[open] { display: flex; }
+        @keyframes sheet-in { from { opacity: 0; transform: translate(var(--sheet-gap), 0); } }
+        /* Die Seite rückt zur Seite statt darunter zu verschwinden: Jede Änderung ist sofort zu sehen */
+        .customizing { --sheet-inline: calc(var(--sheet-size) + var(--sheet-gap)); }
+
+        .sheet-head { display: flex; align-items: flex-start; gap: var(--echo-space-3); padding: var(--echo-space-4) var(--echo-space-3) var(--echo-space-4) 20px; }
+        .sheet-head > div { flex: 1; min-width: 0; }
+        .sheet-head h2 { font-size: var(--echo-size-title); }
+        .sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--echo-border); }
+        .sheet-foot { padding: var(--echo-space-2) 5px; } /* + Innenabstand des Knopfs = Rand der Gruppen */
+        .hint { color: var(--echo-text-secondary); font-size: var(--echo-size-caption); }
+
+        .group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--echo-space-3); padding: var(--echo-space-4) 20px; }
+        .group > .segments label { padding-inline: var(--echo-space-1); }
+        .group + .group { border-top: 1px solid var(--echo-border); }
+        .group h3 { padding-top: 2px; font-size: var(--echo-size-input); } /* Bahnschrift sitzt höher als die Schalter daneben */
+        .options { display: grid; gap: var(--echo-space-3); }
+        .option { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--echo-space-1) var(--echo-space-3); }
+        .option .segments { flex: 0 1 auto; }
+        .option.stretch { display: grid; grid-template-columns: minmax(0, 1fr); }
+        .option .field { width: 100%; }
+        .actions { display: flex; flex-wrap: wrap; gap: var(--echo-space-2); }
+
+        .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: var(--echo-space-3) var(--echo-space-2); }
+        .gallery label { position: relative; display: grid; gap: var(--echo-space-1); color: var(--echo-text-secondary); font-size: var(--echo-size-caption); text-align: center; }
+        .gallery label:hover, .gallery label:has(input:checked) { color: var(--echo-text); }
+        .gallery label:has(input:focus-visible) { outline: 2px solid var(--echo-focus); outline-offset: 3px; border-radius: var(--echo-radius-md); }
+        .preview {
+            position: relative; display: grid; place-items: center; aspect-ratio: 8 / 5; overflow: hidden;
+            border: 1px solid var(--echo-control-border); border-radius: var(--echo-radius-md); color: var(--echo-accent);
+            forced-color-adjust: none;
+        }
+        .preview[data-background] { --unit: 0.3px; }
+        .gallery label:hover .preview { border-color: var(--echo-accent); }
+        .gallery input:checked + .preview { border-color: var(--echo-accent); box-shadow: 0 0 0 1px var(--echo-accent); }
+        /* Haken der Auswahl */
+        .gallery input:checked + .preview::before {
+            content: ''; position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--echo-accent);
+        }
+        .gallery input:checked + .preview::after {
+            content: ''; position: absolute; top: 7px; right: 10px; width: 4px; height: 8px; rotate: 45deg;
+            border: solid var(--echo-accent-foreground); border-width: 0 2px 2px 0;
+        }
+
+        .color-well { width: 56px; height: 32px; padding: 3px; border: 1px solid var(--echo-control-border); border-radius: var(--echo-radius-md); background: var(--echo-omnibox); cursor: pointer; }
+        .color-well::-webkit-color-swatch-wrapper { padding: 0; }
+        .color-well::-webkit-color-swatch { border: 0; border-radius: var(--echo-radius-sm); }
 
         /* ---------- Verknüpfung bearbeiten ---------- */
         .dialog label { display: block; margin: var(--echo-space-3) 0 var(--echo-space-1); color: var(--echo-text-secondary); font-weight: 600; }
@@ -135,110 +310,168 @@
         .dialog .field-error { margin-top: var(--echo-space-1); }
         .dialog-delete { margin-right: auto; }
 
-        .toast { display: flex; align-items: center; gap: var(--echo-space-4); }
+        .toast { z-index: 2; left: calc((100% - var(--sheet-inline)) / 2); bottom: calc(28px + var(--sheet-block)); display: flex; align-items: center; gap: var(--echo-space-4); }
         .toast.show { pointer-events: auto; }
         .toast:not(.show) .btn { visibility: hidden; }
 
         /* Schmales Fenster oder starker Zoom: Suchmaschine und Knopf in eine zweite Zeile */
-        @media (max-width: 599px) {
+        @container page (max-width: 599px) {
             .search { flex-wrap: wrap; padding-left: var(--echo-space-4); border-radius: var(--echo-radius-xl); }
             .search-input { flex-basis: calc(100% - 68px); }
             .engine { flex: 1; }
-            .tiles { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
+            /* So viele Spalten wie eingestellt, aber nie schmaler als --tile-min (das halbe Pixel fängt Rundung ab) */
+            .tiles {
+                grid-template-columns: repeat(auto-fill, minmax(max(var(--tile-min),
+                    (100% - (var(--columns) - 1) * var(--echo-space-2)) / var(--columns) - 0.5px), 1fr));
+            }
+            .clock-time { font-size: calc(var(--echo-size-display) * 2); }
+            .greeting { font-size: var(--echo-size-display); }
         }
 
-        @media (forced-colors: active) { .rings { display: none; } }
+        /* Zu schmal für zwei Spalten: Seitenleiste unten, darüber bleibt die Vorschau sichtbar */
+        @media (max-width: 599px) {
+            :root { --sheet-size: max(54vh, min(340px, 100vh - 2 * var(--sheet-gap))); }
+            .customizing { --sheet-inline: 0px; --sheet-block: calc(var(--sheet-size) + var(--sheet-gap)); }
+            .sheet { inset: auto var(--sheet-gap) var(--sheet-gap); width: auto; height: var(--sheet-size); }
+            @keyframes sheet-in { from { opacity: 0; transform: translate(0, var(--sheet-gap)); } }
+        }
+
+        /* Sehr niedrig (starker Zoom): alles in einem scrollt, sonst bliebe zwischen Kopf und Fuß kaum Platz */
+        @media (max-height: 460px) {
+            .sheet { overflow-y: auto; scroll-padding-top: 56px; }
+            .sheet-head { position: sticky; top: 0; z-index: 1; padding-block: var(--echo-space-2); background: var(--echo-surface); }
+            .sheet-body { flex: none; overflow: visible; }
+            #sheetHint { display: none; }
+        }
+
+        @media (forced-colors: active) {
+            .rings { display: none; }
+            body:not([data-background="image"]) { background-image: none; }
+            .gallery input:checked + .preview { outline: 2px solid Highlight; }
+        }
     </style>
 </head>
-<body class="##WALLPAPER_CLASS##">
-    <main class="start">
-        <header class="brand plate">
-            <svg class="rings" viewBox="-300 -300 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <circle r="116"/>
-                <circle r="164" stroke-opacity="0.7"/>
-                <circle r="220" stroke-opacity="0.45"/>
-                <circle r="284" stroke-opacity="0.2"/>
-            </svg>
-            <svg class="emblem" viewBox="0 0 512 512" aria-hidden="true">
-                <defs>
-                    <linearGradient id="emblemEdge" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stop-color="var(--echo-edge)"/>
-                        <stop offset="0.5" stop-color="var(--echo-border)"/>
-                    </linearGradient>
-                    <linearGradient id="emblemRing" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0" stop-color="var(--echo-logo-1)"/>
-                        <stop offset="0.25" stop-color="var(--echo-logo-2)"/>
-                        <stop offset="0.6" stop-color="var(--echo-logo-3)"/>
-                        <stop offset="1" stop-color="var(--echo-logo-4)"/>
-                    </linearGradient>
-                    <linearGradient id="emblemBar" x1="0" y1="1" x2="1" y2="0">
-                        <stop offset="0" stop-color="var(--echo-logo-4)"/>
-                        <stop offset="1" stop-color="var(--echo-logo-2)"/>
-                    </linearGradient>
-                </defs>
-                <rect x="4" y="4" width="504" height="504" rx="108" fill="var(--echo-surface)" stroke="url(#emblemEdge)" stroke-width="8"/>
-                <path fill="url(#emblemRing)" d="M 256 96 C 344.36 96 416 167.64 416 256 C 416 344.36 344.36 416 256 416 C 182.26 416 120.35 365.98 102.32 298 L 164.21 298 C 179.6 331.63 214.95 354 256 354 C 310.12 354 354 310.12 354 256 C 354 201.88 310.12 158 256 158 C 214.95 158 179.6 180.37 164.21 214 L 102.32 214 C 120.35 146.02 182.26 96 256 96 Z"/>
-                <rect fill="url(#emblemBar)" x="180" y="232" width="130" height="48" rx="24"/>
-                <circle fill="url(#emblemRing)" cx="120" cy="256" r="24"/>
-            </svg>
-            <h1 class="wordmark">Echo</h1>
-        </header>
+<body>
+    <script nonce="##CSP_NONCE##">
+        // Vor dem ersten Zeichnen, damit nichts aufblitzt oder springt. Schalter und Auswahlen werden zu data-Attributen,
+        // Zahlen, Farbe und Bild zu CSS-Variablen; die geprüften Werte kommen aus StartPageOptions.cs
+        const layout = ##LAYOUT_JSON##;
 
-        <form id="searchForm" class="search" role="search">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.49 4.49 0 0 1 9.5 14z"/></svg>
-            <label class="sr-only" for="searchInput">{{t:Start_SearchPlaceholder}}</label>
-            <input type="text" id="searchInput" class="search-input" placeholder="{{t:Start_SearchPlaceholder}}" autocomplete="off" spellcheck="false" autofocus>
-            <button type="button" id="clearBtn" class="icon-btn clear-btn" title="{{t:Start_ClearSearch}}" aria-label="{{t:Start_ClearSearch}}">
-                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-            </button>
-            <label class="sr-only" for="engineSelect">{{t:Start_ChooseEngine}}</label>
-            <select id="engineSelect" class="field engine" title="{{t:Start_ChooseEngine}}">
-                <option value="duckduckgo">DuckDuckGo</option>
-                <option value="google">Google</option>
-                <option value="bing">Bing</option>
-                <option value="ecosia">Ecosia</option>
-                <option value="brave">Brave Search</option>
-                <option value="startpage">Startpage</option>
-            </select>
-            <button type="submit" class="btn btn-primary">{{t:Start_Search}}</button>
-        </form>
+        function applyLayout() {
+            const body = document.body;
+            ['Background', 'Header', 'ShowSearch', 'ShowSearchEngine', 'ShowSearchButton', 'SearchWidth', 'ShowShortcuts', 'TileSize', 'TileStyle', 'Position']
+                .forEach(key => { body.dataset[key[0].toLowerCase() + key.slice(1)] = layout[key]; });
+            body.classList.toggle('has-plates', ['image', 'color'].includes(layout.Background));
+            body.classList.toggle('is-blurred', layout.Background === 'image' && layout.ImageBlur > 0);
+            body.style.setProperty('--columns', layout.Columns);
+            body.style.setProperty('--color', layout.BackgroundColor);
+            body.style.setProperty('--image', layout.HasImage ? `url("echo://wallpaper/?v=${layout.ImageVersion}")` : 'none');
+            body.style.setProperty('--image-dim', layout.ImageDim / 100);
+            body.style.setProperty('--image-blur', layout.ImageBlur + 'px');
+        }
+        applyLayout();
+    </script>
 
-        <div class="card incognito" ##INCOGNITO_HIDDEN##>
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-            <div>
-                <h2>{{t:Start_Incognito}}</h2>
-                <p>{{t:Start_IncognitoNotice}}</p>
-            </div>
-        </div>
+    <div class="page">
+        <main class="start">
+            <h1 class="sr-only">Echo</h1>
+            <header class="brand plate">
+                <svg class="rings" viewBox="-300 -300 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                    <circle r="116"/>
+                    <circle r="164" stroke-opacity="0.7"/>
+                    <circle r="220" stroke-opacity="0.45"/>
+                    <circle r="284" stroke-opacity="0.2"/>
+                </svg>
+                <svg class="emblem" viewBox="0 0 512 512" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="emblemEdge" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="var(--echo-edge)"/>
+                            <stop offset="0.5" stop-color="var(--echo-border)"/>
+                        </linearGradient>
+                        <linearGradient id="emblemRing" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0" stop-color="var(--echo-logo-1)"/>
+                            <stop offset="0.25" stop-color="var(--echo-logo-2)"/>
+                            <stop offset="0.6" stop-color="var(--echo-logo-3)"/>
+                            <stop offset="1" stop-color="var(--echo-logo-4)"/>
+                        </linearGradient>
+                        <linearGradient id="emblemBar" x1="0" y1="1" x2="1" y2="0">
+                            <stop offset="0" stop-color="var(--echo-logo-4)"/>
+                            <stop offset="1" stop-color="var(--echo-logo-2)"/>
+                        </linearGradient>
+                    </defs>
+                    <rect x="4" y="4" width="504" height="504" rx="108" fill="var(--echo-surface)" stroke="url(#emblemEdge)" stroke-width="8"/>
+                    <path fill="url(#emblemRing)" d="M 256 96 C 344.36 96 416 167.64 416 256 C 416 344.36 344.36 416 256 416 C 182.26 416 120.35 365.98 102.32 298 L 164.21 298 C 179.6 331.63 214.95 354 256 354 C 310.12 354 354 310.12 354 256 C 354 201.88 310.12 158 256 158 C 214.95 158 179.6 180.37 164.21 214 L 102.32 214 C 120.35 146.02 182.26 96 256 96 Z"/>
+                    <rect fill="url(#emblemBar)" x="180" y="232" width="130" height="48" rx="24"/>
+                    <circle fill="url(#emblemRing)" cx="120" cy="256" r="24"/>
+                </svg>
+                <span class="wordmark display" aria-hidden="true">Echo</span>
+                <span id="clockTime" class="clock-time"></span>
+                <span id="clockDate" class="clock-date"></span>
+                <p id="greeting" class="greeting display"></p>
+            </header>
 
-        <div class="sites plate">
-            <div class="sites-header">
-                <h2>
-                    <button type="button" id="btnToggleShortcuts" class="btn btn-quiet" aria-expanded="##SHOW_FAVORITES##" aria-controls="sitesBody">
-                        {{t:Start_Shortcuts}}
-                        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
-                    </button>
-                </h2>
-                <button type="button" id="btnAddShortcut" class="btn btn-quiet" title="{{t:Start_AddShortcut}}" ##SHORTCUTS_HIDDEN##>
-                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                    {{t:Start_Add}}
+            <form id="searchForm" class="search" role="search">
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.49 4.49 0 0 1 9.5 14z"/></svg>
+                <label class="sr-only" for="searchInput">{{t:Start_SearchPlaceholder}}</label>
+                <input type="text" id="searchInput" class="search-input" placeholder="{{t:Start_SearchPlaceholder}}" autocomplete="off" spellcheck="false" autofocus>
+                <button type="button" id="clearBtn" class="icon-btn clear-btn" title="{{t:Start_ClearSearch}}" aria-label="{{t:Start_ClearSearch}}">
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
                 </button>
-            </div>
-            <div id="sitesBody" ##SHORTCUTS_HIDDEN##>
-                <ul id="shortcutsGrid" class="tiles"></ul>
-                <div id="shortcutsEmpty" class="empty" hidden>
-                    <p>{{t:Start_NoShortcuts}}</p>
-                    <button type="button" id="btnAddFirst" class="btn">{{t:Start_AddShortcut}}</button>
-                </div>
+                <label class="sr-only" for="engineSelect">{{t:Start_ChooseEngine}}</label>
+                <select id="engineSelect" class="field engine" title="{{t:Start_ChooseEngine}}">
+                    <option value="duckduckgo">DuckDuckGo</option>
+                    <option value="google">Google</option>
+                    <option value="bing">Bing</option>
+                    <option value="ecosia">Ecosia</option>
+                    <option value="brave">Brave Search</option>
+                    <option value="startpage">Startpage</option>
+                </select>
+                <button type="submit" class="btn btn-primary">{{t:Start_Search}}</button>
+            </form>
 
-                <!-- Meistbesucht (aus dem Verlauf) -->
-                <section id="mostVisitedSection" aria-labelledby="mostVisitedTitle" hidden>
-                    <h2 id="mostVisitedTitle">{{t:Start_MostVisited}}</h2>
-                    <ul id="mostVisitedGrid" class="tiles"></ul>
-                </section>
+            <div class="card incognito" ##INCOGNITO_HIDDEN##>
+                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+                <div>
+                    <h2>{{t:Start_Incognito}}</h2>
+                    <p>{{t:Start_IncognitoNotice}}</p>
+                </div>
             </div>
-        </div>
-    </main>
+
+            <div id="sites" class="sites plate">
+                <div id="sitesHeader" class="sites-header">
+                    <h2>
+                        <button type="button" id="btnToggleShortcuts" class="btn btn-quiet" aria-expanded="false" aria-controls="sitesBody">
+                            {{t:Start_Shortcuts}}
+                            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+                        </button>
+                    </h2>
+                    <button type="button" id="btnAddShortcut" class="btn btn-quiet" title="{{t:Start_AddShortcut}}">
+                        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                        {{t:Start_Add}}
+                    </button>
+                </div>
+                <div id="sitesBody">
+                    <ul id="shortcutsGrid" class="tiles"></ul>
+                    <div id="shortcutsEmpty" class="empty" hidden>
+                        <p>{{t:Start_NoShortcuts}}</p>
+                        <button type="button" id="btnAddFirst" class="btn">{{t:Start_AddShortcut}}</button>
+                    </div>
+
+                    <!-- Meistbesucht (aus dem Verlauf) -->
+                    <section id="mostVisitedSection" aria-labelledby="mostVisitedTitle" hidden>
+                        <h2 id="mostVisitedTitle">{{t:Start_MostVisited}}</h2>
+                        <ul id="mostVisitedGrid" class="tiles"></ul>
+                    </section>
+                </div>
+            </div>
+
+            <section id="note" class="note plate" aria-labelledby="noteTitle" hidden>
+                <h2 id="noteTitle">{{t:Start_Note}}</h2>
+                <textarea id="txtNote" class="field" maxlength="2000" placeholder="{{t:Start_NotePlaceholder}}" aria-labelledby="noteTitle" aria-describedby="noteCount"></textarea>
+                <p id="noteCount" class="note-count" hidden></p>
+            </section>
+        </main>
+    </div>
 
     <template id="tileTemplate">
         <li class="tile">
@@ -255,6 +488,10 @@
             <label for="shortcutUrl">{{t:Bookmark_Url}}</label>
             <input type="text" id="shortcutUrl" class="field" inputmode="url" placeholder="https://" autocomplete="off" spellcheck="false" aria-describedby="shortcutUrlError">
             <p id="shortcutUrlError" class="field-error" role="alert"></p>
+            <div id="shortcutPositionRow">
+                <label for="shortcutPosition">{{t:Start_Position}}</label>
+                <select id="shortcutPosition" class="field"></select>
+            </div>
             <div class="dialog-actions">
                 <button type="button" id="shortcutDelete" class="btn btn-quiet dialog-delete">{{t:Start_Delete}}</button>
                 <button type="button" id="shortcutCancel" class="btn">{{t:Dialog_Cancel}}</button>
@@ -262,6 +499,191 @@
             </div>
         </form>
     </dialog>
+
+    <button type="button" id="btnCustomize" class="btn btn-quiet customize" aria-haspopup="dialog" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>
+        {{t:Start_Customize}}
+    </button>
+
+    <!-- Mit show() statt showModal(): Die Seite daneben bleibt bedienbar und zeigt jede Änderung sofort -->
+    <dialog id="sheet" class="sheet" aria-labelledby="sheetTitle" aria-describedby="sheetHint">
+        <div class="sheet-head">
+            <div>
+                <h2 id="sheetTitle">{{t:Start_CustomizeTitle}}</h2>
+                <p id="sheetHint" class="hint">{{t:Start_CustomizeHint}}</p>
+            </div>
+            <button type="button" id="btnCloseSheet" class="icon-btn" title="{{t:Common_Close}}" aria-label="{{t:Common_Close}}">
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+        </div>
+
+        <!-- name = Eigenschaft von StartPageSettings; data-when: nur sichtbar, wenn diese Einstellung den Wert hat -->
+        <div class="sheet-body">
+            <div class="group" role="group" aria-labelledby="groupBackground">
+                <h3 id="groupBackground">{{t:Start_Background}}</h3>
+                <div class="gallery" role="radiogroup" aria-labelledby="groupBackground">
+                    <label><input type="radio" class="sr-only" name="Background" value="default"><span class="preview" data-background="default"></span>{{t:Start_BackgroundDefault}}</label>
+                    <label><input type="radio" class="sr-only" name="Background" value="glow"><span class="preview" data-background="glow"></span>{{t:Start_BackgroundGlow}}</label>
+                    <label><input type="radio" class="sr-only" name="Background" value="horizon"><span class="preview" data-background="horizon"></span>{{t:Start_BackgroundHorizon}}</label>
+                    <label><input type="radio" class="sr-only" name="Background" value="hills"><span class="preview" data-background="hills"></span>{{t:Start_BackgroundHills}}</label>
+                    <label><input type="radio" class="sr-only" name="Background" value="rings"><span class="preview" data-background="rings"></span>{{t:Start_BackgroundRings}}</label>
+                    <label><input type="radio" class="sr-only" name="Background" value="dots"><span class="preview" data-background="dots"></span>{{t:Start_BackgroundDots}}</label>
+                    <label><input type="radio" class="sr-only" name="Background" value="facets"><span class="preview" data-background="facets"></span>{{t:Start_BackgroundFacets}}</label>
+                    <label><input type="radio" class="sr-only" name="Background" value="color"><span class="preview" data-background="color"></span>{{t:Start_BackgroundColor}}</label>
+                    <label>
+                        <input type="radio" class="sr-only" name="Background" value="image">
+                        <span class="preview" data-background="image">
+                            <svg id="noImageIcon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+                        </span>
+                        {{t:Start_BackgroundImage}}
+                    </label>
+                </div>
+                <div class="options" data-when="Background:color">
+                    <div class="option">
+                        <label for="colorBackground">{{t:Start_BackgroundPickColor}}</label>
+                        <input type="color" id="colorBackground" name="BackgroundColor" class="color-well">
+                    </div>
+                </div>
+                <div class="options" data-when="Background:image">
+                    <div class="actions">
+                        <button type="button" id="btnChooseImage" class="btn">{{t:Settings_ChooseImage}}</button>
+                        <button type="button" id="btnRemoveImage" class="btn btn-quiet">{{t:Settings_RemoveImage}}</button>
+                    </div>
+                    <div id="imageOptions" class="options">
+                        <div class="option stretch">
+                            <div class="option"><label for="rngImageDim">{{t:Start_ImageDim}}</label><span class="slider-value" aria-hidden="true"></span></div>
+                            <input type="range" id="rngImageDim" name="ImageDim" class="slider" data-unit=" %" min="0" max="80" step="5">
+                        </div>
+                        <div class="option stretch">
+                            <div class="option"><label for="rngImageBlur">{{t:Start_ImageBlur}}</label><span class="slider-value" aria-hidden="true"></span></div>
+                            <input type="range" id="rngImageBlur" name="ImageBlur" class="slider" data-unit=" px" min="0" max="30" step="1">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="group" role="group" aria-labelledby="groupHeader">
+                <h3 id="groupHeader">{{t:Start_Header}}</h3>
+                <div class="segments" role="radiogroup" aria-labelledby="groupHeader">
+                    <label><input type="radio" class="sr-only" name="Header" value="logo">{{t:Start_HeaderLogo}}</label>
+                    <label><input type="radio" class="sr-only" name="Header" value="clock">{{t:Start_HeaderClock}}</label>
+                    <label><input type="radio" class="sr-only" name="Header" value="greeting">{{t:Start_HeaderGreeting}}</label>
+                    <label><input type="radio" class="sr-only" name="Header" value="none">{{t:Start_HeaderNone}}</label>
+                </div>
+                <div class="option stretch" data-when="Header:greeting">
+                    <label for="txtName">{{t:Start_Name}}</label>
+                    <input type="text" id="txtName" name="Name" class="field" maxlength="40" autocomplete="off" spellcheck="false">
+                </div>
+            </div>
+
+            <div class="group" role="group" aria-labelledby="groupSearch">
+                <div class="option">
+                    <h3 id="groupSearch"><label for="swShowSearch">{{t:Start_SearchField}}</label></h3>
+                    <span class="switch"><input type="checkbox" role="switch" id="swShowSearch" name="ShowSearch"><span></span></span>
+                </div>
+                <div class="options" data-when="ShowSearch">
+                    <div class="option">
+                        <span id="widthTitle">{{t:Start_Width}}</span>
+                        <div class="segments" role="radiogroup" aria-labelledby="widthTitle">
+                            <label><input type="radio" class="sr-only" name="SearchWidth" value="narrow">{{t:Start_WidthNarrow}}</label>
+                            <label><input type="radio" class="sr-only" name="SearchWidth" value="normal">{{t:Start_Normal}}</label>
+                            <label><input type="radio" class="sr-only" name="SearchWidth" value="wide">{{t:Start_WidthWide}}</label>
+                        </div>
+                    </div>
+                    <div class="option">
+                        <label for="swShowSearchEngine">{{t:Start_ShowSearchEngine}}</label>
+                        <span class="switch"><input type="checkbox" role="switch" id="swShowSearchEngine" name="ShowSearchEngine"><span></span></span>
+                    </div>
+                    <div class="option">
+                        <label for="swShowSearchButton">{{t:Start_ShowSearchButton}}</label>
+                        <span class="switch"><input type="checkbox" role="switch" id="swShowSearchButton" name="ShowSearchButton"><span></span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="group" role="group" aria-labelledby="groupShortcuts">
+                <div class="option">
+                    <h3 id="groupShortcuts"><label for="swShowShortcuts">{{t:Start_Shortcuts}}</label></h3>
+                    <span class="switch"><input type="checkbox" role="switch" id="swShowShortcuts" name="ShowShortcuts"><span></span></span>
+                </div>
+                <p class="hint" data-when="ShowShortcuts">{{t:Start_SortHint}}</p>
+            </div>
+
+            <div class="group" role="group" aria-labelledby="groupMostVisited">
+                <div class="option">
+                    <h3 id="groupMostVisited"><label for="swShowMostVisited">{{t:Start_MostVisited}}</label></h3>
+                    <span class="switch"><input type="checkbox" role="switch" id="swShowMostVisited" name="ShowMostVisited"><span></span></span>
+                </div>
+                <div class="options" data-when="ShowMostVisited">
+                    <div class="option">
+                        <span id="countTitle">{{t:Start_Count}}</span>
+                        <div class="segments" role="radiogroup" aria-labelledby="countTitle">
+                            <label><input type="radio" class="sr-only" name="MostVisitedCount" value="4">4</label>
+                            <label><input type="radio" class="sr-only" name="MostVisitedCount" value="6">6</label>
+                            <label><input type="radio" class="sr-only" name="MostVisitedCount" value="8">8</label>
+                            <label><input type="radio" class="sr-only" name="MostVisitedCount" value="10">10</label>
+                            <label><input type="radio" class="sr-only" name="MostVisitedCount" value="12">12</label>
+                        </div>
+                    </div>
+                    <p id="mostVisitedHint" class="hint">{{t:Start_MostVisitedEmpty}}</p>
+                </div>
+            </div>
+
+            <div class="group" role="group" aria-labelledby="groupTiles">
+                <h3 id="groupTiles">{{t:Start_Tiles}}</h3>
+                <div class="option">
+                    <span id="sizeTitle">{{t:Start_Size}}</span>
+                    <div class="segments" role="radiogroup" aria-labelledby="sizeTitle">
+                        <label><input type="radio" class="sr-only" name="TileSize" value="small">{{t:Start_SizeSmall}}</label>
+                        <label><input type="radio" class="sr-only" name="TileSize" value="normal">{{t:Start_Normal}}</label>
+                        <label><input type="radio" class="sr-only" name="TileSize" value="large">{{t:Start_SizeLarge}}</label>
+                    </div>
+                </div>
+                <div class="option">
+                    <span id="styleTitle">{{t:Start_Style}}</span>
+                    <div class="segments" role="radiogroup" aria-labelledby="styleTitle">
+                        <label><input type="radio" class="sr-only" name="TileStyle" value="outlined">{{t:Start_StyleOutlined}}</label>
+                        <label><input type="radio" class="sr-only" name="TileStyle" value="plain">{{t:Start_StylePlain}}</label>
+                        <label><input type="radio" class="sr-only" name="TileStyle" value="filled">{{t:Start_StyleFilled}}</label>
+                    </div>
+                </div>
+                <div class="option">
+                    <span id="columnsTitle">{{t:Start_Columns}}</span>
+                    <div class="segments" role="radiogroup" aria-labelledby="columnsTitle">
+                        <label><input type="radio" class="sr-only" name="Columns" value="4">4</label>
+                        <label><input type="radio" class="sr-only" name="Columns" value="5">5</label>
+                        <label><input type="radio" class="sr-only" name="Columns" value="6">6</label>
+                        <label><input type="radio" class="sr-only" name="Columns" value="7">7</label>
+                        <label><input type="radio" class="sr-only" name="Columns" value="8">8</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="group" role="group" aria-labelledby="groupNote">
+                <div class="option">
+                    <h3 id="groupNote"><label for="swShowNote">{{t:Start_Note}}</label></h3>
+                    <span class="switch"><input type="checkbox" role="switch" id="swShowNote" name="ShowNote"><span></span></span>
+                </div>
+                <p class="hint">{{t:Start_NoteHint}}</p>
+            </div>
+
+            <div class="group">
+                <div class="option">
+                    <h3 id="groupPosition">{{t:Start_Position}}</h3>
+                    <div class="segments" role="radiogroup" aria-labelledby="groupPosition">
+                        <label><input type="radio" class="sr-only" name="Position" value="top">{{t:Start_PositionTop}}</label>
+                        <label><input type="radio" class="sr-only" name="Position" value="center">{{t:Start_PositionCenter}}</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sheet-foot">
+            <button type="button" id="btnResetLayout" class="btn btn-quiet">{{t:Start_Reset}}</button>
+        </div>
+    </dialog>
+
+    <p id="announcer" class="sr-only" role="status"></p>
 
     <div id="toast" class="toast" role="status">
         <span id="toastText"></span>
@@ -276,19 +698,35 @@
         const btnToggleShortcuts = byId('btnToggleShortcuts');
         const sitesBody = byId('sitesBody');
         const shortcutsGrid = byId('shortcutsGrid');
+        const mostVisitedGrid = byId('mostVisitedGrid');
         const btnAddShortcut = byId('btnAddShortcut');
+        const noteInput = byId('txtNote');
 
         const dialog = byId('shortcutDialog');
         const nameInput = byId('shortcutName');
         const urlInput = byId('shortcutUrl');
         const urlError = byId('shortcutUrlError');
+        const positionSelect = byId('shortcutPosition');
+
+        const btnCustomize = byId('btnCustomize');
+        const sheet = byId('sheet');
 
         const toast = byId('toast');
         const toastUndo = byId('toastUndo');
 
         const shortcuts = ##SHORTCUTS_JSON##;
         const mostVisited = ##MOST_VISITED_JSON##;
+        const isIncognito = ##IS_INCOGNITO##;
+        const language = document.documentElement.lang;
         let editingIndex = -1; // -1: neue Verknüpfung
+
+        const fmt = (text, ...args) => text.replace(/\{(\d)\}/g, (_, i) => args[i]);
+
+        // Gleicher Text zweimal hintereinander würde sonst nicht vorgelesen
+        function announce(text) {
+            byId('announcer').textContent = '';
+            requestAnimationFrame(() => { byId('announcer').textContent = text; });
+        }
 
         /* ---------- Suche ---------- */
         engineSelect.value = ##CURRENT_ENGINE##; // JSON-Literal mit Anführungszeichen, siehe StartPageService
@@ -314,6 +752,7 @@
             const tile = byId('tileTemplate').content.firstElementChild.cloneNode(true);
             const title = site.Title || site.Url;
 
+            tile.site = site;
             const link = tile.querySelector('.tile-link');
             // Nur Webadressen als Linkziel: Ein "javascript:" aus einer veränderten settings.json wird nie ausgeführt
             link.href = isWebAddress(site.Url) ? site.Url : '#';
@@ -332,6 +771,7 @@
             if (URL.canParse(site.Url)) {
                 const icon = new Image(24, 24);
                 icon.alt = '';
+                icon.draggable = false; // gezogen wird die ganze Kachel, siehe »Sortieren«
                 icon.addEventListener('load', () => initial.replaceWith(icon));
                 icon.src = 'echo://favicon/' + encodeURIComponent(new URL(site.Url).hostname.replace(/^www\./, ''));
             }
@@ -339,32 +779,45 @@
         }
 
         function renderShortcuts() {
-            const tiles = shortcuts.map((item, index) => {
+            const tiles = shortcuts.map(item => {
                 const tile = createTile(item);
+                tile.querySelector('.tile-link').setAttribute('aria-keyshortcuts', 'Control+ArrowLeft Control+ArrowRight Control+ArrowUp Control+ArrowDown');
                 const edit = tile.querySelector('.tile-edit');
-                edit.title = {{js:Start_EditNamed}}.replace('{0}', () => item.Title || item.Url);
+                edit.title = fmt({{js:Start_EditNamed}}, item.Title || item.Url);
                 edit.setAttribute('aria-label', edit.title);
-                edit.addEventListener('click', () => openDialog(index));
+                edit.addEventListener('click', () => openDialog(shortcuts.indexOf(item)));
                 return tile;
             });
             shortcutsGrid.replaceChildren(...tiles);
-            shortcutsGrid.hidden = shortcuts.length === 0;
-            byId('shortcutsEmpty').hidden = shortcuts.length > 0;
-            updateAddButton();
-        }
-
-        // Eingeklappt gäbe es nichts zu sehen, und der Leerzustand bietet das Hinzufügen selbst an
-        function updateAddButton() {
-            btnAddShortcut.hidden = sitesBody.hidden || shortcuts.length === 0;
+            updateSites();
         }
 
         function renderMostVisited() {
-            byId('mostVisitedSection').hidden = mostVisited.length === 0;
-            byId('mostVisitedGrid').replaceChildren(...mostVisited.map(site => {
+            mostVisitedGrid.replaceChildren(...mostVisited.map(site => {
                 const tile = createTile(site);
                 tile.querySelector('.tile-edit').remove();
                 return tile;
             }));
+            updateSites();
+        }
+
+        // Ausgeschaltet fehlen die Verknüpfungen ganz, zugeklappt bleibt ihre Überschrift. »Meistbesucht« gehört beim
+        // Zuklappen dazu, lässt sich aber auch allein zeigen
+        function updateSites() {
+            const isOn = layout.ShowShortcuts;
+            const isOpen = layout.AreShortcutsOpen;
+            const hasMostVisited = layout.ShowMostVisited && mostVisited.length > 0;
+
+            byId('sites').hidden = !isOn && !hasMostVisited;
+            byId('sitesHeader').hidden = !isOn;
+            btnToggleShortcuts.setAttribute('aria-expanded', isOpen);
+            sitesBody.hidden = isOn && !isOpen;
+            shortcutsGrid.hidden = !isOn || shortcuts.length === 0;
+            byId('shortcutsEmpty').hidden = !isOn || shortcuts.length > 0;
+            // Eingeklappt gäbe es nichts zu sehen, und der Leerzustand bietet das Hinzufügen selbst an
+            btnAddShortcut.hidden = !isOpen || shortcuts.length === 0;
+            byId('mostVisitedSection').hidden = !hasMostVisited;
+            [...mostVisitedGrid.children].forEach((tile, i) => { tile.hidden = i >= layout.MostVisitedCount; });
         }
 
         function saveShortcuts() {
@@ -373,8 +826,9 @@
         }
 
         // Auf einer anderen Startseite oder in den Einstellungen geändert (MainWindow.SettingsSync.cs)
-        window.onStartSettingsChanged = function(list, engine) {
+        window.onStartSettingsChanged = function(list, engine, newLayout) {
             engineSelect.value = engine;
+            receiveLayout(newLayout);
             const isSame = list.length === shortcuts.length &&
                 list.every((item, i) => item.Title === shortcuts[i].Title && item.Url === shortcuts[i].Url);
             if (isSame) return;
@@ -389,11 +843,74 @@
         }
 
         btnToggleShortcuts.addEventListener('click', () => {
-            const visible = sitesBody.hidden;
-            sitesBody.hidden = !visible;
-            btnToggleShortcuts.setAttribute('aria-expanded', visible);
-            updateAddButton();
-            postHostMessage({ type: 'toggleStartpageFavorites', visible: visible });
+            layout.AreShortcutsOpen = !layout.AreShortcutsOpen;
+            lastEdit = Date.now();
+            updateSites();
+            postHostMessage({ type: 'toggleStartpageFavorites', visible: layout.AreShortcutsOpen });
+        });
+
+        /* ---------- Sortieren: ziehen, Strg + Pfeiltasten oder die Position im Dialog ---------- */
+        let draggedTile = null;
+
+        function saveShortcutOrder() {
+            const order = [...shortcutsGrid.children].map(tile => tile.site);
+            if (order.every((site, i) => site === shortcuts[i])) return;
+            shortcuts.splice(0, shortcuts.length, ...order);
+            postHostMessage({ type: 'saveStartpageShortcuts', shortcuts: shortcuts });
+        }
+
+        // Die Kachel selbst bewegen statt alle neu zu zeichnen: So flackert kein Symbol
+        function placeTile(tile, index) {
+            const others = [...shortcutsGrid.children].filter(other => other !== tile);
+            shortcutsGrid.insertBefore(tile, others[index] ?? null);
+        }
+
+        shortcutsGrid.addEventListener('dragstart', e => {
+            draggedTile = e.target.closest?.('.tile');
+            if (!draggedTile) return;
+            const box = draggedTile.getBoundingClientRect();
+            e.dataTransfer.setDragImage(draggedTile, e.clientX - box.left, e.clientY - box.top);
+            // Erst danach: Sonst ist auch das Bild unter dem Mauszeiger blass
+            requestAnimationFrame(() => draggedTile?.classList.add('is-dragged'));
+        });
+
+        // Auf der ganzen Seite: Knapp neben den Kacheln losgelassen, würde der Browser sonst den Link öffnen
+        document.addEventListener('dragover', e => {
+            if (!draggedTile) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const target = e.target.closest?.('#shortcutsGrid > .tile');
+            if (target && target !== draggedTile) placeTile(draggedTile, [...shortcutsGrid.children].indexOf(target));
+        });
+
+        document.addEventListener('drop', e => {
+            if (!draggedTile) return;
+            e.preventDefault();
+            saveShortcutOrder();
+        });
+
+        shortcutsGrid.addEventListener('dragend', () => {
+            draggedTile?.classList.remove('is-dragged');
+            draggedTile = null;
+            // Abgebrochen oder woanders abgelegt (z. B. in der Lesezeichenleiste): alte Reihenfolge
+            shortcutsGrid.append(...[...shortcutsGrid.children].sort((a, b) => shortcuts.indexOf(a.site) - shortcuts.indexOf(b.site)));
+        });
+
+        shortcutsGrid.addEventListener('keydown', e => {
+            if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+            const perRow = getComputedStyle(shortcutsGrid).gridTemplateColumns.split(' ').length;
+            const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -perRow, ArrowDown: perRow }[e.key];
+            const tile = e.target.closest('.tile');
+            if (!step || !tile) return;
+            e.preventDefault();
+
+            const target = shortcuts.indexOf(tile.site) + step;
+            if (!shortcuts[target]) return;
+            const focused = document.activeElement;
+            placeTile(tile, target);
+            focused.focus(); // beim Umhängen verliert die Kachel den Fokus
+            saveShortcutOrder();
+            announce(fmt({{js:Start_ShortcutMoved}}, tile.site.Title || tile.site.Url, target + 1, shortcuts.length));
         });
 
         /* ---------- Verknüpfung hinzufügen und bearbeiten ---------- */
@@ -405,6 +922,8 @@
             urlInput.value = item ? item.Url : '';
             showUrlError('');
             byId('shortcutDelete').hidden = !item;
+            byId('shortcutPositionRow').hidden = !item || shortcuts.length < 2;
+            positionSelect.replaceChildren(...shortcuts.map((_, i) => new Option(i + 1, i, false, i === index)));
             dialog.showModal();
         }
 
@@ -429,11 +948,12 @@
             }
             const title = nameInput.value.trim() || url.replace(/^https?:\/\//i, '').split('/')[0];
 
-            if (editingIndex < 0) editingIndex = shortcuts.push({ IconKey: 'globe' }) - 1;
-            Object.assign(shortcuts[editingIndex], { Title: title, Url: url });
+            const [item] = editingIndex < 0 ? [{ IconKey: 'globe' }] : shortcuts.splice(editingIndex, 1);
+            const index = editingIndex < 0 ? shortcuts.length : Number(positionSelect.value);
+            shortcuts.splice(index, 0, Object.assign(item, { Title: title, Url: url }));
             dialog.close();
             saveShortcuts();
-            focusShortcut(editingIndex);
+            focusShortcut(index);
         });
 
         byId('shortcutDelete').addEventListener('click', e => {
@@ -447,6 +967,202 @@
                 focusShortcut(shortcuts.indexOf(removed));
             });
             // Mit der Tastatur gelöscht (detail 0): dort weitermachen, wo es sich zurücknehmen lässt
+            if (e.detail === 0) toastUndo.focus();
+        });
+
+        /* ---------- Uhr und Begrüßung ---------- */
+        const HOUR_CYCLE = '##HOUR_CYCLE##';
+        const timeFormat = new Intl.DateTimeFormat(language, { hour: HOUR_CYCLE === 'h12' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle: HOUR_CYCLE });
+        const dateFormat = new Intl.DateTimeFormat(language, { weekday: 'long', day: 'numeric', month: 'long' });
+        let headerTimer = 0;
+
+        function greetingFor(hour) {
+            if (hour >= 5 && hour < 12) return {{js:Start_GreetingMorning}};
+            // In Spanien und Lateinamerika beginnt der Abend später
+            if (hour >= 12 && hour < (language === 'es' ? 20 : 18)) return {{js:Start_GreetingDay}};
+            return {{js:Start_GreetingEvening}};
+        }
+
+        function updateHeader() {
+            clearTimeout(headerTimer);
+            const now = new Date();
+            const isClock = layout.Header === 'clock';
+            if (isClock) {
+                byId('clockTime').replaceChildren(...timeFormat.formatToParts(now).map(part => {
+                    if (part.type !== 'dayPeriod') return part.value;
+                    const period = document.createElement('small');
+                    period.textContent = part.value;
+                    return period;
+                }));
+                byId('clockDate').textContent = dateFormat.format(now);
+            } else if (layout.Header === 'greeting') {
+                const greeting = greetingFor(now.getHours());
+                byId('greeting').textContent = layout.Name ? fmt({{js:Start_GreetingNamed}}, greeting, layout.Name) : greeting;
+            } else {
+                return;
+            }
+            // Genau zur nächsten vollen Minute (Uhr) oder Stunde (Begrüßung) wecken, und nur, solange jemand hinsieht
+            const step = isClock ? 60_000 : 3_600_000;
+            if (!document.hidden) headerTimer = setTimeout(updateHeader, step - now % step + 20);
+        }
+        document.addEventListener('visibilitychange', updateHeader);
+
+        /* ---------- Notiz ---------- */
+        // Steht der Cursor darin, gilt, was gerade getippt wird
+        const isTypingIn = field => document.activeElement === field && document.hasFocus();
+
+        function updateNote() {
+            byId('note').hidden = !layout.ShowNote;
+            if (noteInput.value !== layout.Note && !isTypingIn(noteInput)) noteInput.value = layout.Note;
+            const { length } = noteInput.value;
+            // Erst kurz vor der Grenze: Vorher interessiert die Zahl niemanden
+            byId('noteCount').hidden = length < noteInput.maxLength * 0.9;
+            byId('noteCount').textContent = fmt({{js:Start_NoteCount}}, length, noteInput.maxLength);
+        }
+
+        noteInput.addEventListener('input', () => {
+            layout.Note = noteInput.value;
+            updateNote();
+            saveTextLater('Note');
+        });
+
+        /* ---------- Anpassen ---------- */
+        const controls = [...sheet.querySelectorAll('[name]')];
+        const unsavedTexts = new Set();
+        let textTimer = 0;
+        let lastEdit = 0;
+        let isPickingImage = false; // »Eigenes Bild« gewählt, aber noch keine Datei
+
+        function saveLayout(key) {
+            lastEdit = Date.now();
+            postHostMessage({ type: 'updateStartPage', key: key, value: layout[key] });
+        }
+
+        // Text erst speichern, wenn eine Pause entsteht
+        function saveTextLater(key) {
+            lastEdit = Date.now();
+            unsavedTexts.add(key);
+            clearTimeout(textTimer);
+            textTimer = setTimeout(saveTexts, 500);
+        }
+
+        function saveTexts() {
+            clearTimeout(textTimer);
+            unsavedTexts.forEach(saveLayout);
+            unsavedTexts.clear();
+        }
+        // Spätestens, wenn man das Feld, das Fenster oder die Seite verlässt (bei pagehide nähme Echo nichts mehr an)
+        document.addEventListener('focusout', saveTexts);
+        window.addEventListener('blur', saveTexts);
+        window.addEventListener('beforeunload', saveTexts);
+
+        function renderLayout() {
+            applyLayout();
+            updateHeader();
+            updateSites();
+            updateNote();
+            updateSheet();
+        }
+
+        function updateSheet() {
+            const shown = { ...layout, Background: isPickingImage ? 'image' : layout.Background };
+            controls.forEach(control => {
+                const value = shown[control.name];
+                if (control.type === 'checkbox') control.checked = value;
+                else if (control.type === 'radio') control.checked = control.value === String(value);
+                else if (!isTypingIn(control) || control.type !== 'text') control.value = value;
+            });
+            sheet.querySelectorAll('[data-when]').forEach(part => {
+                const [key, value = 'true'] = part.dataset.when.split(':');
+                part.hidden = String(shown[key]) !== value;
+            });
+            sheet.querySelectorAll('.slider').forEach(slider => {
+                const text = slider.value + slider.dataset.unit;
+                slider.setAttribute('aria-valuetext', text);
+                slider.previousElementSibling.querySelector('.slider-value').textContent = text;
+            });
+            byId('noImageIcon').toggleAttribute('hidden', layout.HasImage); // SVG kennt die Eigenschaft hidden nicht
+            byId('btnRemoveImage').hidden = byId('imageOptions').hidden = !layout.HasImage;
+            byId('mostVisitedHint').hidden = mostVisited.length > 0;
+            byId('groupTiles').parentElement.hidden = !layout.ShowShortcuts && !layout.ShowMostVisited;
+        }
+
+        // input: sofort zeigen, auch während ein Regler gezogen wird
+        sheet.addEventListener('input', e => {
+            const { name, type, value, checked } = e.target;
+            lastEdit = Date.now();
+            isPickingImage = name === 'Background' ? value === 'image' && !layout.HasImage : isPickingImage;
+            if (name !== 'Background' || !isPickingImage) {
+                layout[name] = type === 'checkbox' ? checked : typeof layout[name] === 'number' ? Number(value) : value;
+            }
+            if (name === 'ShowShortcuts') layout.AreShortcutsOpen = checked;
+            renderLayout();
+            if (type === 'text') saveTextLater(name);
+        });
+
+        // change: speichern, sobald der Wert feststeht
+        sheet.addEventListener('change', e => {
+            if (e.target.type === 'text') saveTexts();
+            else if (e.target.name !== 'Background' || !isPickingImage) saveLayout(e.target.name);
+        });
+
+        // Neuer Stand von Echo. Kurz nach einer eigenen Änderung kann er schon überholt sein; die Antwort auf die letzte
+        // kommt noch, und erst sie gilt
+        let layoutTimer = 0;
+        function receiveLayout(newLayout) {
+            clearTimeout(layoutTimer);
+            const wait = lastEdit + 400 - Date.now();
+            if (wait > 0) {
+                layoutTimer = setTimeout(receiveLayout, wait, newLayout);
+                return;
+            }
+            unsavedTexts.forEach(key => { newLayout[key] = layout[key]; });
+            // Auf- und zugeklappt gilt im Inkognito-Fenster nur für diese Seite
+            if (isIncognito) delete newLayout.AreShortcutsOpen;
+            if (newLayout.HasImage) isPickingImage = false;
+            Object.assign(layout, newLayout);
+            renderLayout();
+        }
+
+        function openSheet() {
+            if (isIncognito) return;
+            if (!sheet.open) {
+                isPickingImage = false;
+                updateSheet();
+                document.body.classList.add('customizing');
+                sheet.show();
+            }
+            sheet.querySelector('[name="Background"]:checked').focus();
+        }
+
+        function closeSheet() {
+            saveTexts();
+            sheet.close();
+            document.body.classList.remove('customizing');
+            btnCustomize.focus({ preventScroll: true });
+        }
+
+        btnCustomize.addEventListener('click', openSheet);
+        byId('btnCloseSheet').addEventListener('click', closeSheet);
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && !e.defaultPrevented && sheet.open && !dialog.open) closeSheet();
+        });
+
+        // Echo öffnet einen Dateidialog; das Bild kommt mit onStartSettingsChanged
+        byId('btnChooseImage').addEventListener('click', () => postHostMessage({ type: 'chooseStartpageBackground' }));
+        byId('btnRemoveImage').addEventListener('click', () => {
+            isPickingImage = true; // bei der Auswahl bleiben, dort lässt sich gleich ein anderes Bild wählen
+            byId('btnChooseImage').focus();
+            postHostMessage({ type: 'clearStartpageBackground' });
+        });
+
+        byId('btnResetLayout').addEventListener('click', e => {
+            saveTexts();
+            postHostMessage({ type: 'resetStartPage' });
+            showUndo({{js:Start_ResetDone}}, () => {
+                postHostMessage({ type: 'undoStartPageReset' });
+                if (sheet.open) byId('btnResetLayout').focus();
+            });
             if (e.detail === 0) toastUndo.focus();
         });
 
@@ -490,6 +1206,15 @@
 
         renderShortcuts();
         renderMostVisited();
+        updateHeader();
+        updateNote();
+        btnCustomize.hidden = isIncognito;
+        // Aus den Einstellungen geöffnet (StartPageService.CustomizeUrl). Danach wieder die normale Adresse: Neu laden soll
+        // die Seitenleiste nicht noch einmal öffnen
+        if (location.hash === '#anpassen') {
+            history.replaceState(null, '', location.href.split('#')[0]);
+            openSheet();
+        }
     </script>
 </body>
 </html>
