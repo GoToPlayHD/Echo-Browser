@@ -15,9 +15,9 @@ public class BrowserImportTests : IDisposable
 
     public void Dispose() => Directory.Delete(_localAppData, recursive: true);
 
-    private string AddProfile(string folder, string content)
+    private string AddProfile(string folder, string content, string name = "Default")
     {
-        string profile = Path.Combine(_localAppData, folder, "User Data", "Default");
+        string profile = Path.Combine(_localAppData, folder, "User Data", name);
         Directory.CreateDirectory(profile);
         string file = Path.Combine(profile, "Bookmarks");
         File.WriteAllText(file, content);
@@ -38,6 +38,24 @@ public class BrowserImportTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_localAppData, @"Microsoft\Edge\User Data\Default"));
 
         Assert.Equal(new[] { "chrome", "brave" }, BookmarkImportService.InstalledBrowsers(_localAppData));
+    }
+
+    [Fact]
+    public void OtherProfiles_CountOnlyWhenTheDefaultOneHasNoBookmarks()
+    {
+        Directory.CreateDirectory(Path.Combine(_localAppData, @"Google\Chrome\User Data\Default"));
+        AddProfile(@"Google\Chrome", Json(), "System Profile"); // legt Chrome selbst an
+        Assert.Empty(BookmarkImportService.InstalledBrowsers(_localAppData));
+
+        string recent = AddProfile(@"Google\Chrome", Json(), "Profile 1");
+        string old = AddProfile(@"Google\Chrome", Json(), "Profile 2");
+        File.SetLastWriteTimeUtc(old, File.GetLastWriteTimeUtc(recent).AddDays(-30));
+        Assert.Equal(new[] { "chrome" }, BookmarkImportService.InstalledBrowsers(_localAppData));
+        Assert.Equal(recent, BookmarkImportService.ChromiumBookmarksPath("chrome", _localAppData));
+
+        string standard = AddProfile(@"Google\Chrome", Json());
+        File.SetLastWriteTimeUtc(standard, File.GetLastWriteTimeUtc(old).AddDays(-30));
+        Assert.Equal(standard, BookmarkImportService.ChromiumBookmarksPath("chrome", _localAppData));
     }
 
     [Fact]

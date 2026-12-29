@@ -31,7 +31,10 @@ namespace EchoBrowser.Services
         public static List<string> InstalledBrowsers(string? localAppData = null) =>
             Browsers.Where(b => ChromiumBookmarksPath(b, localAppData) != null).ToList();
 
-        /// <summary>Speicherort der Lesezeichen-Datei des Standardprofils von Chrome, Edge oder Brave.</summary>
+        /// <summary>
+        /// Lesezeichen-Datei von Chrome, Edge oder Brave: die des Standardprofils. Liegt dort keine, die zuletzt geänderte
+        /// eines weiteren Profils – nie mehrere zusammen, denn hinter jedem Profil kann ein anderer Mensch stehen.
+        /// </summary>
         public static string? ChromiumBookmarksPath(string browser, string? localAppData = null)
         {
             string local = localAppData ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -42,10 +45,15 @@ namespace EchoBrowser.Services
                 "brave" => Path.Combine(local, "BraveSoftware", "Brave-Browser", "User Data"),
                 _ => null
             };
-            if (userData == null) return null;
+            if (!Directory.Exists(userData)) return null;
 
             string file = Path.Combine(userData, "Default", "Bookmarks");
-            return File.Exists(file) ? file : null;
+            if (File.Exists(file)) return file;
+            // Mit EnumerationOptions zählen Ordner ohne Zugriff nicht, statt den Aufruf scheitern zu lassen
+            return Directory.EnumerateDirectories(userData, "Profile *", new EnumerationOptions())
+                .Select(profile => Path.Combine(profile, "Bookmarks"))
+                .Where(File.Exists)
+                .MaxBy(File.GetLastWriteTimeUtc);
         }
 
         /// <summary>
