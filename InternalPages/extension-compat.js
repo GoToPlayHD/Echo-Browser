@@ -10,7 +10,7 @@
   function install(api) {
     const tabs = api.tabs, windows = api.windows;
     const original = (owner, name) => owner[name].bind(owner);
-    const query = original(tabs, 'query'), getWindow = windows && original(windows, 'get');
+    const query = original(tabs, 'query'), getWindow = windows && original(windows, 'get'), getWindows = windows && original(windows, 'getAll');
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
     // Echo legt in Popup und Seitenleiste den genauen Stand ab: { windows: [{ active, ids: [...] }], hidden: [...] } – das
@@ -56,7 +56,10 @@
       const own = api.runtime.getURL('');
       const pages = all.filter(tab => !(tab.url || tab.pendingUrl || '').startsWith(own));
       const list = pages.length > 0 ? pages : all;
-      const active = list.reduce((best, tab) => !best || (tab.lastAccessed || 0) > (best.lastAccessed || 0) ? tab : best, null);
+      // Der Fokus geht vor: Ein im Hintergrund geöffneter Tab gilt beim Entstehen als gerade benutzt
+      const focused = windows ? (await call(getWindows, {})).find(w => w.focused)?.id : undefined;
+      const active = list.find(tab => tab.windowId === focused) ||
+        list.reduce((best, tab) => !best || (tab.lastAccessed || 0) > (best.lastAccessed || 0) ? tab : best, null);
       return active ? [arrange(list, active.windowId)] : [];
     }
 
@@ -173,26 +176,36 @@
 
     /* ---------- Tabwechsel melden ---------- */
 
-    // In WebView2 ist jeder Tab immer "aktiv" – das Ereignis käme nie. In Popup und Seitenleiste ruft Echo __echoTabsChanged
-    // auf, im Hintergrund zeigt der Fensterfokus den Wechsel an
-    let lastActive;
-    const report = tab => {
-      if (!tab || tab.id === lastActive) return;
-      lastActive = tab.id;
-      tabs.onActivated.dispatch({ tabId: tab.id, windowId: tab.windowId });
-    };
-    if (hostState()) {
-      const previous = self.__echoTabsChanged;
-      self.__echoTabsChanged = () => { previous?.(); activeTab().then(report); };
-    } else if (windows?.onFocusChanged && tabs.onActivated) {
-      const addListener = original(tabs.onActivated, 'addListener');
-      let watching = false;
-      tabs.onActivated.addListener = (...args) => {
-        addListener(...args);
-        if (watching) return;
-        watching = true;
-        windows.onFocusChanged.addListener(id => { if (id !== -1) activeTab().then(report); });
+    // WebView2 meldet onActivated auch für Popups und beim Entstehen eines Hintergrund-Tabs, beim Wechsel zwischen zwei
+    // sichtbaren Seiten dagegen gar nicht. Deshalb bei jedem Anzeichen selbst nachsehen, welcher Tab jetzt vorne ist
+    if (tabs.onActivated) {
+      const event = tabs.onActivated;
+      const addNative = original(event, 'addListener');
+      const listeners = new Set();
+      let lastActive;
+      const check = async () => {
+        const tab = await activeTab();
+        if (!tab || tab.id === lastActive) return;
+        lastActive = tab.id;
+        for (const listener of [...listeners]) listener({ tabId: tab.id, windowId: tab.windowId });
       };
+
+      if (hostState()) {
+        activeTab().then(tab => { lastActive = tab?.id; });
+        const previous = self.__echoTabsChanged;
+        self.__echoTabsChanged = () => { previous?.(); check(); };
+      }
+      event.addListener = listener => {
+        // Sofort anmelden: Nur dann weckt das Ereignis einen schlafenden Service Worker
+        if (listeners.size === 0 && !hostState()) {
+          addNative(check);
+          windows?.onFocusChanged?.addListener(id => { if (id !== -1) check(); });
+        }
+        listeners.add(listener);
+      };
+      event.removeListener = listener => { listeners.delete(listener); };
+      event.hasListener = listener => listeners.has(listener);
+      event.hasListeners = () => listeners.size > 0;
     }
 
     tabs.__echoCompat = true;

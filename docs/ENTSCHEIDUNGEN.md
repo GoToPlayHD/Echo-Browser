@@ -21,6 +21,8 @@ Grundannahme: Jede Website und jede Erweiterungsdatei kann bösartig sein.
 | Erweiterungen mit ungültiger Signatur (CRX3) werden abgelehnt. Pakete ohne prüfbare Signatur (CRX2, ZIP) lassen sich nur aus einer Datei und mit deutlicher Warnung installieren | Eigene Erweiterungen sollen möglich bleiben |
 | Automatisch zur Installation angeboten wird nur, was im Chrome Web Store angeklickt wurde | Von Googles Server kann jede Seite laden lassen |
 | Eine ausgeschaltete Erweiterung ist auch in Inkognito-Fenstern aus | WebView2 merkt sich das nur im normalen Profil; Echo führt deshalb selbst Buch |
+| Will eine Erweiterung die geöffnete Seite lesen (`activeTab`), fragt Echo beim ersten Mal nach: nur diese Website, alle oder nicht jetzt | Chrome gibt die Seite mit dem Klick auf das Symbol frei. Diesen Klick gibt es in WebView2 nicht, und ein dauerhaftes Recht auf alle Websites soll niemand unbemerkt vergeben |
+| Den Zugriff einer Erweiterung auf Websites regelt Echo über das Manifest seiner Kopie; das Original liegt als `echo-manifest.json` daneben | WebView2 hat dafür keine Schnittstelle. So gilt die Einschränkung wirklich und ist keine bloße Anzeige |
 | Was über Echo installiert wurde, steht immer in der Liste der Erweiterungen | Den Namen bestimmt die Erweiterung selbst. Sie könnte sich sonst als Teil von Windows ausgeben und verstecken |
 | Eine Shield-Ausnahme gilt der Website, also sofort in allen ihren Tabs | Sonst zeigte jeder Tab etwas anderes |
 | Protokolle enthalten nur Hostnamen, nie ganze Adressen | Protokolle werden weitergegeben |
@@ -51,6 +53,8 @@ Grundannahme: Jede Website und jede Erweiterungsdatei kann bösartig sein.
 | F6 springt zuerst zu einem neuen Hinweis, dann reihum durch die Bereiche | Sonst wäre „Rückgängig“ mit der Tastatur kaum zu erreichen |
 | Eine Seite, die nicht reagiert, meldet ein Hinweis statt eines Dialogs | Die übrigen Tabs bleiben bedienbar |
 | Strg+P und Strg+U darf eine Seite zuerst behandeln; Strg+S, Strg+T, Strg+K, Strg+D und ähnliche gehören Echo | Web-Programme drucken und unterstreichen damit, der Nutzer braucht verlässliche Browser-Kürzel. Strg+S führt WebView2 nicht selbst aus und meldet nicht, ob die Seite es behandelt hat |
+| Eine Erweiterung ist entweder ein Popup, das beim Klick daneben schließt, oder rechts angedockt. Frei schwebende Fenster gibt es nicht | Sie lagen über der Seite, wanderten nicht mit und ließen sich verlieren |
+| Die Fenstergröße ändert man am unsichtbaren Rahmen außerhalb des Inhalts, oben an einem schmalen Streifen | Die Webseite ist ein eigenes Fenster und behielte die Maus sonst für sich |
 | Echo zeichnet das Fenstermenü selbst | Mit Mica muss das von Windows abgeschaltet sein |
 | Beim ersten Start gilt die Sprache von Windows, sonst Englisch | |
 
@@ -59,5 +63,6 @@ Grundannahme: Jede Website und jede Erweiterungsdatei kann bösartig sein.
 | Entscheidung | Grund |
 |---|---|
 | .NET 10 (LTS), im Setup enthalten | Nutzer brauchen nichts zu installieren. Dafür braucht jede Sicherheitskorrektur von .NET eine neue Echo-Version |
+| Erweiterungen bekommen ein Skript von Echo vorangestellt (`InternalPages/extension-compat.js`) | Für sie ist in WebView2 jeder Tab ein eigenes Fenster, auch ihr Popup. Ohne das Skript fänden sie den aktiven Tab nicht |
 | Die WebView2-Laufzeit aktualisiert Windows, nicht Echo | Sicherheitslücken in Chromium werden ohne Echo-Update geschlossen |
 | Alte Installationsdateien in `Releases/` verwaltet Git nicht mehr, auf der Festplatte bleiben sie | Sie gehören zu den GitHub-Releases |

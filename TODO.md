@@ -5,5 +5,6 @@
 - [ ] **ARM64-Version.** Gebaut wird nur für x64.
 - [ ] **Übersicht aller gespeicherten Berechtigungen** in den Einstellungen. Bisher gibt es sie nur je Website über das Schild in der Adressleiste.
 - [ ] **Strg+S in Web-Programmen.** Echo öffnet immer seinen Speicherdialog, auch wenn die Seite selbst speichern könnte. WebView2 bietet keinen Weg, das zu erkennen.
+- [ ] **Tastenkürzel von Erweiterungen** (`commands`). WebView2 zeigt sie zwar an, hat sie im Test aber nicht ausgelöst.
 
 Bewusste Entscheidungen stehen in [docs/ENTSCHEIDUNGEN.md](docs/ENTSCHEIDUNGEN.md).

@@ -73,6 +73,7 @@ Symbole: `Icon…` in `Tokens.xaml`, einfarbig, 24er-Raster. Ein Symbol, das zwe
 | `ModernToggleSwitch` | `.switch` | Schalter |
 | `RadioButton` | `.choice` | Auswahlkarte |
 | `FlyoutCardStyle` | `.card`, `.dialog` | erhabene Fläche |
+| – | `.row` | Zeile einer Einstellung: Text links, Bedienelement rechts |
 | `ContextMenu`, `MenuItem` (Standard) | – | Menüs; Kürzel stehen in `InputGestureText`, die Symbolspalte erscheint nur, wenn ein Eintrag sie braucht |
 | `c:TabStrip`, `c:TabStripItem` | – | Tab-Leiste: ein Tab-Stopp, Pfeiltasten, Screenreader-Rollen |
 | `PermissionPrompt`, `PageNotice`, `popupToast` | – | Hinweise, die von selbst erscheinen |

@@ -39,7 +39,8 @@
   - Netzwerkfilter (StevenBlack-Hosts-Liste, ca. 75.000 Domains, lokal zwischengespeichert)
   - Kosmetisches Ausblenden von Werbeflächen
   - pro Website abschaltbar, mit Zähler in der Adressleiste
-- **Chrome-Erweiterungen** direkt aus dem Chrome Web Store installieren, anheften und über ihr Popup bedienen
+- **Chrome-Erweiterungen** direkt aus dem Chrome Web Store installieren und über ihr Popup bedienen oder rechts im
+  Fenster andocken. `echo://extensions` legt je Erweiterung fest, auf welche Websites sie zugreifen darf
 - **Lesezeichenleiste** mit Gruppen/Ordnern und Drag & Drop, **Favoriten-Seitenleiste**
 - **Eigene Startseite** mit Schnellzugriff-Kacheln, „Meistbesucht“, optionalem Hintergrundbild und wählbarer Suchmaschine
   (DuckDuckGo, Google, Bing, Ecosia, Brave Search, Startpage)
@@ -152,7 +153,7 @@ $env:ECHO_USER_DATA_DIR = "$env:TEMP\echo-dev"; dotnet run
 │   ├── InternalPageSecurity   Schutz der Host-Bridge vor fremden Webseiten
 │   ├── LocalizationService    Übersetzungen (siehe unten)
 │   └── …                      Einstellungen, Verlauf, Lesezeichen, Themes, AtomicFile
-├── Views/                     Weitere Fenster (Dialoge, Sprachauswahl, Erweiterungs-Popup)
+├── Views/                     Weitere Fenster (Dialoge, Einrichtung, Erweiterungs-Popup)
 ├── Themes/                    Design-Tokens und Komponenten (siehe docs/DESIGN.md)
 ├── InternalPages/             HTML und CSS der internen Seiten
 ├── Localization/              Sprachdateien (de.json, en.json, …)
