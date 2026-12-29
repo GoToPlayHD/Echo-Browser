@@ -121,6 +121,23 @@ namespace EchoBrowser.Services
             }
         }
 
+        /// <summary>Echo bei Windows anmelden und die Standard-Apps-Einstellungen öffnen (dort wählt der Nutzer Echo).</summary>
+        /// <returns>false, wenn das nicht geklappt hat (steht im Protokoll).</returns>
+        public static bool AskToMakeDefault()
+        {
+            try
+            {
+                Register(ExecutablePath);
+                OpenDefaultAppsSettings();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Registrierung als Standardbrowser fehlgeschlagen", ex);
+                return false;
+            }
+        }
+
         /// <summary>Windows-Einstellungen "Standard-Apps" direkt bei Echo öffnen (Windows 11), sonst die Übersicht.</summary>
         public static void OpenDefaultAppsSettings()
         {

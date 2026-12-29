@@ -6,6 +6,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using EchoBrowser.Models;
 
 namespace EchoBrowser.Services
@@ -19,10 +20,21 @@ namespace EchoBrowser.Services
     /// </summary>
     public static class BookmarkImportService
     {
+        /// <summary>Browser, deren Lesezeichen Echo direkt lesen kann.</summary>
+        public static readonly IReadOnlyList<string> Browsers = new[] { "chrome", "edge", "brave" };
+
+        /// <summary>Name zum Anzeigen, z.B. »Edge« für »edge«.</summary>
+        public static string BrowserName(string browser) => browser switch { "edge" => "Edge", "brave" => "Brave", _ => "Chrome" };
+
+        /// <summary>Browser auf diesem PC, in denen schon Lesezeichen liegen.</summary>
+        /// <param name="localAppData">Für Tests austauschbar (Standard: %LOCALAPPDATA%).</param>
+        public static List<string> InstalledBrowsers(string? localAppData = null) =>
+            Browsers.Where(b => ChromiumBookmarksPath(b, localAppData) != null).ToList();
+
         /// <summary>Speicherort der Lesezeichen-Datei des Standardprofils von Chrome, Edge oder Brave.</summary>
-        public static string? ChromiumBookmarksPath(string browser)
+        public static string? ChromiumBookmarksPath(string browser, string? localAppData = null)
         {
-            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string local = localAppData ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string? userData = browser switch
             {
                 "chrome" => Path.Combine(local, "Google", "Chrome", "User Data"),
@@ -34,6 +46,27 @@ namespace EchoBrowser.Services
 
             string file = Path.Combine(userData, "Default", "Bookmarks");
             return File.Exists(file) ? file : null;
+        }
+
+        /// <summary>
+        /// Lesezeichen eines Browsers als eigene Gruppe übernehmen. Gelesen wird im Hintergrund, damit das Fenster auch bei
+        /// sehr vielen Lesezeichen bedienbar bleibt; eingetragen im aufrufenden Thread, an dem die Oberfläche hängt.
+        /// </summary>
+        /// <returns>Anzahl neuer Lesezeichen; null, wenn es den Browser hier nicht (mehr) gibt.</returns>
+        public static async Task<int?> ImportFromBrowserAsync(string browser, BookmarkService target, string? localAppData = null)
+        {
+            if (ChromiumBookmarksPath(browser, localAppData) is not { } file) return null;
+
+            var items = await Task.Run(() => ParseChromium(ReadShared(file)));
+            return target.ImportAsGroup(Tr.Format("Import_GroupName", BrowserName(browser)), items);
+        }
+
+        /// <summary>Lesen, auch während der andere Browser die Datei gerade offen hat oder ersetzt.</summary>
+        private static string ReadShared(string file)
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
         }
 
         /// <summary>Alle Lesezeichen (Lesezeichenleiste, Weitere, Mobil) einer Chromium-"Bookmarks"-Datei, Ordner aufgelöst.</summary>
