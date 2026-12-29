@@ -123,6 +123,24 @@ select.field option { background: var(--echo-surface); color: var(--echo-text); 
 .choice-mark { width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; border: 1px solid var(--echo-control-border); border-radius: 50%; }
 .choice input:checked ~ .choice-mark { border: 5px solid var(--echo-accent); }
 
+/* Auswahlleiste für wenige kurze Möglichkeiten nebeneinander:
+   <div class="segments" role="radiogroup" aria-labelledby="…"><label><input type="radio" class="sr-only" …>…</label>…</div> */
+.segments {
+    display: inline-flex; gap: 2px; padding: 2px;
+    border: 1px solid var(--echo-control-border); border-radius: var(--echo-radius-md); background: var(--echo-omnibox);
+}
+.segments label {
+    position: relative; flex: 1 1 auto; display: grid; place-items: center; min-width: 28px; min-height: 26px; padding: 2px 9px;
+    border-radius: var(--echo-radius-sm); color: var(--echo-text-secondary); font-weight: 600; text-align: center;
+    transition: background-color var(--echo-motion-fast), color var(--echo-motion-fast);
+}
+.segments label:hover { background: var(--echo-surface-hover); color: var(--echo-text); }
+.segments label:has(input:checked) { background: var(--echo-accent); color: var(--echo-accent-foreground); }
+.segments label:has(input:focus-visible) { outline: 2px solid var(--echo-focus); outline-offset: 2px; }
+
+/* Regler */
+.slider { width: 100%; height: 24px; accent-color: var(--echo-accent); cursor: pointer; }
+
 /* ---------- Flächen ---------- */
 /* Silberkante: das Licht auf der Oberkante aller erhabenen Flächen */
 .card, .dialog {
@@ -165,5 +183,6 @@ select.field option { background: var(--echo-surface); color: var(--echo-text); 
     .switch input:checked + span { background: Highlight; }
     .switch input:checked + span::before { background: HighlightText; }
     .choice:has(input:checked) { border-color: Highlight; outline: 1px solid Highlight; }
+    .segments label:has(input:checked) { background: Highlight; color: HighlightText; forced-color-adjust: none; }
     .choice input:checked ~ .choice-mark { border-color: Highlight; }
 }
