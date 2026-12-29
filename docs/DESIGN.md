@@ -72,6 +72,8 @@ Symbole: `Icon…` in `Tokens.xaml`, einfarbig, 24er-Raster. Ein Symbol, das zwe
 | `EchoComboBoxStyle` (Standard) | `select.field` | Auswahlliste |
 | `ModernToggleSwitch` | `.switch` | Schalter |
 | `RadioButton` | `.choice` | Auswahlkarte |
+| – | `.segments` | wenige kurze Möglichkeiten nebeneinander (Radioknöpfe) |
+| – | `.slider` | Regler, daneben der Wert als Text |
 | `FlyoutCardStyle` | `.card`, `.dialog` | erhabene Fläche |
 | – | `.row` | Zeile einer Einstellung: Text links, Bedienelement rechts |
 | `ContextMenu`, `MenuItem` (Standard) | – | Menüs; Kürzel stehen in `InputGestureText`, die Symbolspalte erscheint nur, wenn ein Eintrag sie braucht |
@@ -97,8 +99,19 @@ Jede Komponente kennt die Zustände normal, Hover, gedrückt, Fokus und gesperrt
 - **Löschen:** Lieber sofort ausführen und „Rückgängig“ anbieten. Rückfrage nur, wenn es kein Zurück gibt; dann `isDestructive: true` (roter Knopf, „Abbrechen“ vorausgewählt).
 - **Texte** stehen in `Localization/*.json`, in allen vier Sprachen. Anführungszeichen: deutsch „…“, englisch “…”, französisch « … », spanisch «…».
 
+## Startseite
+
+Der Nutzer kann sie umgestalten (`InternalPages/start.html`, Werte und Grenzen in `Services/StartPageOptions.cs`). Neue Möglichkeiten halten sich an diese Regeln:
+
+- **Der Standard bleibt, wie er ist.** Jede Eigenschaft in `StartPageSettings` hat als Vorgabe das bisherige Aussehen.
+- **Gezeichnete Hintergründe** sind CSS aus `--echo-window`, `--echo-toolbar`, `--echo-border` und den Tönen `--tint…` (höchstens 18 % Akzent). Damit passen sie zu jedem Design, und Text bleibt ohne eigene Fläche lesbar.
+- **Eigenes Bild und eigene Farbe** können alles sein. Text steht dort immer auf einer deckenden Fläche (`.plate`).
+- **Umgeschaltet wird über Attribute am `body`** (`data-header="clock"`), gesetzt in `applyLayout()` vor dem ersten Zeichnen. So blitzt und springt nichts.
+- Die Seitenleiste ist kein modaler Dialog: Die Seite rückt zur Seite, bleibt bedienbar und zeigt jede Änderung sofort. In schmalen Fenstern sitzt sie unten; was sich ändert (`data-shows` an der Gruppe) oder den Fokus bekommt, rollt in das freie Stück darüber.
+
 ## Was die Tests bewachen
 
 - `ThemePaletteTests`: Kontraste aller Designs und eigener Akzentfarben
+- `StartPageOptionsTests`: Kontraste der gezeichneten Hintergründe; Seite und Programm kennen dieselben Werte
 - `Views_HaveNoOwnColorsOrFontSizes`: keine festen Farben oder Schriftgrößen in Fenstern und Panels
 - `EveryTextUsedInTheCode_Exists` und die Sprachtests: jeder benutzte Text ist da, in allen Sprachen, mit denselben Platzhaltern

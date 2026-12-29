@@ -260,6 +260,13 @@
                         </div>
                         <span class="switch"><input type="checkbox" role="switch" id="chkIsStartpageFavoritesVisible" name="IsStartpageFavoritesVisible" data-toast="{{t:Settings_ToastStartpageShortcuts}}" aria-describedby="chkIsStartpageFavoritesVisible-desc"><span></span></span>
                     </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-title" id="customizeStartTitle">{{t:Start_CustomizeTitle}}</span>
+                            <span class="row-desc" id="customizeStartDesc">{{t:Settings_CustomizeStartDesc}}</span>
+                        </div>
+                        <button type="button" id="btnCustomizeStart" class="btn" aria-describedby="customizeStartTitle customizeStartDesc">{{t:Start_Customize}}</button>
+                    </div>
                 </div>
 
                 <div class="card">
@@ -1083,6 +1090,8 @@
         });
         byId('btnExportBookmarks').addEventListener('click', () => sendMessage({ type: 'exportBookmarks' }));
 
+        byId('btnCustomizeStart').addEventListener('click', () => sendMessage({ type: 'customizeStartPage' }));
+
         byId('btnChooseBackground').addEventListener('click', () => sendMessage({ type: 'chooseStartpageBackground' }));
         byId('btnClearBackground').addEventListener('click', () => sendMessage({ type: 'clearStartpageBackground' }));
 
@@ -1165,7 +1174,10 @@
 
         /* ---------- Rückmeldungen von Echo ---------- */
         // Ohne eigene Meldung: kommt auch bei Änderungen aus anderen Fenstern
-        window.onSettingUpdatedFromHost = applySettings;
+        window.onSettingUpdatedFromHost = function(settings, backgroundStatus) {
+            applySettings(settings);
+            byId('backgroundDesc').textContent = backgroundStatus;
+        };
 
         window.onAdBlockFilterUpdated = function(count) {
             const rules = count ? count.toLocaleString(document.documentElement.lang) : {{js:Settings_FilterRulesMany}};
@@ -1187,11 +1199,6 @@
         window.onStartBackgroundChanged = function(status) {
             byId('backgroundDesc').textContent = status;
             showToast({{js:Settings_Saved}});
-        };
-
-        // Die übrigen Werte kommen über onSettingUpdatedFromHost
-        window.onSettingsReset = function(backgroundStatus) {
-            byId('backgroundDesc').textContent = backgroundStatus;
         };
 
         window.onBookmarksImported = showToast;

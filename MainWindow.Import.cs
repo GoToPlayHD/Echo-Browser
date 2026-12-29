@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
 using EchoBrowser.Services;
 using Microsoft.Web.WebView2.Core;
@@ -105,27 +104,14 @@ namespace EchoBrowser
         private async System.Threading.Tasks.Task OnClearStartpageBackgroundMessage(WebMessageContext ctx) =>
             await SetStartpageBackgroundAsync(ctx, "");
 
-        /// <summary>Hintergrundbild speichern und offene Startseiten in allen Fenstern neu aufbauen.</summary>
+        /// <summary>Hintergrundbild speichern; offene Startseiten in allen Fenstern zeigen es sofort (MainWindow.SettingsSync.cs).</summary>
         private async System.Threading.Tasks.Task SetStartpageBackgroundAsync(WebMessageContext ctx, string path)
         {
             var settings = AppSettingsService.Instance.Settings;
-            settings.StartpageBackgroundPath = path;
+            StartPageOptions.SetImage(settings, path);
             AppSettingsService.Instance.Save();
 
-            RefreshStartPages();
             await ctx.CallPageAsync("onStartBackgroundChanged", SettingsPageService.StartBackgroundStatus(settings));
-        }
-
-        /// <summary>Offene Startseiten in allen Fenstern neu erzeugen.</summary>
-        private static void RefreshStartPages()
-        {
-            foreach (var window in System.Windows.Application.Current.Windows.OfType<MainWindow>())
-            {
-                foreach (var tab in window.Tabs.Where(t => IsStartPage(t.Url)))
-                {
-                    window.RefreshInternalPage(tab);
-                }
-            }
         }
 
         private async System.Threading.Tasks.Task OnExportBookmarksMessage(WebMessageContext ctx)

@@ -42,8 +42,11 @@
 - **Chrome-Erweiterungen** direkt aus dem Chrome Web Store installieren und über ihr Popup bedienen oder rechts im
   Fenster andocken. `echo://extensions` legt je Erweiterung fest, auf welche Websites sie zugreifen darf
 - **Lesezeichenleiste** mit Gruppen/Ordnern und Drag & Drop, **Favoriten-Seitenleiste**
-- **Eigene Startseite** mit Schnellzugriff-Kacheln, „Meistbesucht“, optionalem Hintergrundbild und wählbarer Suchmaschine
+- **Eigene Startseite** mit Schnellzugriff-Kacheln, „Meistbesucht“ und wählbarer Suchmaschine
   (DuckDuckGo, Google, Bing, Ecosia, Brave Search, Startpage)
+  - „Anpassen“ unten rechts, mit sofortiger Vorschau: Hintergrund (gezeichnet, eigene Farbe, eigenes Bild), Logo, Uhr oder
+    Begrüßung, Suchfeld, Größe, Stil und Spalten der Kacheln, Position
+  - auf Wunsch eine Notiz, die nur auf dem eigenen Gerät liegt
 - **Einstellungsseite** (`echo://settings`) für Startverhalten, Suche, Design, Datenschutz, Downloads und Tabs
 - **Themes**: Silber & Anthrazit, Midnight OLED, Titanium Light, Cobalt Slate und „System“ (folgt Windows hell/dunkel) –
   plus frei wählbare Akzentfarbe; Start- und Einstellungsseite passen sich an, unter Windows 11 mit Mica-Effekt
@@ -119,6 +122,7 @@ $env:ECHO_USER_DATA_DIR = "$env:TEMP\echo-dev"; dotnet run
 | `Strg+L` / `Alt+D` | Adressleiste fokussieren |
 | `F6` / `Umschalt+F6` | Nächster / vorheriger Bereich: Hinweise, Adressleiste, Lesezeichen, Seitenleiste, Tabs, Seite |
 | Pfeiltasten, `Pos1` / `Ende` | In Tab-Leiste, Lesezeichen und Menüs bewegen; `Enter` öffnet, `Entf` schließt bzw. löscht |
+| `Strg+Pfeiltasten` (Kachel der Startseite) | Verknüpfung verschieben |
 | Menütaste / `Umschalt+F10` | Kontextmenü von Tab, Gruppe oder Lesezeichen |
 | `F10` / `Alt+Leertaste` | Hauptmenü / Fenstermenü |
 | `Alt+Enter` / `Strg+Enter` (Adressleiste) | In neuem Tab öffnen / `www.` und `.com` ergänzen |
@@ -148,6 +152,7 @@ $env:ECHO_USER_DATA_DIR = "$env:TEMP\echo-dev"; dotnet run
 │   ├── AdBlockerService       Echo Shield (Filterliste, Blockprüfung, kosmetische Filter)
 │   ├── ExtensionService       Installation & Verwaltung von Chrome-Erweiterungen
 │   ├── StartPageService       HTML der Startseite
+│   ├── StartPageOptions       Angepasste Startseite: erlaubte Werte, Zurücksetzen
 │   ├── SettingsPageService    HTML der Einstellungsseite
 │   ├── WebMessageRouter       Nachrichten der internen Seiten an das Hauptfenster
 │   ├── InternalPageSecurity   Schutz der Host-Bridge vor fremden Webseiten

@@ -196,13 +196,8 @@ namespace EchoBrowser
 
             if (cmbSearchEngine.SelectedItem is ComboBoxItem item && item.Tag is string engineKey)
             {
+                // Offene Startseiten zeigen die neue Suchmaschine von selbst (MainWindow.SettingsSync.cs)
                 AppSettingsService.Instance.SetSearchEngine(engineKey);
-
-                // If active tab is on the startpage, reload it to reflect the new default engine
-                if (ActiveTab?.Url == StartPageService.StartPageUrl)
-                {
-                    ActiveTab.WebView?.CoreWebView2?.Reload();
-                }
             }
         }
 

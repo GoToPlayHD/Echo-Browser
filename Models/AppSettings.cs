@@ -23,6 +23,8 @@ namespace EchoBrowser.Models
         public bool IsStartpageFavoritesVisible { get; set; } = true;
         /// <summary>Eigenes Hintergrundbild der Startseite (Dateipfad, leer = Farbverlauf des Themes).</summary>
         public string StartpageBackgroundPath { get; set; } = "";
+        /// <summary>Angepasste Startseite (Hintergrund, Kopfbereich, Suche, Kacheln, Notiz).</summary>
+        public StartPageSettings StartPage { get; set; } = new();
         /// <summary>Windows-11-Transparenzeffekt (Mica) in der Tab-Leiste.</summary>
         public bool UseMica { get; set; } = true;
         public int DefaultZoomPercent { get; set; } = 100; // 75, 90, 100, 110, 125, 150
