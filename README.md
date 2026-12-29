@@ -51,6 +51,7 @@
 - **Rückgängig** statt Rückfrage beim Löschen von Lesezeichen, Gruppen und Kacheln
 - **Anpassbare Symbolleiste** – Schaltflächen per Rechtsklick ein- und ausblenden
 - **Mehrsprachig**: Deutsch, Englisch, Französisch und Spanisch; Sprachwechsel ohne Neustart
+- **Ersteinrichtung** in vier kurzen Schritten (Sprache, Aussehen, Suche und Datenschutz, Lesezeichen-Import), jederzeit überspringbar
 
 ## Voraussetzungen
 
@@ -152,7 +153,7 @@ $env:ECHO_USER_DATA_DIR = "$env:TEMP\echo-dev"; dotnet run
 │   ├── InternalPageSecurity   Schutz der Host-Bridge vor fremden Webseiten
 │   ├── LocalizationService    Übersetzungen (siehe unten)
 │   └── …                      Einstellungen, Verlauf, Lesezeichen, Themes, AtomicFile
-├── Views/                     Weitere Fenster (Dialoge, Sprachauswahl, Erweiterungs-Popup)
+├── Views/                     Weitere Fenster (Dialoge, Ersteinrichtung, Erweiterungs-Popup)
 ├── Themes/                    Design-Tokens und Komponenten (siehe docs/DESIGN.md)
 ├── InternalPages/             HTML und CSS der internen Seiten
 ├── Localization/              Sprachdateien (de.json, en.json, …)
@@ -178,7 +179,7 @@ Fehlt ein Text in einer Sprache, wird Englisch und danach Deutsch verwendet.
 | Start-/Einstellungsseite (HTML) | `{{t:Key}}` im HTML, `{{js:Key}}` in JavaScript |
 
 **Neue Sprache hinzufügen:** `Localization/en.json` kopieren, z. B. als `it.json`, übersetzen und die Sprache
-in der Sprachauswahl (`Views/LanguageSetupWindow`) sowie auf der Einstellungsseite ergänzen.
+auf der Einstellungsseite ergänzen. Die Ersteinrichtung bietet jede vorhandene Sprachdatei von selbst an.
 
 ## Mitwirken
 

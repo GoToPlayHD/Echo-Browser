@@ -294,6 +294,16 @@
                     </div>
                 </div>
 
+                <div class="card">
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-title" id="setupTitle">{{t:Settings_Setup}}</span>
+                            <span class="row-desc" id="setupDesc">{{t:Settings_SetupDesc}}</span>
+                        </div>
+                        <button type="button" id="btnShowSetup" class="btn" aria-describedby="setupTitle setupDesc">{{t:Settings_SetupShow}}</button>
+                    </div>
+                </div>
+
                 <div class="card" role="group" aria-labelledby="bookmarks-title" aria-describedby="bookmarks-desc">
                     <div>
                         <h3 id="bookmarks-title">{{t:Settings_ImportBookmarks}}</h3>
@@ -1075,6 +1085,12 @@
         byId('btnMakeDefault').addEventListener('click', () => {
             sendMessage({ type: 'makeDefaultBrowser' });
             showToast({{js:Settings_ToastDefaultBrowser}});
+        });
+
+        byId('btnShowSetup').addEventListener('click', e => {
+            // Wechselt dort die Sprache, lädt die Seite neu; danach steht der Fokus wieder auf dem Knopf
+            history.replaceState({ focus: e.target.id }, '');
+            sendMessage({ type: 'showSetup' });
         });
 
         document.querySelectorAll('[data-source]').forEach(btn => {

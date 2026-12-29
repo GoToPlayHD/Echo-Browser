@@ -50,6 +50,7 @@ namespace EchoBrowser
             _webMessageRouter.Register("chooseStartpageBackground", OnChooseStartpageBackgroundMessage);
             _webMessageRouter.Register("clearStartpageBackground", OnClearStartpageBackgroundMessage);
             _webMessageRouter.Register("restartToApplyUpdate", OnRestartToApplyUpdateMessage);
+            _webMessageRouter.Register("showSetup", OnShowSetupMessage);
         }
 
         #region Startseite

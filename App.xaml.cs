@@ -60,7 +60,7 @@ public partial class App : Application
 
         var settings = AppSettingsService.Instance.Settings;
         // Noch keine Sprache gewählt (erster Start, auch direkt als Inkognito-Fenster)
-        if (!settings.HasCompletedFirstRunLanguageSetup) settings.Language = WindowsLanguage;
+        if (FirstRunSetup.UsesWindowsLanguage(settings)) settings.Language = WindowsLanguage;
         LocalizationService.Instance.SetLanguage(settings.Language);
 
         if (args.Any(a => string.Equals(a, "--restored-after-update", StringComparison.OrdinalIgnoreCase)))
@@ -125,6 +125,13 @@ public partial class App : Application
             : Windows.OfType<MainWindow>().LastOrDefault(w => w.AcceptsExternalUrls);
 
         if (target == null && global::EchoBrowser.MainWindow.ReopenAfterClearing(urls)) return;
+
+        // Kein zweites Fenster, solange die Ersteinrichtung offen ist
+        if (urls.Count == 0 && Windows.OfType<FirstRunWindow>().FirstOrDefault() is { } setup)
+        {
+            setup.Activate();
+            return;
+        }
 
         if (urls.Count == 0 || target == null)
         {

@@ -217,12 +217,8 @@ namespace EchoBrowser
                 return;
             }
 
-            // Beim ersten Start die Sprache wählen
-            if (!_isIncognito && !AppSettingsService.Instance.Settings.HasCompletedFirstRunLanguageSetup)
-            {
-                var setupWin = new LanguageSetupWindow { Owner = this };
-                setupWin.ShowDialog();
-            }
+            // Beim ersten Start vor dem ersten Tab: Suchmaschine, Schutz und Startverhalten gelten so schon für ihn
+            if (!_isIncognito && FirstRunSetup.IsNeeded(AppSettingsService.Instance.Settings) && !ShowSetup()) return;
 
             ApplyLocalizationToUi();
 

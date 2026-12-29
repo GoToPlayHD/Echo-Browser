@@ -82,7 +82,10 @@ namespace EchoBrowser.Models
 
         // 9. Localization
         public string Language { get; set; } = "de"; // "de", "en", "fr", "es"
+        /// <summary>Ersteinrichtung erledigt oder übersprungen (früher nur die Sprachauswahl, daher der Name).</summary>
         public bool HasCompletedFirstRunLanguageSetup { get; set; } = false;
+        /// <summary>Schritt der noch offenen Ersteinrichtung, 0 = noch nie gezeigt (siehe FirstRunSetup).</summary>
+        public int FirstRunStep { get; set; } = 0;
 
         // 10. Shield Whitelist (Domains where tracking protection is turned off)
         public HashSet<string> WhitelistedShieldDomains { get; set; } = new(StringComparer.OrdinalIgnoreCase);
