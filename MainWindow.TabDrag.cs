@@ -79,7 +79,7 @@ namespace EchoBrowser
                 Tab = tab,
                 PressPx = pressPx,
                 GrabInTab = new Vector(inTab.X, inTab.Y),
-                GrabInWindow = new Vector(inWindow.X, inWindow.Y),
+                GrabInWindow = new Vector(inWindow.X, inWindow.Y) + ContentOffset,
                 OriginalIndex = Tabs.IndexOf(tab),
                 OriginalGroup = tab.Group,
                 Timer = timer

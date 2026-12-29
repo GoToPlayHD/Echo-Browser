@@ -22,9 +22,10 @@
         Loaded="Window_Loaded">
 
     <WindowChrome.WindowChrome>
+        <!-- Kanten zum Ändern der Größe: MainWindow.WindowChrome.cs (ResizeEdge) -->
         <WindowChrome CaptionHeight="42"
-                      ResizeBorderThickness="6"
-                      GlassFrameThickness="0"
+                      ResizeBorderThickness="0"
+                      GlassFrameThickness="0,0,0,1"
                       UseAeroCaptionButtons="False"
                       CornerRadius="0"/>
     </WindowChrome.WindowChrome>

@@ -96,7 +96,7 @@ namespace EchoBrowser
                 Topmost = true;
                 Topmost = false;
 
-                UpdateMaximizedMargin();
+                RefreshWindowFrame();
                 ApplyWindowEffects();
                 if (fromPage) ShowToast(PageFullscreenHint(), seconds: 6);
                 else ShowToast(Tr.Get("Fullscreen_Hint"));
@@ -118,7 +118,7 @@ namespace EchoBrowser
                 Width = _boundsBeforeFullscreen.Width;
                 Height = _boundsBeforeFullscreen.Height;
                 WindowState = _stateBeforeFullscreen;
-                UpdateMaximizedMargin();
+                RefreshWindowFrame();
                 ApplyWindowEffects();
 
                 // Verlässt der Nutzer F11 während ein Video im Vollbild läuft, das Video ebenfalls beenden

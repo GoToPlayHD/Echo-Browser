@@ -376,7 +376,6 @@ namespace EchoBrowser
 
         private void MainWindow_StateChanged(object? sender, EventArgs e)
         {
-            UpdateMaximizedMargin();
             bool maximized = WindowState == WindowState.Maximized;
             pathMaximizeIcon.SetResourceReference(System.Windows.Shapes.Path.DataProperty, maximized ? "IconRestore" : "IconMaximize");
             SetToolTipAndName(btnMaximize, Tr.Get(maximized ? "Window_Restore" : "Window_Maximize"));
