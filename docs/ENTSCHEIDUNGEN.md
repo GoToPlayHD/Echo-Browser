@@ -37,7 +37,10 @@ Grundannahme: Jede Website und jede Erweiterungsdatei kann bösartig sein.
 | Beim Neustart für ein Update bleiben die Tabs auch dann erhalten | Der Nutzer beendet Echo dabei nicht |
 | Echo fragt selbst „Seite verlassen?“ | Beim Schließen eines Tabs zeigt WebView2 diese Frage nicht. Gefragt wird nur, wenn der Nutzer auf der Seite etwas getan hat; antwortet sie nicht in 0,5 s, wird geschlossen. Schlafende Seiten weckt Echo dafür kurz auf. Beim Einschlafen selbst fragt es nicht: Viele Seiten räumen dann schon auf, obwohl sie offen bleiben |
 | Der Verlauf behält 5000 Einträge | Schnelle Vorschläge und kleine Datei |
-| „Zurücksetzen“ lässt Lesezeichen, Kacheln, Erweiterungen und Sprache stehen | Es geht um Einstellungen, nicht um eigene Daten |
+| „Zurücksetzen“ lässt Lesezeichen, Kacheln, den Text der Notiz, Erweiterungen und Sprache stehen | Es geht um Einstellungen, nicht um eigene Daten. Die Notiz wird dabei nur ausgeblendet |
+| Die Notiz der Startseite steht unverschlüsselt in `settings.json` | Sie ist ein Merkzettel, kein Tresor; Echo schickt sie nirgendwohin |
+| Eine Inkognito-Startseite zeigt das gewählte Aussehen, aber weder Name noch Notiz noch „Meistbesucht“, und lässt sich nicht anpassen | Wer daneben sitzt, soll nichts Persönliches sehen. Änderungen träfen die normalen Fenster |
+| Ein falscher Wert der Startseite in `settings.json` kostet nur sich selbst | Sonst gälte die ganze Datei als beschädigt |
 | Bricht eine Verbindung ab, läuft der Download unter demselben Eintrag weiter | WebView2 meldet jeden der bis zu fünf Neuversuche wie einen neuen Download |
 
 ## Bedienung
@@ -51,6 +54,7 @@ Grundannahme: Jede Website und jede Erweiterungsdatei kann bösartig sein.
 | F6 springt zuerst zu einem neuen Hinweis, dann reihum durch die Bereiche | Sonst wäre „Rückgängig“ mit der Tastatur kaum zu erreichen |
 | Eine Seite, die nicht reagiert, meldet ein Hinweis statt eines Dialogs | Die übrigen Tabs bleiben bedienbar |
 | Strg+P und Strg+U darf eine Seite zuerst behandeln; Strg+S, Strg+T, Strg+K, Strg+D und ähnliche gehören Echo | Web-Programme drucken und unterstreichen damit, der Nutzer braucht verlässliche Browser-Kürzel. Strg+S führt WebView2 nicht selbst aus und meldet nicht, ob die Seite es behandelt hat |
+| Der Hintergrund der Startseite ändert sich nur auf Wunsch: Das eigene Bild bleibt gemerkt, wenn man einen anderen ausprobiert | Ausprobieren soll nichts kosten |
 | Echo zeichnet das Fenstermenü selbst | Mit Mica muss das von Windows abgeschaltet sein |
 | Beim ersten Start gilt die Sprache von Windows, sonst Englisch | |
 
