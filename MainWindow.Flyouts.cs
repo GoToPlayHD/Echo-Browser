@@ -266,6 +266,10 @@ namespace EchoBrowser
             {
                 if (tab?.WebView is { } webView) panes.Add(new(() => PageHasFocus(webView), () => webView.Focus()));
             }
+            if (borderExtensionPanel.IsVisible && _dockedExtension is { } extension)
+            {
+                panes.Add(new(() => extension.IsKeyboardFocusWithin || PageHasFocus(extension.WebView), () => extension.WebView.Focus()));
+            }
 
             if (panes.Count == 0) return;
             int current = panes.FindIndex(p => p.HasFocus());

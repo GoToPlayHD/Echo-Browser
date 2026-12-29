@@ -90,6 +90,8 @@ namespace EchoBrowser.Services
                 PinnedExtensionIds = old.PinnedExtensionIds,
                 DisabledExtensionIds = old.DisabledExtensionIds,
                 KeepOpenExtensionPopupIds = old.KeepOpenExtensionPopupIds,
+                ExtensionSiteAccess = old.ExtensionSiteAccess,
+                ExtensionsBlockedInIncognito = old.ExtensionsBlockedInIncognito,
                 WhitelistedShieldDomains = old.WhitelistedShieldDomains,
                 PopupAllowedDomains = old.PopupAllowedDomains
             };

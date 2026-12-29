@@ -192,7 +192,6 @@ public class ExtensionCompatTests
     }
 
     [Theory]
-    [InlineData("""{ "manifest_version": 2, "background": { "scripts": ["bg.js"] } }""")]
     [InlineData("""{ "manifest_version": 3, "name": "nur Inhaltsskripte" }""")]
     public void WithoutServiceWorker_NothingChanges(string manifest)
     {
@@ -219,6 +218,40 @@ public class ExtensionCompatTests
         try
         {
             Assert.True(ExtensionCompat.Apply(dir));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    /// <summary>Manifest V2: Das Skript steht vor den Skripten der Hintergrundseite, auch nach mehrmaligem Anwenden.</summary>
+    [Fact]
+    public void BackgroundPage_LoadsCompatFirst()
+    {
+        string dir = NewExtension("""{ "manifest_version": 2, "background": { "scripts": [ "a.js", "b.js" ] } }""");
+        try
+        {
+            Assert.True(ExtensionCompat.Apply(dir));
+            Assert.True(ExtensionCompat.Apply(dir));
+            var scripts = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "manifest.json"))).RootElement.GetProperty("background").GetProperty("scripts");
+            Assert.Equal(new[] { ExtensionCompat.CompatFileName, "a.js", "b.js" }, scripts.EnumerateArray().Select(e => e.GetString()));
+            Assert.False(ExtensionCompat.NeedsServiceWorkerRefresh(dir));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    /// <summary>Neue Fassung der Schicht: WebView2 muss den Hintergrunddienst einmal neu registrieren.</summary>
+    [Fact]
+    public void ChangedScript_NeedsRefreshAgain()
+    {
+        string dir = NewExtension("""{ "manifest_version": 3, "background": { "service_worker": "bg.js" } }""");
+        try
+        {
+            ExtensionCompat.Apply(dir);
+            ExtensionCompat.MarkServiceWorkerRegistered(dir);
+            File.WriteAllText(Path.Combine(dir, ExtensionCompat.CompatFileName), "// Stand einer älteren Version von Echo");
+
+            Assert.True(ExtensionCompat.Apply(dir));
+            Assert.Equal(ExtensionCompat.CompatScript, File.ReadAllText(Path.Combine(dir, ExtensionCompat.CompatFileName)));
+            Assert.True(ExtensionCompat.NeedsServiceWorkerRefresh(dir));
         }
         finally { Directory.Delete(dir, true); }
     }

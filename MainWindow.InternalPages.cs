@@ -36,7 +36,7 @@ namespace EchoBrowser
         /// <summary>Liefert die internen Seiten – an das Fenster gebunden, weil sie dessen Zustand zeigen (z.B. Inkognito).</summary>
         private void AttachInternalPages(BrowserTab tab, CoreWebView2Environment env, CoreWebView2 core)
         {
-            EventHandler<CoreWebView2WebResourceRequestedEventArgs> onRequest = (s, args) =>
+            EventHandler<CoreWebView2WebResourceRequestedEventArgs> onRequest = async (s, args) =>
             {
                 if (!InternalPages.IsInternalUrl(args.Request.Uri)) return;
 
@@ -59,12 +59,26 @@ namespace EchoBrowser
                     return;
                 }
 
+                if (page == InternalPages.Extensions)
+                {
+                    using (args.GetDeferral()) // die Liste kommt von WebView2, die Seite wartet so lange
+                    {
+                        await LoadKnownExtensionsAsync(core.Profile);
+                        Respond(args);
+                    }
+                    return;
+                }
+                Respond(args);
+            };
+
+            void Respond(CoreWebView2WebResourceRequestedEventArgs args)
+            {
                 string nonce = InternalPageSecurity.NewNonce();
                 string? html = BuildInternalPageHtml(args.Request.Uri, nonce);
                 args.Response = html == null
                     ? env.CreateWebResourceResponse(null, 404, "Not Found", "")
                     : env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(html)), 200, "OK", InternalPageSecurity.Headers(nonce));
-            };
+            }
             Bind(tab, h => core.WebResourceRequested += h, h => core.WebResourceRequested -= h, onRequest);
         }
 
@@ -134,6 +148,9 @@ namespace EchoBrowser
                         UpdateService.Instance.CurrentVersion,
                         updateStatus,
                         nonce);
+
+                case InternalPages.Extensions:
+                    return ExtensionManagerPage.GetHtml(DescribeExtensions(), nonce);
 
                 case InternalPages.Crashed:
                     string? originalUrl = Uri.TryCreate(url, UriKind.Absolute, out var uri)

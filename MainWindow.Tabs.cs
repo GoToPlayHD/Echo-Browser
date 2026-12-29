@@ -757,6 +757,10 @@ namespace EchoBrowser
             {
                 tab.Title = Tr.Get("Tab_Settings");
             }
+            else if (InternalPages.Is(initialUrl, InternalPages.Extensions))
+            {
+                tab.Title = Tr.Get("Ext_Title");
+            }
 
             if (webView.CoreWebView2 is not { } core) return;
             if (!NavigateTab(tab, core, initialUrl))
@@ -873,6 +877,7 @@ namespace EchoBrowser
             FindVisualChild<EchoBrowser.Views.Controls.TabStripPanel>(itemsTabs)?.InvalidateArrange();
             UpdateVerticalTabsForActiveTab();
             MoveFocusToActiveTab();
+            ReportTabsToExtensions();
         }
 
         /// <summary>Tab-Breiten halten, solange die Maus in der Leiste bleibt (Views/Controls/TabStripPanel.cs).</summary>

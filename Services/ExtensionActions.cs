@@ -22,12 +22,18 @@ namespace EchoBrowser.Services
         /// Zur Laufzeit gesetztes Popup (leer = keins). Der Aufrufer muss <paramref name="core"/> zuvor auf eine Seite
         /// der Erweiterung geführt haben (z.B. chrome-extension://id/manifest.json), damit chrome.action verfügbar ist.
         /// </summary>
-        public static async Task<string?> GetDynamicPopupAsync(CoreWebView2 core)
+        public static Task<string?> GetDynamicPopupAsync(CoreWebView2 core) => EvaluateTextAsync(core, "(chrome.action || chrome.browserAction).getPopup({})");
+
+        /// <summary>Zur Laufzeit gesetzte Seitenleiste (chrome.sidePanel.setOptions), sonst null.</summary>
+        public static Task<string?> GetSidePanelAsync(CoreWebView2 core) =>
+            EvaluateTextAsync(core, "chrome.sidePanel ? chrome.sidePanel.getOptions({}).then(o => o.enabled === false ? '' : o.path) : ''");
+
+        private static async Task<string?> EvaluateTextAsync(CoreWebView2 core, string expression)
         {
             try
             {
                 string result = await core.CallDevToolsProtocolMethodAsync("Runtime.evaluate",
-                    JsonSerializer.Serialize(new { expression = "chrome.action.getPopup({})", awaitPromise = true, returnByValue = true }));
+                    JsonSerializer.Serialize(new { expression, awaitPromise = true, returnByValue = true }));
                 using var doc = JsonDocument.Parse(result);
                 return doc.RootElement.TryGetProperty("result", out var r) && r.TryGetProperty("value", out var v) &&
                        v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString())
@@ -36,7 +42,7 @@ namespace EchoBrowser.Services
             }
             catch (Exception ex)
             {
-                Log.Warn("Popup der Erweiterung konnte nicht abgefragt werden", ex);
+                Log.Warn("Erweiterung konnte nicht abgefragt werden", ex);
                 return null;
             }
         }

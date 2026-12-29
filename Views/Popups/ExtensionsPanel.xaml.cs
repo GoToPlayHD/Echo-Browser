@@ -105,7 +105,7 @@ namespace EchoBrowser.Views.Popups
         public event Action<CoreWebView2BrowserExtension>? OpenSettingsRequested;
         public event Action<CoreWebView2BrowserExtension, bool>? EnableRequested;
         public event Action<CoreWebView2BrowserExtension>? RemoveRequested;
-        public event Action? InstallFromFileRequested;
+        public event Action? ManageAllRequested;
         public event Action? OpenWebStoreRequested;
         public event Action? CheckUpdatesRequested;
 
@@ -137,26 +137,38 @@ namespace EchoBrowser.Views.Popups
             btnWebStore.SetResourceReference(StyleProperty, isEmpty ? "PrimaryButtonStyle" : "FlyoutActionButtonStyle");
         }
 
-        /// <summary>Stand der Erweiterungs-Updates unter der Liste.</summary>
-        public void ShowUpdateStatus(ExtensionUpdateStatus status)
+        /// <summary>Stand der Updates als Text, wie ihn auch die Seite echo://extensions zeigt.</summary>
+        public static string UpdateText(ExtensionUpdateStatus status)
         {
-            string error = !status.IsChecking && status.Error != null ? Tr.Format("Ext_UpdateFailed", status.Error) : "";
+            string error = UpdateError(status);
+            return error.Length > 0 ? error : string.Join(" ", UpdateLines(status));
+        }
 
+        private static string UpdateError(ExtensionUpdateStatus status) =>
+            !status.IsChecking && status.Error != null ? Tr.Format("Ext_UpdateFailed", status.Error) : "";
+
+        private static List<string> UpdateLines(ExtensionUpdateStatus status)
+        {
             var lines = new List<string>();
             if (status.IsChecking) lines.Add(Tr.Get("Ext_UpdateChecking"));
             if (status.PendingCount > 0) lines.Add(Tr.Format("Ext_UpdatePending", status.PendingCount));
             if (status.AwaitingConsentCount > 0) lines.Add(Tr.Format("Ext_UpdateNeedsConsent", status.AwaitingConsentCount));
-            if (lines.Count == 0 && error.Length == 0)
+            if (lines.Count == 0 && UpdateError(status).Length == 0)
             {
                 lines.Add(status.LastCheckUtc is { } checkedAt
                     ? Tr.Format("Ext_UpdateUpToDate", checkedAt.ToLocalTime().ToString("t"))
                     : Tr.Get("Ext_UpdateAuto"));
             }
+            return lines;
+        }
 
+        /// <summary>Stand der Erweiterungs-Updates unter der Liste.</summary>
+        public void ShowUpdateStatus(ExtensionUpdateStatus status)
+        {
             // Hier muss der Nutzer etwas tun: nicht als Nebentext zeigen
             txtExtensionUpdates.SetResourceReference(StyleProperty, status.AwaitingConsentCount > 0 ? "BodyTextStyle" : "CaptionTextStyle");
-            ShowText(txtExtensionUpdates, string.Join("\n", lines));
-            ShowText(txtUpdateError, error);
+            ShowText(txtExtensionUpdates, string.Join("\n", UpdateLines(status)));
+            ShowText(txtUpdateError, UpdateError(status));
         }
 
         /// <summary>Leerer Text blendet die Zeile aus. Vorgelesen wird, was sich bei offenem Panel ändert.</summary>
@@ -212,7 +224,7 @@ namespace EchoBrowser.Views.Popups
             if (RowOf(sender) is { } row) RemoveRequested?.Invoke(row.Extension);
         }
 
-        private void BtnInstallExtensionFromFile_Click(object sender, RoutedEventArgs e) => InstallFromFileRequested?.Invoke();
+        private void BtnManageExtensions_Click(object sender, RoutedEventArgs e) => ManageAllRequested?.Invoke();
 
         private void BtnOpenChromeWebStore_Click(object sender, RoutedEventArgs e) => OpenWebStoreRequested?.Invoke();
     }

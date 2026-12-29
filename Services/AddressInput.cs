@@ -36,6 +36,11 @@ namespace EchoBrowser.Services
             input.Equals("edge://settings", StringComparison.OrdinalIgnoreCase) ||
             input.Equals("settings", StringComparison.OrdinalIgnoreCase);
 
+        private static readonly HashSet<string> ExtensionAliases = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ExtensionManagerPage.Url, "chrome://extensions", "edge://extensions", "about:addons"
+        };
+
         /// <summary>Eingabe auflösen; die Suche nutzt die eingestellte Suchmaschine.</summary>
         public static AddressTarget Resolve(string input) =>
             Resolve(input, AppSettingsService.Instance.GetSearchUrl);
@@ -46,6 +51,8 @@ namespace EchoBrowser.Services
             string target = (input ?? "").Trim();
             if (OpensStartPage(target)) return new(AddressTargetKind.StartPage, StartPageService.StartPageUrl);
             if (IsSettingsAlias(target)) return new(AddressTargetKind.Settings, SettingsPageService.SettingsPageUrl);
+
+            if (ExtensionAliases.Contains(target.TrimEnd('/'))) return new(AddressTargetKind.Url, ExtensionManagerPage.Url);
 
             // Erkennung von Adressen: UrlHelper.ToNavigableUrl
             return UrlHelper.ToNavigableUrl(target) is { } url

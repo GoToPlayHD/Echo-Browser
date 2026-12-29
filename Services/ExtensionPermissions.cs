@@ -121,10 +121,14 @@ namespace EchoBrowser.Services
         /// <summary>Text für den Installationsdialog, eine Zeile pro Punkt.</summary>
         public static string Format(ExtensionPermissionSummary summary)
         {
-            if (summary.IsEmpty) return Tr.Get("Ext_Perm_None");
+            return summary.IsEmpty ? Tr.Get("Ext_Perm_None") : string.Join('\n', Lines(summary).Select(line => "• " + line));
+        }
 
-            var text = new StringBuilder();
-            void Line(string line) => text.Append(text.Length > 0 ? "\n" : "").Append("• ").Append(line);
+        /// <summary>Die einzelnen Punkte, übersetzt und für die Anzeige bereinigt.</summary>
+        public static IReadOnlyList<string> Lines(ExtensionPermissionSummary summary)
+        {
+            var lines = new List<string>();
+            void Line(string line) => lines.Add(line);
 
             if (summary.AllSites)
             {
@@ -145,7 +149,7 @@ namespace EchoBrowser.Services
             {
                 Line(Tr.Format("Ext_Perm_Other", Enumerate(summary.OtherPermissions)));
             }
-            return text.ToString();
+            return lines;
         }
 
         /// <summary>»a, b, c und 12 weitere« – ein Paket kann beliebig viele Einträge enthalten.</summary>
@@ -169,6 +173,13 @@ namespace EchoBrowser.Services
             return keepEnd
                 ? "…" + string.Concat(visible.TakeLast(MaxEntryLength))
                 : string.Concat(visible.Take(MaxEntryLength)) + "…";
+        }
+
+        /// <summary>Längerer Text aus einem Paket (Beschreibung), ohne unsichtbare Zeichen.</summary>
+        internal static string CleanText(string text, int maxLength)
+        {
+            string visible = string.Concat(text.EnumerateRunes().Where(IsVisible));
+            return visible.Length <= maxLength ? visible : visible[..maxLength] + "…";
         }
 
         private static bool IsVisible(Rune rune) => Rune.GetUnicodeCategory(rune) is not
@@ -203,7 +214,10 @@ namespace EchoBrowser.Services
             return pattern.StartsWith("file://", StringComparison.OrdinalIgnoreCase) ? "file://" : null;
         }
 
-        private static bool LooksLikeHostPattern(string permission) =>
+        /// <summary>Verlangt das Manifest diese Berechtigung (ohne Rückfrage)?</summary>
+        internal static bool HasPermission(JsonElement manifest, string permission) => Strings(manifest, "permissions").Contains(permission);
+
+        internal static bool LooksLikeHostPattern(string permission) =>
             permission == "<all_urls>" || permission.Contains("://", StringComparison.Ordinal);
 
         private static IEnumerable<string> Strings(JsonElement obj, string property)

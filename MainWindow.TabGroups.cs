@@ -28,6 +28,7 @@ namespace EchoBrowser
         {
             Tabs.CollectionChanged += (s, e) =>
             {
+                ReportTabsToExtensions();
                 if (!_isNormalizingTabs) RefreshTabStrip();
             };
 

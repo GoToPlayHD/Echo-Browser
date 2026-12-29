@@ -136,6 +136,13 @@ select.field option { background: var(--echo-surface); color: var(--echo-text); 
     font-size: var(--echo-size-caption); font-weight: 600;
 }
 
+/* Zeile: links Titel und Beschreibung, rechts das Bedienelement */
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--echo-space-2) var(--echo-space-5); }
+.row + .row { border-top: 1px solid var(--echo-border-subtle); }
+.row-text { flex: 1 1 160px; min-width: 0; }
+.row-title { display: block; font-size: var(--echo-size-input); font-weight: 600; }
+.row-desc { display: block; color: var(--echo-text-secondary); overflow-wrap: anywhere; }
+
 /* <dialog class="dialog" aria-labelledby="…"> mit showModal(): Fokusfalle, Escape und Fokus-Rückgabe macht der Browser */
 .dialog {
     margin: auto; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;

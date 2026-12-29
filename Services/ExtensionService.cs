@@ -127,13 +127,18 @@ namespace EchoBrowser.Services
         /// Anzeigename aus dem Manifest. "__MSG_name__" wird in der Sprache von Echo aufgelöst, sonst in der
         /// Standardsprache der Erweiterung, sonst in irgendeiner vorhandenen.
         /// </summary>
-        private static string? ResolveDisplayName(string folder, JsonElement manifest)
-        {
-            if (!manifest.TryGetProperty("name", out var nameEl) || nameEl.ValueKind != JsonValueKind.String) return null;
-            string name = nameEl.GetString() ?? "";
+        private static string? ResolveDisplayName(string folder, JsonElement manifest) =>
+            ResolveText(folder, manifest, "name") ??
+            GetManifestNames(folder).FirstOrDefault(n => !n.StartsWith("__MSG_", StringComparison.Ordinal));
 
-            var msg = Regex.Match(name, @"^__MSG_(\w+)__$");
-            if (!msg.Success) return string.IsNullOrWhiteSpace(name) ? null : name;
+        /// <summary>Text aus dem Manifest; "__MSG_name__" in der Sprache von Echo, sonst in der Standardsprache der Erweiterung.</summary>
+        private static string? ResolveText(string folder, JsonElement manifest, string property)
+        {
+            if (!manifest.TryGetProperty(property, out var element) || element.ValueKind != JsonValueKind.String) return null;
+            string text = element.GetString() ?? "";
+
+            var msg = Regex.Match(text, @"^__MSG_(\w+)__$");
+            if (!msg.Success) return string.IsNullOrWhiteSpace(text) ? null : text;
 
             string? defaultLocale = manifest.TryGetProperty("default_locale", out var dl) && dl.ValueKind == JsonValueKind.String ? dl.GetString() : null;
             foreach (string? locale in new[] { LocalizationService.Instance.CurrentLanguage, defaultLocale })
@@ -144,7 +149,7 @@ namespace EchoBrowser.Services
                 string file = Path.Combine(folder, "_locales", locale, "messages.json");
                 if (File.Exists(file) && ReadLocaleMessage(file, msg.Groups[1].Value) is { Length: > 0 } resolved) return resolved;
             }
-            return GetManifestNames(folder).FirstOrDefault(n => !n.StartsWith("__MSG_", StringComparison.Ordinal));
+            return null;
         }
 
         public async Task<CoreWebView2BrowserExtension?> InstallExtensionFromFolderAsync(CoreWebView2Profile profile, string folderPath)
@@ -322,6 +327,7 @@ namespace EchoBrowser.Services
                 SaveFolderIndex();
             }
             RememberEnabled(extensionId, isEnabled: true);
+            ForgetPreferences(extensionId);
             ForgetUpdateData(folder);
 
             try
@@ -492,7 +498,8 @@ namespace EchoBrowser.Services
             return GetNestedString(root, "options_ui", "page") ?? GetPopupFromManifest(root);
         }
 
-        public string? GetExtensionIconPath(string extensionId, string? extensionName = null)
+        /// <param name="preferLarge">Für große Darstellung die feinste Auflösung zuerst.</param>
+        public string? GetExtensionIconPath(string extensionId, string? extensionName = null, bool preferLarge = false)
         {
             string? folder = FindExtensionFolder(extensionId, extensionName);
             if (folder == null) return null;
@@ -501,7 +508,7 @@ namespace EchoBrowser.Services
             if (doc == null) return null;
             var root = doc.RootElement;
 
-            string[] sizes = { "32", "16", "48", "38", "19", "128" };
+            string[] sizes = preferLarge ? new[] { "128", "96", "64", "48", "38", "32", "19", "16" } : new[] { "32", "16", "48", "38", "19", "128" };
             var candidates = new List<JsonElement>();
             if (root.TryGetProperty("icons", out var icons)) candidates.Add(icons);
             foreach (var actionKey in new[] { "action", "browser_action", "page_action" })
@@ -575,13 +582,13 @@ namespace EchoBrowser.Services
                 folders = FolderIndex.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             }
 
-            string root = Path.GetFullPath(_extensionsDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             foreach (string folder in folders)
             {
-                // Selbst geladene Ordner des Nutzers bleiben unverändert
-                if (Directory.Exists(folder) && Path.GetFullPath(folder).StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                if (Directory.Exists(folder) && IsEchoCopy(folder))
                 {
                     ExtensionCompat.Apply(folder);
+                    // Nach einem Update steht im Ordner wieder das unveränderte Manifest
+                    TryApplySiteAccess(folder);
                 }
             }
         }
@@ -660,7 +667,9 @@ namespace EchoBrowser.Services
                 }
 
                 var settings = AppSettingsService.Instance.Settings;
-                if (RenamePinnedIds(settings.PinnedExtensionIds, renamed) | RenamePinnedIds(settings.DisabledExtensionIds, renamed))
+                if (RenamePinnedIds(settings.PinnedExtensionIds, renamed) | RenamePinnedIds(settings.DisabledExtensionIds, renamed) |
+                    RenamePinnedIds(settings.KeepOpenExtensionPopupIds, renamed) | RenamePinnedIds(settings.ExtensionsBlockedInIncognito, renamed) |
+                    RenameSiteAccess(settings.ExtensionSiteAccess, renamed))
                 {
                     AppSettingsService.Instance.Save();
                 }
@@ -732,9 +741,9 @@ namespace EchoBrowser.Services
             List<string> folders;
             lock (_indexLock)
             {
-                var disabled = AppSettingsService.Instance.Settings.DisabledExtensionIds;
-                var disabledFolders = FolderIndex.Where(e => disabled.Contains(e.Key)).Select(e => e.Value);
-                folders = FolderIndex.Values.Except(disabledFolders, StringComparer.OrdinalIgnoreCase).ToList();
+                var settings = AppSettingsService.Instance.Settings;
+                var excluded = FolderIndex.Where(e => settings.DisabledExtensionIds.Contains(e.Key) || !IsAllowedInIncognito(e.Key)).Select(e => e.Value);
+                folders = FolderIndex.Values.Except(excluded, StringComparer.OrdinalIgnoreCase).ToList();
             }
 
             var present = (await profile.GetBrowserExtensionsAsync()).Select(e => e.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -761,7 +770,7 @@ namespace EchoBrowser.Services
                 await ext.EnableAsync(isEnabled);
                 return;
             }
-            if (!isEnabled) return;
+            if (!isEnabled || !IsAllowedInIncognito(extensionId)) return;
 
             string? folder;
             lock (_indexLock)

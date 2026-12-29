@@ -77,8 +77,14 @@ namespace EchoBrowser.Models
         public List<string> DisabledExtensionIds { get; set; } = new();
         /// <summary>Lesezeichenleiste gesperrt: Lesezeichen und Gruppen lassen sich nicht verschieben.</summary>
         public bool IsBookmarksBarLocked { get; set; } = false;
-        /// <summary>Erweiterungen, deren Popup angeheftet ist (bleibt offen, wenn man woanders hinklickt).</summary>
+        /// <summary>Erweiterungen, die rechts im Fenster angedockt öffnen statt als Popup unter der Symbolleiste.</summary>
         public List<string> KeepOpenExtensionPopupIds { get; set; } = new();
+        /// <summary>Breite der angedockten Erweiterung; 0 = so breit wie ihr Inhalt.</summary>
+        public double ExtensionPanelWidth { get; set; } = 0;
+        /// <summary>Vom Nutzer festgelegter Zugriff auf Websites je Erweiterungs-ID (fehlt = wie die Erweiterung es verlangt).</summary>
+        public Dictionary<string, ExtensionSiteAccess> ExtensionSiteAccess { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Erweiterungen, die trotz <see cref="AllowExtensionsInIncognito"/> nicht in Inkognito-Fenstern laufen.</summary>
+        public List<string> ExtensionsBlockedInIncognito { get; set; } = new();
 
         // 9. Localization
         public string Language { get; set; } = "de"; // "de", "en", "fr", "es"
@@ -114,6 +120,7 @@ namespace EchoBrowser.Models
             // Beim Lesen von JSON geht der Vergleich ohne Groß-/Kleinschreibung verloren
             WhitelistedShieldDomains = new(WhitelistedShieldDomains, StringComparer.OrdinalIgnoreCase);
             PopupAllowedDomains = new(PopupAllowedDomains, StringComparer.OrdinalIgnoreCase);
+            ExtensionSiteAccess = new(ExtensionSiteAccess.Where(e => e.Value != null), StringComparer.OrdinalIgnoreCase);
         }
 
         [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, PreserveSig = false)]

@@ -989,14 +989,17 @@
         <!-- ============================================================ -->
         <!-- ROW 5: FAVORITEN SIDEBAR + CHROMIUM RENDER CONTAINER         -->
         <!-- ============================================================ -->
-        <Grid Grid.Row="5">
+        <Grid Grid.Row="5" x:Name="gridContent">
             <Grid.ColumnDefinitions>
                 <!-- Column 0: Vertikale Tabs (optional) -->
                 <ColumnDefinition Width="Auto"/>
                 <!-- Column 1: Vertical Favorites Sidebar -->
                 <ColumnDefinition Width="Auto" x:Name="colSidebar"/>
                 <!-- Column 2: Chromium Multi-Tab Host -->
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*" MinWidth="320"/>
+                <!-- Columns 3 und 4: angedockte Erweiterung (MainWindow.ExtensionPanel.cs) -->
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition x:Name="colExtensionPanel" Width="0"/>
             </Grid.ColumnDefinitions>
 
             <!-- VERTIKALE TABS (Einstellung "Tabs links", MainWindow.VerticalTabs.cs) – eigene Spalte, kein Airspace-Problem -->
@@ -1360,6 +1363,30 @@
                         </Button>
                     </StackPanel>
                 </Grid>
+            </Border>
+
+            <GridSplitter x:Name="splitterExtension"
+                          Grid.Column="3"
+                          Width="6"
+                          HorizontalAlignment="Stretch"
+                          ResizeBehavior="PreviousAndNext"
+                          ResizeDirection="Columns"
+                          Background="{DynamicResource WindowBackgroundBrush}"
+                          Cursor="SizeWE"
+                          Visibility="Collapsed"
+                          KeyboardIncrement="24"
+                          FocusVisualStyle="{StaticResource EchoFocusVisualInside}"
+                          DragCompleted="SplitterExtension_DragCompleted"
+                          KeyUp="SplitterExtension_KeyUp"
+                          AutomationProperties.Name="{loc:Loc ExtPanel_DividerName}"/>
+            <Border x:Name="borderExtensionPanel"
+                    Grid.Column="4"
+                    Visibility="Collapsed"
+                    Background="{DynamicResource ToolbarBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1,0,0,0"
+                    AutomationProperties.Name="{loc:Loc ExtPanel_Name}">
+                <Decorator x:Name="extensionPanelHost"/>
             </Border>
 
             <!-- Chromium Render Container (Multi-Tab Host) -->

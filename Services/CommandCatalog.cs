@@ -74,6 +74,7 @@ namespace EchoBrowser.Services
             new("downloads", "Cmd_Downloads", Key.J, ModifierKeys.Control),
             new("history", "Cmd_History", Key.H, ModifierKeys.Control),
             new("settings", "Cmd_Settings", Key.OemComma, ModifierKeys.Control),
+            new("extensions", "Cmd_Extensions"),
             new("clearData", "Cmd_ClearData", Key.Delete, ModifierKeys.Control | ModifierKeys.Shift),
             new("toggleShield", "Cmd_ToggleShield"),
             new("performance", "Cmd_Performance"),

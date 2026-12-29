@@ -47,6 +47,7 @@ namespace EchoBrowser
                 extensionsPanel.ShowUpdateStatus(ExtensionService.Instance.UpdateStatus);
 
                 UpdatePinnedExtensionsToolbar();
+                await RefreshExtensionManagersAsync();
             }
             catch (Exception ex)
             {
@@ -140,20 +141,16 @@ namespace EchoBrowser
                         ctx.Items.Add(miPopup);
                     }
 
-                    var miOptions = new MenuItem { Header = Tr.Get("Ext_MenuOptions") };
-                    miOptions.Click += (s, e) =>
+                    if (ExtensionService.Instance.GetDetails(ext.Id, ext.Name)?.OptionsPage is { } optionsPage)
                     {
-                        string? optPage = ExtensionService.Instance.GetExtensionOptionsPage(ext.Id, ext.Name);
-                        if (!string.IsNullOrWhiteSpace(optPage))
-                        {
-                            AddNewTab($"chrome-extension://{ext.Id}/{optPage}");
-                        }
-                        else
-                        {
-                            ThemedDialogWindow.ShowMessage(this, ext.Name, Tr.Format("Ext_NoOptionsFound", ext.Name));
-                        }
-                    };
-                    ctx.Items.Add(miOptions);
+                        var miOptions = new MenuItem { Header = Tr.Get("Ext_MenuOptions") };
+                        miOptions.Click += (s, e) => AddNewTab($"chrome-extension://{ext.Id}/{optionsPage}");
+                        ctx.Items.Add(miOptions);
+                    }
+
+                    var miManage = new MenuItem { Header = Tr.Get("Ext_MenuManage") };
+                    miManage.Click += (s, e) => OpenExtensionManager(ext.Id);
+                    ctx.Items.Add(miManage);
 
                     var miUnpin = new MenuItem { Header = Tr.Get("Ext_MenuUnpin") };
                     miUnpin.Click += (s, e) =>
@@ -184,6 +181,7 @@ namespace EchoBrowser
         private async Task RemoveExtensionAsync(CoreWebView2BrowserExtension ext)
         {
             string id = ext.Id;
+            CloseExtension(id);
             await ext.RemoveAsync();
             await ApplyToIncognitoWindowsAsync(profile => ExtensionService.Instance.RemoveFromTemporaryProfileAsync(profile, id));
             AppSettingsService.Instance.Settings.PinnedExtensionIds.Remove(id);
@@ -209,120 +207,13 @@ namespace EchoBrowser
             }
             AppSettingsService.Instance.Save();
             UpdatePinnedExtensionsToolbar();
-        }
-
-        private void OpenExtensionSettings(CoreWebView2BrowserExtension ext)
-        {
-            popupExtensions.IsOpen = false;
-            string? optPage = ExtensionService.Instance.GetExtensionOptionsPage(ext.Id, ext.Name);
-            if (!string.IsNullOrWhiteSpace(optPage))
-            {
-                AddNewTab($"chrome-extension://{ext.Id}/{optPage}");
-            }
-            else
-            {
-                ThemedDialogWindow.ShowMessage(this, ext.Name, Tr.Format("Ext_NoOptionsDefined", ext.Name));
-            }
-        }
-
-        private async void OpenExtensionPopup(CoreWebView2BrowserExtension ext, FrameworkElement anchor)
-        {
-            if (_webViewEnvironment == null) return;
-
-            // Im InPrivate-Profil sperrt WebView2 Erweiterungen – das Popup liefe sonst im normalen Profil
-            if (_isIncognito && !_incognitoWithExtensions)
-            {
-                ThemedDialogWindow.ShowMessage(this, ext.Name, Tr.Get("Ext_DisabledInIncognito"));
-                return;
-            }
-
-            if (_activeExtensionPopup != null)
-            {
-                bool isSame = _activeExtensionPopup.ExtensionId.Equals(ext.Id, StringComparison.OrdinalIgnoreCase);
-                try { _activeExtensionPopup.Close(); } catch { }
-                _activeExtensionPopup = null;
-                if (isSame) return;
-            }
-
-            // Klick auf den Knopf eines offenen Popups: das Popup hat sich beim Klick schon selbst geschlossen
-            // (Deactivated) – dann nur schließen, nicht sofort wieder öffnen
-            if (string.Equals(_lastClosedExtensionPopupId, ext.Id, StringComparison.OrdinalIgnoreCase) &&
-                DateTime.UtcNow - _lastClosedExtensionPopupAt < TimeSpan.FromMilliseconds(400))
-            {
-                return;
-            }
-
-            string? popupPage = ExtensionService.Instance.GetExtensionPopupPage(ext.Id, ext.Name);
-            string? optPageFallback = ExtensionService.Instance.GetExtensionOptionsPage(ext.Id, ext.Name);
-            string? iconPath = ExtensionService.Instance.GetExtensionIconPath(ext.Id, ext.Name);
-
-            var win = new ExtensionPopupWindow
-            {
-                Owner = this
-            };
-
-            win.OpenOptionsRequested += (id, options) =>
-            {
-                AddNewTab($"chrome-extension://{id}/{options}");
-            };
-
-            // Links und fremde Seiten gehören in einen Tab – dort gibt es Adressleiste, Shield und Download-Ablauf
-            win.OpenInTabRequested += url => AddNewTab(url);
-
-            var keepOpenIds = AppSettingsService.Instance.Settings.KeepOpenExtensionPopupIds;
-            win.SetKeptOpen(keepOpenIds.Contains(ext.Id, StringComparer.OrdinalIgnoreCase));
-            win.KeepOpenChanged += (id, keepOpen) =>
-            {
-                keepOpenIds.RemoveAll(x => x.Equals(id, StringComparison.OrdinalIgnoreCase));
-                if (keepOpen) keepOpenIds.Add(id);
-                AppSettingsService.Instance.Save();
-            };
-
-            win.Closed += (_, _) =>
-            {
-                if (_activeExtensionPopup != win) return;
-                _activeExtensionPopup = null;
-                _lastClosedExtensionPopupId = ext.Id;
-                _lastClosedExtensionPopupAt = DateTime.UtcNow;
-            };
-
-            // Unsichtbar anzeigen (die WebView braucht ein Fenster), sichtbar erst, wenn es wirklich ein Popup gibt
-            win.Opacity = 0;
-            win.PositionUnderneath(anchor);
-            win.Show();
-            _activeExtensionPopup = win;
-
-            var result = await win.InitializeAndNavigateAsync(_webViewEnvironment, ext.Id, ext.Name, popupPage, optPageFallback, iconPath,
-                BrowserEnvironment.CreateControllerOptions(_webViewEnvironment, _isIncognito, _incognitoWithExtensions));
-
-            // Während des Ladens geschlossen (Klick daneben): nichts mehr tun
-            if (win.IsClosed) return;
-
-            if (result == ExtensionPopupWindow.ActionResult.PopupShown)
-            {
-                win.Opacity = 1;
-                return;
-            }
-
-            // Kein Popup: Die Erweiterung hat den Klick bekommen (öffnet z.B. selbst einen Tab) – oder es gibt nichts zu tun
-            try { win.Close(); } catch { }
-            if (result == ExtensionPopupWindow.ActionResult.NoAction)
-            {
-                if (!string.IsNullOrWhiteSpace(optPageFallback))
-                {
-                    AddNewTab($"chrome-extension://{ext.Id}/{optPageFallback}");
-                }
-                else
-                {
-                    ThemedDialogWindow.ShowMessage(this, ext.Name, Tr.Format("Ext_NoPopupDefined", ext.Name));
-                }
-            }
+            _ = RefreshExtensionManagersAsync();
         }
 
         private void InitializeExtensionsPanel()
         {
             extensionsPanel.PinToggleRequested += TogglePinExtension;
-            extensionsPanel.OpenSettingsRequested += OpenExtensionSettings;
+            extensionsPanel.OpenSettingsRequested += ext => OpenExtensionManager(ext.Id);
             extensionsPanel.OpenPopupRequested += ext =>
             {
                 // Unter dem Knopf der Symbolleiste: Die Zeile im Flyout gibt es gleich nicht mehr
@@ -331,7 +222,7 @@ namespace EchoBrowser
             };
             extensionsPanel.EnableRequested += async (ext, enable) => await SetExtensionEnabledAsync(ext, enable);
             extensionsPanel.RemoveRequested += async ext => await ConfirmAndRemoveExtensionAsync(ext);
-            extensionsPanel.InstallFromFileRequested += async () => await InstallExtensionFromFileAsync();
+            extensionsPanel.ManageAllRequested += () => OpenExtensionManager();
             extensionsPanel.OpenWebStoreRequested += () =>
             {
                 popupExtensions.IsOpen = false;
@@ -377,8 +268,10 @@ namespace EchoBrowser
             var check = service.CheckForUpdatesAsync(profile,
                 interactive ? update => ThemedDialogWindow.ShowExtensionUpdatePrompt(this, update) : null);
             extensionsPanel.ShowUpdateStatus(service.UpdateStatus);
+            await RefreshExtensionManagersAsync();
             await check;
             extensionsPanel.ShowUpdateStatus(service.UpdateStatus);
+            await RefreshExtensionManagersAsync();
         }
 
         private async Task InstallExtensionFromFileAsync()
@@ -472,6 +365,7 @@ namespace EchoBrowser
             {
                 if (CanManageExtensions())
                 {
+                    if (!enable) CloseExtension(ext.Id);
                     await ext.EnableAsync(enable);
                     ExtensionService.Instance.RememberEnabled(ext.Id, enable);
                     await ApplyToIncognitoWindowsAsync(profile => ExtensionService.Instance.EnableInTemporaryProfileAsync(profile, ext.Id, enable));

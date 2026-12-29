@@ -31,15 +31,12 @@ namespace EchoBrowser
         private bool _isBookmarksBarVisible = true;
         private bool _isSyncingSearchEngine;
         private bool _shieldBadgeUpdatePending;
-        private ExtensionPopupWindow? _activeExtensionPopup;
         /// <summary>Inkognito-Fenster mit Erweiterungen (temporäres Profil statt InPrivate) – beim Öffnen des Fensters festgelegt.</summary>
         private bool _incognitoWithExtensions;
         /// <summary>Angeheftete Erweiterungen werden gezeigt, sobald das Profil des ersten Tabs bereit ist.</summary>
         private bool _pinnedExtensionsShown;
         /// <summary>Zähler gegen doppelte Knöpfe, wenn die Leiste mehrmals kurz hintereinander neu aufgebaut wird.</summary>
         private int _pinnedToolbarVersion;
-        private string? _lastClosedExtensionPopupId;
-        private DateTime _lastClosedExtensionPopupAt;
 
         // Drag & Drop State for Bookmarks (Tabs: MainWindow.TabDrag.cs)
         private Point _bmDragStartPoint;
@@ -682,6 +679,7 @@ private void BtnMenu_Click(object sender, RoutedEventArgs e)
             // Ein laufendes Ziehen und ein nie übernommener Tab hinterlassen nichts
             if (_tabDrag != null) EndTabDrag(cancel: true);
             DisposeUnadoptedTab();
+            CloseDockedExtension();
 
             // Downloads dieses Fensters enden mit seinen WebViews (der Nutzer hat »Trotzdem schließen« gewählt).
             // Auch nur für Downloads aufbewahrte Tabs freigeben – sonst bleiben ihre WebViews bis zum App-Ende.

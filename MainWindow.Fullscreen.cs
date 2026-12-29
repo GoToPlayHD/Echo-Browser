@@ -82,6 +82,7 @@ namespace EchoBrowser
                 borderBookmarksBar.Visibility = Visibility.Collapsed;
                 borderSidebar.Visibility = Visibility.Collapsed;
                 borderVerticalTabs.Visibility = Visibility.Collapsed;
+                UpdateExtensionPanelVisibility();
                 CloseFindBar();
                 ApplySplitLayout();
                 if (chrome != null) chrome.CaptionHeight = 0;
@@ -111,6 +112,7 @@ namespace EchoBrowser
                 if (chrome != null) chrome.CaptionHeight = TitleBarHeight;
                 ApplyTabLayout();
                 ApplySplitLayout();
+                UpdateExtensionPanelVisibility();
 
                 ResizeMode = _resizeModeBeforeFullscreen;
                 Left = _boundsBeforeFullscreen.Left;

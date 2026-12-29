@@ -8,11 +8,12 @@ namespace EchoBrowser.Services
 {
     /// <summary>
     /// Gleicht Lücken der Erweiterungs-Schnittstellen von WebView2 aus, indem Echo in seine eigene, entpackte Kopie
-    /// einer Erweiterung eine kleine Kompatibilitätsschicht vor den Hintergrund-Code (Service Worker) setzt.
+    /// einer Erweiterung eine kleine Kompatibilitätsschicht vor den Hintergrund-Code setzt.
     /// <para>
-    /// Konkret: chrome.tabs.create/update liefern in WebView2 kein Tab-Objekt zurück, obwohl der Tab entsteht.
-    /// Erweiterungen wie WEB.DE MailCheck merken sich aber tab.id, um danach in genau diesen Tab zu schreiben
-    /// (Anmeldung im Postfach) – ohne ID bleibt die Seite leer. Die Schicht sucht den neuen Tab und gibt ihn zurück.
+    /// Konkret: Für Erweiterungen ist in WebView2 jeder Tab ein eigenes Fenster. Der »aktive Tab im aktuellen Fenster«
+    /// lässt sich so nicht finden, und chrome.tabs.create/update liefern kein Tab-Objekt zurück. Die Schicht zeigt der
+    /// Erweiterung die Tabs so, wie Chrome es täte. In Popup und Seitenleiste setzt Echo dasselbe Skript direkt ein
+    /// (Views/ExtensionView.xaml.cs).
     /// </para>
     /// Ordner außerhalb von Echos Erweiterungsordner (vom Nutzer selbst geladene) werden nie verändert.
     /// </summary>
@@ -28,61 +29,8 @@ namespace EchoBrowser.Services
         /// </summary>
         internal const string RegisteredMarkerFileName = "echo-service-worker.registered";
 
-        /// <summary>Kompatibilitätsschicht (läuft im Service Worker vor dem Code der Erweiterung).</summary>
-        internal const string CompatScript = @"// Von Echo-Browser eingefügt: WebView2 liefert bei chrome.tabs.create/update kein Tab-Objekt zurück.
-// Diese Schicht sucht den betroffenen Tab und gibt ihn wie Chrome zurück (Callback und Promise).
-(() => {
-  const tabs = self.chrome && chrome.tabs;
-  if (!tabs || tabs.__echoCompat) return;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const allTabs = () => new Promise(r => tabs.query({}, t => r(chrome.runtime.lastError ? [] : (t || []))));
-
-  async function findCreated(before, props) {
-    for (let i = 0; i < 50; i++) {
-      const fresh = (await allTabs()).filter(t => !before.has(t.id));
-      if (fresh.length) {
-        const url = props && props.url;
-        return fresh.find(t => url && (t.pendingUrl === url || t.url === url)) || fresh[fresh.length - 1];
-      }
-      await sleep(100);
-    }
-    return undefined;
-  }
-
-  function wrap(name, resolveMissing) {
-    const original = tabs[name] && tabs[name].bind(tabs);
-    if (!original) return;
-    tabs[name] = function (...args) {
-      const callback = typeof args[args.length - 1] === 'function' ? args.pop() : null;
-      const promise = (async () => {
-        const context = await resolveMissing.prepare(args);
-        const result = await new Promise((resolve, reject) => original(...args, value => {
-          const error = chrome.runtime.lastError;
-          error ? reject(new Error(error.message)) : resolve(value);
-        }));
-        return result && result.id !== undefined ? result : await resolveMissing.find(args, context);
-      })();
-      if (!callback) return promise;
-      promise.then(value => callback(value), () => callback(undefined));
-    };
-  }
-
-  wrap('create', {
-    prepare: async () => new Set((await allTabs()).map(t => t.id)),
-    find: (args, before) => findCreated(before, typeof args[0] === 'object' ? args[0] : {})
-  });
-  wrap('update', {
-    prepare: async () => null,
-    find: async args => {
-      const id = typeof args[0] === 'number' ? args[0] : undefined;
-      if (id !== undefined) return new Promise(r => tabs.get(id, t => r(chrome.runtime.lastError ? undefined : t)));
-      const [active] = await new Promise(r => tabs.query({ active: true, lastFocusedWindow: true }, r));
-      return active;
-    }
-  });
-  tabs.__echoCompat = true;
-})();
-";
+        /// <summary>Kompatibilitätsschicht (InternalPages/extension-compat.js), läuft vor dem Code der Erweiterung.</summary>
+        internal static string CompatScript => PageTemplates.Raw("extension-compat.js");
 
         /// <summary>
         /// Kompatibilitätsschicht in die entpackte Kopie einer Erweiterung einbauen (oder aktualisieren).
@@ -97,18 +45,12 @@ namespace EchoBrowser.Services
 
                 var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
                 var manifest = JsonNode.Parse(File.ReadAllText(manifestPath), documentOptions: options)?.AsObject();
-                if (manifest?["background"] is not JsonObject background ||
-                    background["service_worker"]?.GetValue<string>() is not { Length: > 0 } worker)
-                {
-                    return false;
-                }
+                if (manifest?["background"] is not JsonObject background) return false;
+                if (background["scripts"] is JsonArray scripts) return ApplyToBackgroundPage(extensionFolder, manifestPath, manifest, scripts);
+                if (background["service_worker"]?.GetValue<string>() is not { Length: > 0 } worker) return false;
 
                 bool isModule = background["type"]?.GetValue<string>() == "module";
-                string compatPath = Path.Combine(extensionFolder, CompatFileName);
-                if (!File.Exists(compatPath) || File.ReadAllText(compatPath) != CompatScript)
-                {
-                    File.WriteAllText(compatPath, CompatScript);
-                }
+                WriteCompatScript(extensionFolder);
 
                 string original = worker.TrimStart('/');
                 string? oldWrapper = null;
@@ -147,11 +89,7 @@ namespace EchoBrowser.Services
 
                 background["service_worker"] = directory + WrapperFileName;
                 File.Delete(Path.Combine(extensionFolder, RegisteredMarkerFileName));
-                AtomicFile.WriteAllText(manifestPath, manifest.ToJsonString(new JsonSerializerOptions
-                {
-                    WriteIndented = true,
-                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-                }));
+                AtomicFile.WriteAllText(manifestPath, ManifestText(manifest));
                 // Erst jetzt: Nur der alte Wrapper kennt das Original. Bricht der Umzug vorher ab, klappt er beim nächsten Start
                 if (oldWrapper != null && !oldWrapper.Equals(wrapperPath, StringComparison.OrdinalIgnoreCase)) File.Delete(oldWrapper);
                 return true;
@@ -162,6 +100,31 @@ namespace EchoBrowser.Services
                 return false;
             }
         }
+
+        /// <summary>Skript ablegen; ein neuer Stand muss einmal neu registriert werden (<see cref="RegisteredMarkerFileName"/>).</summary>
+        private static void WriteCompatScript(string extensionFolder)
+        {
+            string path = Path.Combine(extensionFolder, CompatFileName);
+            if (File.Exists(path) && File.ReadAllText(path) == CompatScript) return;
+            File.WriteAllText(path, CompatScript);
+            File.Delete(Path.Combine(extensionFolder, RegisteredMarkerFileName));
+        }
+
+        /// <summary>Manifest V2 mit Hintergrundseite: Das Skript kommt einfach als erstes in die Liste.</summary>
+        private static bool ApplyToBackgroundPage(string extensionFolder, string manifestPath, JsonObject manifest, JsonArray scripts)
+        {
+            WriteCompatScript(extensionFolder);
+            if (scripts.Count > 0 && scripts[0]?.GetValue<string>() == CompatFileName) return true;
+            scripts.Insert(0, CompatFileName);
+            AtomicFile.WriteAllText(manifestPath, ManifestText(manifest));
+            return true;
+        }
+
+        internal static string ManifestText(JsonObject manifest) => manifest.ToJsonString(new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        });
 
         private static string JsString(string text) => JsonSerializer.Serialize(text);
 

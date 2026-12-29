@@ -79,6 +79,7 @@ namespace EchoBrowser
             },
             ["history"] = () => ToggleHistoryPopup(new RoutedEventArgs()),
             ["settings"] = () => OpenSettingsTab(),
+            ["extensions"] = () => OpenExtensionManager(),
             ["clearData"] = () => OpenSettingsSection("section-privacy"),
             ["toggleShield"] = ToggleShieldGlobally,
             ["performance"] = async () => await OpenPerformancePanelAsync(),

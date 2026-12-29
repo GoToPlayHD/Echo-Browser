@@ -13,6 +13,7 @@ namespace EchoBrowser.Services
         public const string Start = "start";
         public const string NewTab = "newtab";
         public const string Settings = "settings";
+        public const string Extensions = "extensions";
         public const string Crashed = "crashed";
 
         /// <summary>echo://favicon/&lt;host&gt; – Website-Symbol aus dem Cache (nur für interne Seiten).</summary>

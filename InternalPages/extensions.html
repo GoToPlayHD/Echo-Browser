@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{t:Ext_Title}} – Echo</title>
+    <!-- Farben des aktuellen Echo-Themes (ThemeManager.GetCssVariables), werden bei Theme-Wechsel live ersetzt -->
+    <style id="echo-theme">##THEME_CSS##</style>
+    <style>
+        ##COMPONENTS_CSS##
+
+        main { width: 100%; max-width: 868px; margin: 0 auto; padding: var(--echo-space-6) var(--echo-space-5) 80px; }
+        h1 { font-size: var(--echo-size-headline); overflow-wrap: anywhere; }
+        h2 { font-size: var(--echo-size-title); }
+        :is(h1, h2):focus-visible { outline: none; } /* bekommt den Fokus nur, damit Screenreader hier weiterlesen */
+
+        .card { margin-top: var(--echo-space-4); padding: var(--echo-space-2) var(--echo-space-5); }
+        .card > * { padding-block: var(--echo-space-3); }
+        .actions { display: flex; flex-wrap: wrap; gap: var(--echo-space-2); }
+        .hint { color: var(--echo-text-secondary); }
+
+        .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--echo-space-3) var(--echo-space-5); }
+        .notice {
+            margin-top: var(--echo-space-4); padding: var(--echo-space-3) var(--echo-space-4);
+            border: 1px solid var(--echo-border); border-left: 3px solid var(--echo-warning); border-radius: var(--echo-radius-md); background: var(--echo-surface);
+        }
+
+        /* ---------- Übersicht ---------- */
+        .list { display: grid; gap: var(--echo-space-3); margin-top: var(--echo-space-4); list-style: none; }
+        .item { display: flex; align-items: center; gap: var(--echo-space-4); padding: var(--echo-space-4) var(--echo-space-5); margin: 0; }
+        .item > :not(.btn) { padding: 0; }
+        .item > .btn { padding-block: 6px; }
+        .item-text { flex: 1; min-width: 0; }
+        .item-name { font-size: var(--echo-size-input); font-weight: 600; overflow-wrap: anywhere; }
+        .item-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--echo-text-secondary); }
+        .icon { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; color: var(--echo-accent-dim); }
+        .icon img { max-width: 100%; max-height: 100%; }
+        .is-off .icon { opacity: 0.45; }
+        .empty { display: flex; flex-direction: column; align-items: center; gap: var(--echo-space-4); padding: var(--echo-space-6) 0; text-align: center; }
+        .empty svg { width: 48px; height: 48px; color: var(--echo-accent-dim); }
+
+        /* ---------- Eine Erweiterung ---------- */
+        .back { margin: 0 0 var(--echo-space-4) -14px; }
+        .title { display: flex; align-items: center; gap: var(--echo-space-4); flex: 1 1 320px; min-width: 0; }
+        .title .icon { width: 56px; height: 56px; }
+        .title-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--echo-space-1) var(--echo-space-3); }
+        .state { display: flex; align-items: center; gap: var(--echo-space-3); font-weight: 600; }
+        #description { margin-top: var(--echo-space-3); color: var(--echo-text-secondary); overflow-wrap: anywhere; }
+        .choices { display: grid; gap: var(--echo-space-2); }
+        .choice-text { min-width: 0; overflow-wrap: anywhere; }
+
+        .sites { display: flex; flex-wrap: wrap; gap: var(--echo-space-2); list-style: none; }
+        .site {
+            display: inline-flex; align-items: center; gap: var(--echo-space-1); max-width: 100%; padding: 2px 2px 2px 12px;
+            border: 1px solid var(--echo-border); border-radius: var(--echo-radius-pill); background: var(--echo-surface-hover);
+        }
+        .site span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .site .icon-btn { width: 28px; height: 28px; border-radius: var(--echo-radius-pill); }
+        #siteForm { display: flex; flex-wrap: wrap; gap: var(--echo-space-2); margin-top: var(--echo-space-3); }
+        #siteForm .field { flex: 1 1 220px; min-width: 0; }
+        #siteForm .field-error { flex-basis: 100%; }
+
+        #permissions { padding-left: var(--echo-space-5); }
+        #permissions li { margin: var(--echo-space-1) 0; overflow-wrap: anywhere; }
+        #extensionId { font-family: Consolas, monospace; user-select: all; overflow-wrap: anywhere; }
+
+        @media (max-width: 599px) { main { padding: var(--echo-space-5) var(--echo-space-4) 64px; } .item { flex-wrap: wrap; } .item-text { flex-basis: calc(100% - 72px); } }
+    </style>
+</head>
+<body>
+    <main>
+        <!-- Übersicht -->
+        <div id="overview">
+            <div class="head">
+                <h1 id="overviewTitle" tabindex="-1">{{t:Ext_Title}}</h1>
+                <div class="actions" data-manage>
+                    <button type="button" class="btn" id="btnInstall">{{t:Ext_InstallFromFile}}</button>
+                    <button type="button" class="btn btn-primary" id="btnStore">{{t:Ext_ChromeStore}}</button>
+                </div>
+            </div>
+            <p class="notice" id="incognitoNotice" hidden>{{t:Ext_ManageInNormalWindow}}</p>
+            <ul class="list" id="list"></ul>
+            <div class="empty" id="empty" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4c-1.1 0-2 .9-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20c0 1.1.9 2 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17c1.1 0 2-.9 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg>
+                <h2>{{t:Ext_Empty}}</h2>
+                <p class="hint">{{t:Ext_EmptyHint}}</p>
+            </div>
+            <div class="card" id="updates">
+                <div class="row">
+                    <div class="row-text">
+                        <h2 class="row-title">{{t:Ext_UpdatesTitle}}</h2>
+                        <span class="row-desc" id="updateStatus" role="status"></span>
+                    </div>
+                    <button type="button" class="btn" id="btnUpdates" data-manage>{{t:Ext_UpdateCheckButton}}</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Eine Erweiterung (echo://extensions/#<ID>) -->
+        <div id="detail" hidden>
+            <button type="button" class="btn btn-quiet back" id="btnBack">
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+                {{t:Ext_AllExtensions}}
+            </button>
+            <div class="head">
+                <div class="title">
+                    <span class="icon" id="icon"></span>
+                    <div class="title-line">
+                        <h1 id="name" tabindex="-1"></h1>
+                        <span class="badge" id="version"></span>
+                    </div>
+                </div>
+                <label class="state"><span id="stateText"></span>
+                    <span class="switch"><input type="checkbox" role="switch" id="chkEnabled" data-key="enabled"><span></span></span></label>
+            </div>
+            <p id="description"></p>
+            <p class="notice" id="detailNotice" hidden>{{t:Ext_ManageInNormalWindow}}</p>
+
+            <section class="card" id="accessCard" aria-labelledby="accessTitle">
+                <div>
+                    <h2 id="accessTitle">{{t:Ext_AccessTitle}}</h2>
+                    <p class="hint" id="accessHint"></p>
+                </div>
+                <div class="choices" id="accessChoices" role="radiogroup" aria-labelledby="accessTitle"></div>
+                <div id="siteEditor">
+                    <ul class="sites" id="sites" aria-label="{{t:Ext_AccessSites}}"></ul>
+                    <form id="siteForm" novalidate>
+                        <input type="text" id="siteInput" class="field" inputmode="url" placeholder="example.org" aria-label="{{t:Ext_AccessAddSite}}" autocomplete="off" spellcheck="false" aria-describedby="siteError">
+                        <button type="submit" class="btn">{{t:Ext_AccessAddSite}}</button>
+                        <p id="siteError" class="field-error" role="alert"></p>
+                    </form>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="behaviourTitle">
+                <h2 id="behaviourTitle">{{t:Ext_Behaviour}}</h2>
+                <div class="row">
+                    <div class="row-text"><label class="row-title" for="chkPinned">{{t:Ext_ShowInToolbar}}</label></div>
+                    <span class="switch"><input type="checkbox" role="switch" id="chkPinned" data-key="pinned"><span></span></span>
+                </div>
+                <div class="row" id="dockRow">
+                    <div class="row-text">
+                        <label class="row-title" for="chkDocked">{{t:Ext_OpenDocked}}</label>
+                        <span class="row-desc" id="chkDocked-desc">{{t:Ext_OpenDockedDesc}}</span>
+                    </div>
+                    <span class="switch"><input type="checkbox" role="switch" id="chkDocked" data-key="docked" aria-describedby="chkDocked-desc"><span></span></span>
+                </div>
+                <div class="row">
+                    <div class="row-text">
+                        <label class="row-title" for="chkIncognito">{{t:Ext_AllowIncognito}}</label>
+                        <span class="row-desc" id="chkIncognito-desc"></span>
+                    </div>
+                    <button type="button" class="btn" id="btnIncognitoSettings">{{t:Ext_OpenIncognitoSetting}}</button>
+                    <span class="switch"><input type="checkbox" role="switch" id="chkIncognito" data-key="incognito" aria-describedby="chkIncognito-desc"><span></span></span>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="permissionsTitle">
+                <h2 id="permissionsTitle">{{t:Ext_Permissions}}</h2>
+                <ul id="permissions"></ul>
+                <p class="hint" id="noPermissions">{{t:Ext_Perm_None}}</p>
+            </section>
+
+            <section class="card" aria-labelledby="manageTitle">
+                <h2 id="manageTitle">{{t:Ext_Manage}}</h2>
+                <div class="actions">
+                    <button type="button" class="btn" data-action="options">{{t:Ext_OpenOptions}}</button>
+                    <button type="button" class="btn" data-action="reload" data-manage>{{t:Ext_Reload}}</button>
+                    <button type="button" class="btn" data-action="store">{{t:Ext_ViewInStore}}</button>
+                    <button type="button" class="btn" data-action="remove" data-manage>{{t:Ext_Remove}}</button>
+                </div>
+                <p class="hint">{{t:Ext_IdName}} <span id="extensionId"></span></p>
+            </section>
+        </div>
+    </main>
+
+    <div id="toast" class="toast" role="status"></div>
+
+    <template id="itemTemplate">
+        <li class="card item">
+            <span class="icon"></span>
+            <div class="item-text"><p class="item-name"></p><p class="item-desc"></p></div>
+            <a class="btn">{{t:Ext_Details}}</a>
+            <span class="switch"><input type="checkbox" role="switch"><span></span></span>
+        </li>
+    </template>
+    <template id="choiceTemplate">
+        <label class="choice"><input type="radio" class="sr-only" name="access"><span class="choice-mark"></span>
+            <span class="choice-text"><span class="row-title"></span><span class="row-desc"></span></span></label>
+    </template>
+
+    <script nonce="##CSP_NONCE##">
+        const byId = id => document.getElementById(id);
+        const fmt = (text, ...values) => text.replace(/\{(\d)\}/g, (_, i) => values[i]);
+        let state = ##EXTENSIONS_JSON##;
+
+        const send = message => {
+            message.__echoToken = '##ECHO_BRIDGE_TOKEN##';
+            window.chrome.webview.postMessage(message);
+        };
+        const shown = () => state.items.find(x => x.id === decodeURIComponent(location.hash.slice(1)));
+
+        let toastTimer = 0;
+        function showToast(message) {
+            byId('toast').textContent = message;
+            byId('toast').classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => byId('toast').classList.remove('show'), 3000);
+        }
+
+        function fillIcon(target, item) {
+            if (item.icon) {
+                const image = new Image();
+                image.alt = '';
+                image.src = item.icon;
+                target.replaceChildren(image);
+            } else {
+                target.replaceChildren(document.querySelector('#empty svg').cloneNode(true));
+            }
+        }
+
+        /* ---------- Übersicht ---------- */
+        function renderOverview() {
+            // Vorhandene Zeilen behalten, sonst verlöre der gerade betätigte Schalter den Fokus
+            const old = new Map(Array.from(byId('list').children, row => [row.dataset.id, row]));
+            byId('list').replaceChildren(...state.items.map(item => {
+                const row = old.get(item.id) ?? byId('itemTemplate').content.firstElementChild.cloneNode(true);
+                if (!row.dataset.id) {
+                    row.dataset.id = item.id;
+                    fillIcon(row.querySelector('.icon'), item);
+                    row.querySelector('a').href = '#' + encodeURIComponent(item.id);
+                    row.querySelector('input').addEventListener('change', e => send({ type: 'extensionSet', id: item.id, key: 'enabled', value: e.target.checked }));
+                }
+                row.classList.toggle('is-off', !item.enabled);
+                row.querySelector('.item-name').textContent = item.name;
+                row.querySelector('.item-desc').textContent = item.description;
+                row.querySelector('a').setAttribute('aria-label', {{js:Ext_DetailsNamed}}.replace('{0}', () => item.name));
+                const toggle = row.querySelector('input');
+                toggle.setAttribute('aria-label', item.name);
+                toggle.checked = item.enabled;
+                toggle.disabled = state.readOnly;
+                return row;
+            }));
+            byId('empty').hidden = state.items.length > 0;
+            byId('updates').hidden = state.items.length === 0;
+            byId('updateStatus').textContent = state.updateStatus;
+            byId('incognitoNotice').hidden = !state.readOnly;
+        }
+
+        /* ---------- Eine Erweiterung ---------- */
+        // Was zur Wahl steht, hängt davon ab, was die Erweiterung von sich aus verlangt
+        function accessChoices(item) {
+            const requested = {
+                all: [{{js:Ext_AccessAll}}, {{js:Ext_AccessAllDesc}}],
+                sites: [{{js:Ext_AccessRequested}}, item.requestedSites.slice(0, 8).join(', ') + (item.requestedSites.length > 8 ? ' …' : '')],
+                click: [{{js:Ext_AccessAsk}}, {{js:Ext_AccessAskDesc}}]
+            }[item.requested];
+            const choices = [['requested', ...requested], ['sites', {{js:Ext_AccessChosen}}, {{js:Ext_AccessChosenDesc}}]];
+            if (item.requested !== 'click') choices.push(['click', {{js:Ext_AccessAsk}}, {{js:Ext_AccessAskDesc}}]);
+            if (item.requested !== 'all') choices.push(['all', {{js:Ext_AccessAll}}, {{js:Ext_AccessAllDesc}}]);
+            return choices;
+        }
+
+        let choicesFor = null;
+        function renderAccess(item) {
+            const hasAccess = item.requested !== 'none';
+            byId('accessHint').textContent = !hasAccess ? {{js:Ext_AccessNone}} : !item.canChange ? {{js:Ext_AccessFixed}} : {{js:Ext_AccessHint}};
+            byId('accessChoices').hidden = !hasAccess;
+            byId('siteEditor').hidden = !hasAccess || item.access.Mode !== 'sites';
+            if (!hasAccess) return;
+
+            if (choicesFor !== item.id) {
+                choicesFor = item.id;
+                byId('accessChoices').replaceChildren(...accessChoices(item).map(([mode, title, description]) => {
+                    const choice = byId('choiceTemplate').content.firstElementChild.cloneNode(true);
+                    choice.querySelector('.row-title').textContent = title;
+                    choice.querySelector('.row-desc').textContent = description;
+                    const radio = choice.querySelector('input');
+                    radio.value = mode;
+                    radio.addEventListener('change', () => {
+                        const current = shown();
+                        // Eigene Auswahl beginnt mit dem, was die Erweiterung verlangt
+                        const sites = current.access.Sites.length > 0 || mode !== 'sites' ? current.access.Sites : current.requestedSites.map(s => s.replace(/^\*\./, ''));
+                        saveAccess(mode, sites);
+                    });
+                    return choice;
+                }));
+            }
+            byId('accessChoices').querySelectorAll('input').forEach(radio => {
+                radio.checked = radio.value === item.access.Mode;
+                radio.disabled = state.readOnly || !item.canChange;
+            });
+
+            byId('sites').replaceChildren(...item.access.Sites.map(site => {
+                const chip = document.createElement('li');
+                chip.className = 'site';
+                const label = document.createElement('span');
+                label.textContent = label.title = site;
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'icon-btn';
+                remove.title = {{js:Ext_AccessRemoveSite}}.replace('{0}', () => site);
+                remove.setAttribute('aria-label', remove.title);
+                remove.disabled = state.readOnly;
+                remove.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
+                remove.addEventListener('click', () => {
+                    saveAccess('sites', shown().access.Sites.filter(s => s !== site));
+                    byId('siteInput').focus();
+                });
+                chip.append(label, remove);
+                return chip;
+            }));
+        }
+
+        function saveAccess(mode, sites) {
+            const item = shown();
+            item.access = { Mode: mode, Sites: sites };
+            renderAccess(item);
+            send({ type: 'extensionAccess', id: item.id, mode: mode, sites: sites });
+            showToast({{js:Settings_Saved}});
+        }
+
+        function siteError(text) {
+            byId('siteError').textContent = text;
+            byId('siteInput').setAttribute('aria-invalid', text.length > 0);
+        }
+
+        byId('siteInput').addEventListener('input', () => siteError(''));
+        byId('siteForm').addEventListener('submit', e => {
+            e.preventDefault();
+            const input = byId('siteInput').value.trim().replace(/^\*\./, '');
+            const address = /^https?:\/\//i.test(input) ? input : 'https://' + input;
+            const host = input && URL.canParse(address) ? new URL(address).hostname.replace(/^www\.(?=.*\.)/, '') : '';
+            if (!host || host.includes('*')) {
+                siteError({{js:Ext_AccessInvalidSite}});
+                byId('siteInput').focus();
+                return;
+            }
+            const sites = shown().access.Sites;
+            byId('siteInput').value = '';
+            if (!sites.includes(host)) saveAccess('sites', [...sites, host]);
+        });
+
+        function renderDetail(item) {
+            fillIcon(byId('icon'), item);
+            byId('name').textContent = item.name;
+            byId('version').textContent = item.version;
+            byId('version').hidden = !item.version;
+            byId('description').textContent = item.description;
+            byId('description').hidden = !item.description;
+            byId('detailNotice').hidden = !state.readOnly;
+            byId('stateText').textContent = item.enabled ? {{js:Ext_On}} : {{js:Ext_Off}};
+
+            renderAccess(item);
+            const values = { enabled: item.enabled, pinned: item.pinned, docked: item.docked, incognito: item.incognito && state.incognitoAllowed };
+            document.querySelectorAll('#detail [data-key]').forEach(el => { el.checked = values[el.dataset.key]; el.disabled = state.readOnly; });
+            byId('dockRow').hidden = !item.hasPopup;
+            byId('chkIncognito').disabled = state.readOnly || !state.incognitoAllowed;
+            byId('chkIncognito-desc').textContent = state.incognitoAllowed ? {{js:Ext_AllowIncognitoDesc}} : {{js:Ext_IncognitoOff}};
+            byId('btnIncognitoSettings').hidden = state.incognitoAllowed;
+
+            byId('permissions').replaceChildren(...item.permissions.map(text => {
+                const line = document.createElement('li');
+                line.textContent = text;
+                return line;
+            }));
+            byId('permissions').hidden = item.permissions.length === 0;
+            byId('noPermissions').hidden = item.permissions.length > 0;
+
+            document.querySelector('[data-action="options"]').hidden = !item.hasOptions;
+            document.querySelector('[data-action="options"]').disabled = !item.enabled;
+            document.querySelector('[data-action="store"]').hidden = !item.inStore;
+            byId('extensionId').textContent = item.id;
+        }
+
+        document.querySelectorAll('#detail [data-key]').forEach(el => el.addEventListener('change', () => {
+            send({ type: 'extensionSet', id: shown().id, key: el.dataset.key, value: el.checked });
+        }));
+        document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => {
+            send({ type: 'extensionAction', id: shown().id, action: button.dataset.action });
+            if (button.dataset.action === 'reload') showToast({{js:Ext_Reloaded}});
+        }));
+        byId('btnInstall').addEventListener('click', () => send({ type: 'extensionAction', action: 'install' }));
+        byId('btnStore').addEventListener('click', () => send({ type: 'extensionAction', action: 'openStore' }));
+        byId('btnUpdates').addEventListener('click', () => send({ type: 'extensionAction', action: 'checkUpdates' }));
+        byId('btnIncognitoSettings').addEventListener('click', () => send({ type: 'extensionAction', action: 'incognitoSettings' }));
+        byId('btnBack').addEventListener('click', () => { location.hash = ''; });
+
+        /* ---------- Ansicht wechseln ---------- */
+        function render() {
+            const item = shown();
+            byId('overview').hidden = Boolean(item);
+            byId('detail').hidden = !item;
+            document.querySelectorAll('[data-manage]').forEach(el => { el.hidden = state.readOnly; });
+            document.title = (item ? item.name : {{js:Ext_Title}}) + ' – Echo';
+            if (item) renderDetail(item); else renderOverview();
+        }
+
+        let lastShown = null;
+        addEventListener('hashchange', () => {
+            const previous = lastShown;
+            lastShown = shown()?.id;
+            render();
+            scrollTo(0, 0);
+            // Zurück in der Liste: dort weiter, wo man war
+            const row = lastShown ? null : Array.from(byId('list').children).find(r => r.dataset.id === previous);
+            (row?.querySelector('a') ?? byId(lastShown ? 'name' : 'overviewTitle')).focus();
+        });
+
+        // Von hier, aus einem anderen Fenster oder dem Flyout geändert (MainWindow.ExtensionManager.cs)
+        window.onExtensionsChanged = next => {
+            state = next;
+            if (lastShown && !shown()) location.hash = ''; // gerade entfernt
+            else render();
+        };
+
+        lastShown = shown()?.id;
+        render();
+    </script>
+</body>
+</html>

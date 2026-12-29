@@ -9,6 +9,9 @@ using EchoBrowser.Services;
 
 namespace EchoBrowser.Views
 {
+    /// <summary>Antwort auf die Frage, welche Websites eine Erweiterung lesen darf.</summary>
+    public enum SiteAccessAnswer { Closed, NotNow, ThisSite, AllSites }
+
     /// <summary>
     /// Alle Fragen und Meldungen von Echo. Esc bricht ab (bzw. schließt eine Meldung), Enter löst den vorgewählten Knopf
     /// aus – bei unwiderruflichen Aktionen und neuen Berechtigungen ist das »Abbrechen«.
@@ -68,7 +71,21 @@ namespace EchoBrowser.Views
 
         private void BtnPrimary_Click(object sender, RoutedEventArgs e) => DialogResult = true;
 
-        private void BtnClose_Click(object sender, RoutedEventArgs e) => DialogResult = false;
+        private bool _isAlternativeChosen;
+
+        private void BtnAlternative_Click(object sender, RoutedEventArgs e)
+        {
+            _isAlternativeChosen = true;
+            DialogResult = true;
+        }
+
+        private bool _isClosedByCross;
+
+        private void BtnClose_Click(object sender, RoutedEventArgs e)
+        {
+            _isClosedByCross = true;
+            DialogResult = false;
+        }
 
         /// <summary>Strg+C kopiert den ganzen Text wie bei Windows-Meldungen, z.B. um einen Fehler weiterzugeben.</summary>
         private void Copy_Executed(object sender, ExecutedRoutedEventArgs e)
@@ -158,6 +175,22 @@ namespace EchoBrowser.Views
             dlg.SetIcon("IconCheck", "StatusSuccessBrush");
             if (!string.IsNullOrWhiteSpace(extensionId)) dlg.ShowDetails(null, Tr.Format("Ext_IdLabel", extensionId));
             dlg.ShowDialog();
+        }
+
+        /// <summary>
+        /// Darf die Erweiterung die geöffnete Seite lesen? Vorgewählt ist die kleinste Freigabe, die für den Klick genügt.
+        /// </summary>
+        public static SiteAccessAnswer ShowSiteAccessPrompt(Window? owner, string extensionName, string site)
+        {
+            var dlg = new ThemedDialogWindow(owner,
+                Tr.Format("Ext_AccessHeadline", ExtensionPermissions.Clean(extensionName), ExtensionPermissions.Clean(site, keepEnd: true)),
+                Tr.Get("Ext_AccessMessage"), Tr.Get("Ext_AccessThisSite"), Tr.Get("Ext_AccessNotNow"));
+            dlg.SetIcon("IconExtension", "AccentSilverBrush");
+            dlg.btnAlternative.Content = Tr.Get("Ext_AccessAllSites");
+            dlg.btnAlternative.Visibility = Visibility.Visible;
+
+            if (dlg.ShowDialog() == true) return dlg._isAlternativeChosen ? SiteAccessAnswer.AllSites : SiteAccessAnswer.ThisSite;
+            return dlg._isClosedByCross ? SiteAccessAnswer.Closed : SiteAccessAnswer.NotNow;
         }
 
         public static bool ShowExtensionRemovePrompt(Window? owner, string extensionName)

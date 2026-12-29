@@ -113,6 +113,14 @@
                         Margin="0,8,8,0"
                         TabIndex="2"
                         Click="BtnPrimary_Click"/>
+                <Button x:Name="btnAlternative"
+                        Style="{DynamicResource FlyoutActionButtonStyle}"
+                        FlowDirection="LeftToRight"
+                        MinWidth="96"
+                        Margin="0,8,8,0"
+                        TabIndex="1"
+                        Visibility="Collapsed"
+                        Click="BtnAlternative_Click"/>
                 <Button x:Name="btnSecondary"
                         Style="{DynamicResource FlyoutActionButtonStyle}"
                         FlowDirection="LeftToRight"

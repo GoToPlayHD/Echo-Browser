@@ -31,8 +31,8 @@
 
             <DockPanel Margin="16,12">
                 <Button DockPanel.Dock="Right" Style="{DynamicResource FlyoutSmallButtonStyle}"
-                        Content="{loc:Loc Ext_InstallCrx}" ToolTip="{loc:Loc Ext_InstallCrxTooltip}"
-                        Click="BtnInstallExtensionFromFile_Click"/>
+                        Content="{loc:Loc Ext_ManageAll}" ToolTip="{loc:Loc Ext_ManageAllTooltip}"
+                        Click="BtnManageExtensions_Click"/>
                 <TextBlock Text="{loc:Loc Ext_Title}" Style="{DynamicResource PanelTitleStyle}"/>
             </DockPanel>
 
@@ -63,8 +63,8 @@
                                         <WrapPanel Margin="-8,4,0,0">
                                             <Button Style="{StaticResource RowActionStyle}" Content="{loc:Loc Ext_OpenPopup}" ToolTip="{loc:Loc Ext_OpenPopupTooltip}"
                                                     IsEnabled="{Binding IsEnabled}" Click="BtnOpenExtensionPopup_Click" c:Look.InitialFocus="True"/>
-                                            <Button Style="{StaticResource RowActionStyle}" Content="{loc:Loc Ext_Options}" ToolTip="{loc:Loc Ext_OpenOptionsTooltip}"
-                                                    IsEnabled="{Binding IsEnabled}" Click="BtnOpenExtensionSettings_Click"/>
+                                            <Button Style="{StaticResource RowActionStyle}" Content="{loc:Loc Ext_Settings}" ToolTip="{loc:Loc Ext_SettingsTooltip}"
+                                                    Click="BtnOpenExtensionSettings_Click"/>
                                             <Button x:Name="btnPin" Style="{StaticResource RowActionStyle}" Content="{loc:Loc Ext_Pin}" ToolTip="{loc:Loc Ext_PinTooltip}"
                                                     Click="BtnTogglePinExtension_Click"/>
                                             <Button Style="{StaticResource RowActionStyle}" Content="{loc:Loc Ext_Remove}" ToolTip="{loc:Loc Ext_RemoveTitle}"

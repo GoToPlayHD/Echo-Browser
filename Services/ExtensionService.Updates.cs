@@ -466,16 +466,24 @@ namespace EchoBrowser.Services
         private static string UserAgent(string browserVersion) =>
             $"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{browserVersion} Safari/537.36";
 
-        private static JsonDocument? ParseManifest(string folder)
+        private static JsonDocument? ParseManifest(string folder) => ParseManifestFile(Path.Combine(folder, "manifest.json"));
+
+        private static JsonDocument? ParseOriginalManifest(string folder)
+        {
+            string original = Path.Combine(folder, ExtensionAccess.OriginalFileName);
+            return ParseManifestFile(File.Exists(original) ? original : Path.Combine(folder, "manifest.json"));
+        }
+
+        private static JsonDocument? ParseManifestFile(string path)
         {
             try
             {
                 var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-                return JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "manifest.json")), options);
+                return JsonDocument.Parse(File.ReadAllText(path), options);
             }
             catch (Exception ex)
             {
-                Log.Warn($"manifest.json in '{folder}' nicht lesbar", ex);
+                Log.Warn($"Manifest '{path}' nicht lesbar", ex);
                 return null;
             }
         }
@@ -488,9 +496,10 @@ namespace EchoBrowser.Services
                 : null;
         }
 
+        /// <summary>Was die Erweiterung verlangt – unabhängig davon, was der Nutzer an ihrem Zugriff geändert hat.</summary>
         private static ExtensionPermissionSummary? ReadPermissions(string folder)
         {
-            using var manifest = ParseManifest(folder);
+            using var manifest = ParseOriginalManifest(folder);
             return manifest == null ? null : ExtensionPermissions.Describe(manifest.RootElement);
         }
 
