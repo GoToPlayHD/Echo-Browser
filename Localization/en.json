@@ -809,5 +809,9 @@
   "Ext_ViewInStore": "View in the Chrome Web Store",
   "Ext_IdName": "Extension ID:",
   "Cmd_Extensions": "Manage extensions",
-  "Settings_ExtensionsDesc": "Site access, permissions and behaviour of each extension."
+  "Settings_ExtensionsDesc": "Site access, permissions and behaviour of each extension.",
+  "Ext_AccessOptional": "Only when it asks itself",
+  "Ext_AccessOptionalDesc": "The extension asks you for access when it needs it.",
+  "Ext_AccessAllowed": "Already allowed:",
+  "Ext_AccessScreenshots": "If the extension takes screenshots in the background, it needs “All sites”."
 }

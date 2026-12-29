@@ -136,6 +136,7 @@ namespace EchoBrowser
             bool visible = AppSettingsService.Instance.Settings.IsSidebarVisible;
             borderSidebar.Visibility = visible && !_isFullscreen ? Visibility.Visible : Visibility.Collapsed;
             menuChkSidebar.IsChecked = visible;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, ApplyExtensionPanelWidth);
         }
 
         internal static CoreWebView2TrackingPreventionLevel ToTrackingPreventionLevel(string? level) =>

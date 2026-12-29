@@ -134,6 +134,94 @@ public sealed class ExtensionAccessTests : IDisposable
         Assert.False(ExtensionAccess.NeedsConsent(_dir, "https://example.org/"));
     }
 
+    /// <summary>»Nur diese Website« kommt dazu. Es nimmt nichts weg und macht aus www.google.com nicht ganz google.com.</summary>
+    [Fact]
+    public void SingleSites_AreAddedWithoutTouchingTheRest()
+    {
+        Write("""
+            { "manifest_version": 3, "permissions": [ "activeTab" ], "host_permissions": [ "https://www.google.com/a/*" ], "optional_host_permissions": [ "*://*/*" ],
+              "content_scripts": [ { "matches": [ "<all_urls>" ], "js": [ "a.js" ] } ] }
+            """);
+        Assert.True(ExtensionAccess.Apply(_dir, Access(ExtensionSiteAccess.Requested, "example.org")));
+        Assert.Equal(new[] { "https://www.google.com/a/*", "*://*.example.org/*" }, List("host_permissions"));
+        Assert.Equal(new[] { "*://*/*" }, List("optional_host_permissions"));
+        Assert.Equal("<all_urls>", Manifest.GetProperty("content_scripts")[0].GetProperty("matches")[0].GetString());
+    }
+
+    [Fact]
+    public void OnClick_AllowsTheSitesApprovedSince()
+    {
+        Write(EverySite);
+        ExtensionAccess.Apply(_dir, Access(ExtensionSiteAccess.OnClick, "example.org"));
+        Assert.Equal(new[] { "*://*.example.org/*" }, List("host_permissions"));
+        Assert.True(ExtensionAccess.NeedsConsent(_dir, "https://other.org/"));
+        Assert.False(ExtensionAccess.NeedsConsent(_dir, "https://example.org/"));
+    }
+
+    [Fact]
+    public void Consent_IsAskedForRestrictedContentScripts()
+    {
+        Write("""{ "manifest_version": 3, "content_scripts": [ { "matches": [ "<all_urls>" ], "js": [ "a.js" ] } ] }""");
+        Assert.False(ExtensionAccess.NeedsConsent(_dir, "https://example.org/")); // läuft ja überall
+        ExtensionAccess.Apply(_dir, Access(ExtensionSiteAccess.OnClick));
+        Assert.True(ExtensionAccess.NeedsConsent(_dir, "https://example.org/"));
+        ExtensionAccess.Apply(_dir, Access(ExtensionSiteAccess.OnClick, "example.org"));
+        Assert.False(ExtensionAccess.NeedsConsent(_dir, "https://example.org/"));
+    }
+
+    [Fact]
+    public void OptionalSites_AreRestrictedToo()
+    {
+        Write("""{ "manifest_version": 2, "permissions": [ "storage" ], "optional_permissions": [ "history", "*://*/*" ] }""");
+        Assert.Equal("optional", ExtensionAccess.RequestedKind(Manifest));
+        ExtensionAccess.Apply(_dir, Access(ExtensionSiteAccess.OnClick));
+        Assert.Equal(new[] { "history" }, List("optional_permissions"));
+        Assert.True(ExtensionAccess.NeedsConsent(_dir, "https://example.org/"));
+    }
+
+    /// <summary>Chromium nimmt bei doppelten Schlüsseln den letzten. Echo ließ sich davon beim Start aufhalten.</summary>
+    [Fact]
+    public void DuplicateKeys_AreReadLikeChromium()
+    {
+        Write("""{ "manifest_version": 3, "permissions": [ "tabs" ], "permissions": [ "activeTab" ], /* Kommentar */ }""");
+        Assert.True(ExtensionAccess.NeedsConsent(_dir, "https://example.org/"));
+        Assert.True(ExtensionAccess.Apply(_dir, Access(ExtensionSiteAccess.All)));
+        Assert.Equal(new[] { "activeTab" }, List("permissions"));
+    }
+
+    /// <summary>Ein Fehlschlag muss auffallen – sonst zeigte die Einstellung eine Sperre an, die es nicht gibt.</summary>
+    [Fact]
+    public void LockedManifest_IsReported()
+    {
+        Write(EverySite);
+        using var locked = new FileStream(Path.Combine(_dir, "manifest.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        Assert.ThrowsAny<Exception>(() => ExtensionAccess.Apply(_dir, Access(ExtensionSiteAccess.OnClick)));
+    }
+
+    [Fact]
+    public void Capture_NeedsActiveTabAndThisSite()
+    {
+        Write(ActiveTabOnly);
+        Assert.False(ExtensionAccess.MayCapture(_dir, "https://example.org/"));
+        ExtensionAccess.Apply(_dir, Access(ExtensionSiteAccess.Requested, "example.org"));
+        Assert.True(ExtensionAccess.MayCapture(_dir, "https://example.org/"));
+        Assert.False(ExtensionAccess.MayCapture(_dir, "https://other.org/"));
+        Assert.False(ExtensionAccess.MayCapture(_dir, "echo://settings"));
+
+        Write("""{ "manifest_version": 3, "host_permissions": [ "https://example.org/*" ] }"""); // verlangt activeTab nicht
+        Assert.False(ExtensionAccess.MayCapture(_dir, "https://example.org/"));
+    }
+
+    [Fact]
+    public void IPv6_IsRecognisedAgain()
+    {
+        Write(ActiveTabOnly);
+        string site = ExtensionAccess.NormalizeSite("http://[::1]:3000/x")!;
+        ExtensionAccess.Apply(_dir, Access(ExtensionSiteAccess.Requested, site));
+        Assert.Equal(new[] { "*://[::1]/*" }, List("host_permissions"));
+        Assert.False(ExtensionAccess.NeedsConsent(_dir, "http://[::1]:3000/x"));
+    }
+
     [Theory]
     [InlineData("example.org", "example.org")]
     [InlineData(" https://www.Example.org/path?q=1 ", "example.org")]

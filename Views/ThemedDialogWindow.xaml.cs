@@ -79,13 +79,12 @@ namespace EchoBrowser.Views
             DialogResult = true;
         }
 
-        private bool _isClosedByCross;
+        private bool _isSecondaryChosen;
 
-        private void BtnClose_Click(object sender, RoutedEventArgs e)
-        {
-            _isClosedByCross = true;
-            DialogResult = false;
-        }
+        // Auch Esc kommt hier an (IsCancel); das Kreuz und Alt+F4 dagegen sind keine Antwort
+        private void BtnSecondary_Click(object sender, RoutedEventArgs e) => _isSecondaryChosen = true;
+
+        private void BtnClose_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 
         /// <summary>Strg+C kopiert den ganzen Text wie bei Windows-Meldungen, z.B. um einen Fehler weiterzugeben.</summary>
         private void Copy_Executed(object sender, ExecutedRoutedEventArgs e)
@@ -190,7 +189,7 @@ namespace EchoBrowser.Views
             dlg.btnAlternative.Visibility = Visibility.Visible;
 
             if (dlg.ShowDialog() == true) return dlg._isAlternativeChosen ? SiteAccessAnswer.AllSites : SiteAccessAnswer.ThisSite;
-            return dlg._isClosedByCross ? SiteAccessAnswer.Closed : SiteAccessAnswer.NotNow;
+            return dlg._isSecondaryChosen ? SiteAccessAnswer.NotNow : SiteAccessAnswer.Closed;
         }
 
         public static bool ShowExtensionRemovePrompt(Window? owner, string extensionName)

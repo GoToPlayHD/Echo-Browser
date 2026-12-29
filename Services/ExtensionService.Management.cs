@@ -20,7 +20,8 @@ namespace EchoBrowser.Services
         IReadOnlyList<string> SiteList,
         IReadOnlyList<string> Permissions,
         string? StoreId,
-        bool CanChangeAccess);
+        bool CanChangeAccess,
+        bool WantsActiveTab);
 
     /// <summary>
     /// Einstellungen je Erweiterung: Zugriff auf Websites, Inkognito, Neuladen. Alles gilt für Echos eigene Kopie der
@@ -38,17 +39,59 @@ namespace EchoBrowser.Services
                 ? ExtensionAccess.Normalize(access.Mode, access.Sites)
                 : new ExtensionSiteAccess();
 
-        private static bool TryApplySiteAccess(string folder, string? extensionId = null)
+        /// <summary>Beim Start: Was auch immer mit einer einzelnen Erweiterung nicht stimmt, darf Echo nicht aufhalten.</summary>
+        private void TryApplySiteAccess(string folder)
         {
             try
             {
-                extensionId ??= Instance.IdOfFolder(folder);
-                return ExtensionAccess.Apply(folder, extensionId == null ? null : SiteAccessOf(extensionId));
+                if (IdOfFolder(folder) is not { } id) return;
+                RestoreForgottenChoice(folder, id);
+                var access = SiteAccessOf(id);
+                ExtensionAccess.Apply(folder, access);
+                // Nach einem Update der Erweiterung ist der Ordner neu
+                if (File.Exists(Path.Combine(folder, ExtensionAccess.OriginalFileName))) WriteChoice(folder, access);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex)
             {
                 Log.Warn($"Zugriff der Erweiterung konnte nicht geändert werden: {Path.GetFileName(folder)}", ex);
-                return false;
+            }
+        }
+
+        private const string ChoiceFileName = "echo-access.json";
+
+        private static void WriteChoice(string folder, ExtensionSiteAccess access)
+        {
+            string path = Path.Combine(folder, ChoiceFileName), json = JsonSerializer.Serialize(access);
+            if (!File.Exists(path) || File.ReadAllText(path) != json) AtomicFile.WriteAllText(path, json);
+        }
+
+        /// <summary>
+        /// Eine ältere Version von Echo kennt die Einstellung nicht und wirft sie beim Speichern weg. Dann gilt, was neben dem
+        /// Manifest steht – sonst bekäme die Erweiterung unbemerkt wieder vollen Zugriff.
+        /// </summary>
+        private static void RestoreForgottenChoice(string folder, string extensionId)
+        {
+            string path = Path.Combine(folder, ChoiceFileName);
+            var saved = AppSettingsService.Instance.Settings.ExtensionSiteAccess;
+            if (saved.ContainsKey(extensionId) || !File.Exists(path) || !File.Exists(Path.Combine(folder, ExtensionAccess.OriginalFileName))) return;
+            if (JsonSerializer.Deserialize<ExtensionSiteAccess>(File.ReadAllText(path)) is not { } choice) return;
+            saved[extensionId] = ExtensionAccess.Normalize(choice.Mode, choice.Sites);
+            AppSettingsService.Instance.Save();
+        }
+
+        /// <summary>Virenscanner halten Dateien oft nur für einen Augenblick fest – dann noch einmal versuchen.</summary>
+        private static async Task<bool> ApplySiteAccessAsync(string folder, ExtensionSiteAccess access)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return ExtensionAccess.Apply(folder, access);
+                }
+                catch (IOException) when (attempt < 4)
+                {
+                    await Task.Delay(150 * attempt);
+                }
             }
         }
 
@@ -69,27 +112,34 @@ namespace EchoBrowser.Services
             string? folder = FindExtensionFolder(extensionId);
             if (folder == null || !IsEchoCopy(folder)) return;
 
-            var saved = AppSettingsService.Instance.Settings.ExtensionSiteAccess;
             var wanted = ExtensionAccess.Normalize(access.Mode, access.Sites);
-            if (wanted.Mode == ExtensionSiteAccess.Requested) saved.Remove(extensionId);
+            bool isDefault = wanted.Mode == ExtensionSiteAccess.Requested && wanted.Sites.Count == 0;
+
+            // Erst anwenden, dann speichern: Klappt es nicht, soll die Einstellung nichts anderes behaupten
+            bool changed = await ApplySiteAccessAsync(folder, wanted);
+            var saved = AppSettingsService.Instance.Settings.ExtensionSiteAccess;
+            if (isDefault) saved.Remove(extensionId);
             else saved[extensionId] = wanted;
             AppSettingsService.Instance.Save();
+            if (isDefault) File.Delete(Path.Combine(folder, ChoiceFileName));
+            else WriteChoice(folder, wanted);
 
-            if (TryApplySiteAccess(folder, extensionId)) await ReloadAsync(profiles, extensionId);
+            if (changed) await ReloadAsync(profiles, extensionId);
         }
+
+        /// <summary>Darf die Erweiterung ein Bild dieser Seite bekommen? (<see cref="ExtensionAccess.MayCapture"/>)</summary>
+        public bool MayCapture(string extensionId, string? pageUrl) =>
+            FindExtensionFolder(extensionId) is { } folder && ExtensionAccess.MayCapture(folder, pageUrl);
 
         /// <summary>Möchte die Erweiterung diese Seite lesen, darf es aber noch nicht? (siehe <see cref="ExtensionAccess"/>)</summary>
         public bool NeedsSiteConsent(string extensionId, string? pageUrl) =>
             FindExtensionFolder(extensionId) is { } folder && IsEchoCopy(folder) && ExtensionAccess.NeedsConsent(folder, pageUrl);
 
-        /// <summary>Bisheriger Zugriff und zusätzlich diese Website – was die Erweiterung schon darf, bleibt erhalten.</summary>
-        public ExtensionSiteAccess WithSite(string extensionId, string site)
+        /// <summary>Bisheriger Zugriff und zusätzlich diese eine Website; sonst ändert sich nichts.</summary>
+        public static ExtensionSiteAccess WithSite(string extensionId, string site)
         {
             var current = SiteAccessOf(extensionId);
-            IEnumerable<string> sites = current.Mode == ExtensionSiteAccess.Requested
-                ? GetDetails(extensionId)?.SiteList ?? Array.Empty<string>()
-                : current.Sites;
-            return ExtensionAccess.Normalize(ExtensionSiteAccess.OnlySites, sites.Append(site));
+            return ExtensionAccess.Normalize(current.Mode, current.Sites.Append(site));
         }
 
         internal static bool RenameSiteAccess(Dictionary<string, ExtensionSiteAccess> access, IReadOnlyDictionary<string, string> renamed)
@@ -179,7 +229,8 @@ namespace EchoBrowser.Services
                 summary.Sites,
                 ExtensionPermissions.Lines(summary with { AllSites = false, Sites = Array.Empty<string>() }),
                 GetStoreId(folder),
-                IsEchoCopy(folder));
+                IsEchoCopy(folder),
+                ExtensionPermissions.HasPermission(root, "activeTab"));
         }
     }
 }

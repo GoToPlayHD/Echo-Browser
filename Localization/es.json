@@ -809,5 +809,9 @@
   "Ext_ViewInStore": "Ver en Chrome Web Store",
   "Ext_IdName": "ID de la extensión:",
   "Cmd_Extensions": "Administrar extensiones",
-  "Settings_ExtensionsDesc": "Acceso a sitios, permisos y comportamiento de cada extensión."
+  "Settings_ExtensionsDesc": "Acceso a sitios, permisos y comportamiento de cada extensión.",
+  "Ext_AccessOptional": "Solo cuando lo pida ella misma",
+  "Ext_AccessOptionalDesc": "La extensión te pide acceso cuando lo necesita.",
+  "Ext_AccessAllowed": "Ya permitidos:",
+  "Ext_AccessScreenshots": "Si la extensión hace capturas de pantalla en segundo plano, necesita «Todos los sitios»."
 }

@@ -238,6 +238,19 @@ public class ExtensionCompatTests
         finally { Directory.Delete(dir, true); }
     }
 
+    /// <summary>Für Chrome und Firefox gebaut: Chromium nimmt den Service Worker, also muss die Schicht dort hinein.</summary>
+    [Fact]
+    public void ServiceWorkerWinsOverScripts()
+    {
+        string dir = NewExtension("""{ "manifest_version": 3, "background": { "service_worker": "bg.js", "scripts": [ "bg.js" ] } }""");
+        try
+        {
+            Assert.True(ExtensionCompat.Apply(dir));
+            Assert.Equal(ExtensionCompat.WrapperFileName, Worker(dir));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     /// <summary>Neue Fassung der Schicht: WebView2 muss den Hintergrunddienst einmal neu registrieren.</summary>
     [Fact]
     public void ChangedScript_NeedsRefreshAgain()

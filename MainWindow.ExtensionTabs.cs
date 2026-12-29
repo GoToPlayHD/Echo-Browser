@@ -22,6 +22,9 @@ namespace EchoBrowser
         private static readonly ConditionalWeakTable<WebView2, object> ExtensionWindowIds = new();
         private bool _isTabReportQueued;
 
+        /// <summary>Feste Nummer dieses Fensters für Erweiterungen: die seines ersten Tabs, auch wenn es ihn nicht mehr gibt.</summary>
+        private int? _extensionWindowNumber;
+
         /// <summary>Nummer der WebView aus Sicht der Erweiterungen, oder null (noch nicht bereit, schläft).</summary>
         private static async Task<int?> ExtensionWindowIdOf(WebView2? webView)
         {
@@ -60,7 +63,9 @@ namespace EchoBrowser
                 {
                     if (await ExtensionWindowIdOf(tab.WebView) is { } id) ids.Add(id);
                 }
-                described.Add(new { active = await ExtensionWindowIdOf(window.ActiveTab?.WebView) ?? -1, ids });
+                int active = await ExtensionWindowIdOf(window.ActiveTab?.WebView) ?? -1;
+                window._extensionWindowNumber ??= ids.Count > 0 ? ids[0] : null;
+                described.Add(new { id = window._extensionWindowNumber ?? active, active, ids });
                 foreach (var view in window.OpenExtensionViews)
                 {
                     if (await ExtensionWindowIdOf(view.WebView) is { } id) hidden.Add(id);

@@ -82,8 +82,9 @@ namespace EchoBrowser
                 view.Show(new ExtensionTarget(ext.Id, ext.Name, service.GetExtensionPopupPage(ext.Id, ext.Name), service.GetSidePanelPage(ext.Id, ext.Name),
                     service.GetDetails(ext.Id, ext.Name)?.OptionsPage, service.GetExtensionIconPath(ext.Id, ext.Name)));
                 // Links und fremde Seiten gehören in einen Tab – dort gibt es Adressleiste, Shield und Download-Ablauf
-                view.OpenInTabRequested += url => AddNewTab(url);
-                view.ManageRequested += () => OpenExtensionManager(ext.Id);
+                view.OpenInTabRequested += url => { LeavePopup(view); AddNewTab(url); };
+                view.ManageRequested += () => { LeavePopup(view); OpenExtensionManager(ext.Id); };
+                view.CaptureTab = format => CaptureTabForExtensionAsync(ext.Id, format);
                 view.DockRequested += dock => { if (dock) DockExtension(view); else UndockExtension(view); };
                 view.CloseRequested += () => CloseExtension(view);
 
@@ -150,7 +151,7 @@ namespace EchoBrowser
             switch (ThemedDialogWindow.ShowSiteAccessPrompt(this, ext.Name, site))
             {
                 case SiteAccessAnswer.ThisSite:
-                    await ChangeSiteAccessAsync(ext.Id, ExtensionService.Instance.WithSite(ext.Id, site));
+                    await ChangeSiteAccessAsync(ext.Id, ExtensionService.WithSite(ext.Id, site));
                     return true;
                 case SiteAccessAnswer.AllSites:
                     await ChangeSiteAccessAsync(ext.Id, new Models.ExtensionSiteAccess { Mode = Models.ExtensionSiteAccess.All });
@@ -163,12 +164,32 @@ namespace EchoBrowser
             }
         }
 
+        /// <summary>
+        /// Bild der geöffneten Seite für eine Erweiterung, die genau diese Website lesen darf. In Chrome genügt der Klick auf ihr
+        /// Symbol; Chromium erlaubt es hier sonst nur mit Zugriff auf alle Websites.
+        /// </summary>
+        private async System.Threading.Tasks.Task<string?> CaptureTabForExtensionAsync(string extensionId, CoreWebView2CapturePreviewImageFormat format)
+        {
+            if (ActiveTab?.WebView?.CoreWebView2 is not { } core || !ExtensionService.Instance.MayCapture(extensionId, core.Source)) return null;
+            using var image = new System.IO.MemoryStream();
+            await core.CapturePreviewAsync(format, image);
+            string type = format == CoreWebView2CapturePreviewImageFormat.Jpeg ? "jpeg" : "png";
+            return $"data:image/{type};base64,{Convert.ToBase64String(image.GetBuffer(), 0, (int)image.Length)}";
+        }
+
         #region Popup
 
-        private void ShowExtensionPopup(ExtensionView view, FrameworkElement anchor, bool isVisible)
+        /// <summary>Gleich kommt eine andere Seite nach vorne: Das Popup läge darüber und behielte die Tastatur.</summary>
+        private void LeavePopup(ExtensionView view)
+        {
+            if (_activeExtensionPopup?.View == view) _activeExtensionPopup.Close();
+        }
+
+        private void ShowExtensionPopup(ExtensionView view, FrameworkElement button, bool isVisible)
         {
             view.IsDocked = false;
-            var popup = new ExtensionPopupWindow(view) { Owner = this, Opacity = isVisible ? 1 : 0 };
+            FrameworkElement Anchor() => PresentationSource.FromVisual(button) != null ? button : ExtensionAnchor(view.Target.Id);
+            var popup = new ExtensionPopupWindow(view, Anchor) { Owner = this, Opacity = isVisible ? 1 : 0 };
             popup.Closed += (_, _) =>
             {
                 if (_activeExtensionPopup != popup) return;
@@ -177,8 +198,8 @@ namespace EchoBrowser
                 _lastClosedExtensionPopupAt = DateTime.UtcNow;
             };
             _activeExtensionPopup = popup;
-            if (!isVisible) popup.StartSmall();
-            popup.PositionUnderneath(anchor);
+            if (isVisible) popup.StartWith(_sizeBeforeDocking.TryGetValue(view, out var size) ? (Size)size : new Size(view.WebView.ActualWidth, MaxHeightWithoutPopup));
+            else popup.StartSmall();
             popup.Show();
         }
 
@@ -191,9 +212,16 @@ namespace EchoBrowser
 
         #region Angedockt
 
+        /// <summary>Als Popup kommt eine Erweiterung beim Lösen in ihrer alten Größe zurück, nicht so hoch wie die Spalte.</summary>
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ExtensionView, object> _sizeBeforeDocking = new();
+
+        /// <summary>Höhe für eine Erweiterung, die noch nie ein Popup war (reine Seitenleiste).</summary>
+        private const double MaxHeightWithoutPopup = 600;
+
         private void DockExtension(ExtensionView view)
         {
             SetDockedByDefault(view.Target.Id, true);
+            _ = RefreshExtensionManagersAsync();
             MoveToPanel(view);
             view.WebView.Focus();
         }
@@ -201,15 +229,14 @@ namespace EchoBrowser
         private void UndockExtension(ExtensionView view)
         {
             SetDockedByDefault(view.Target.Id, false);
+            _ = RefreshExtensionManagersAsync();
             if (_dockedExtension != view) return;
-            var size = new Size(view.WebView.ActualWidth, view.WebView.ActualHeight);
             ReleaseDockedExtension();
             // Erst wenn das Umschalten zu Ende ist: Es setzt den Fokus ins Hauptfenster, und das Popup schlösse sich wieder
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
             {
                 if (view.IsDisposed) return;
                 ShowExtensionPopup(view, ExtensionAnchor(view.Target.Id), isVisible: true);
-                _activeExtensionPopup?.StartWith(size);
                 _activeExtensionPopup?.Activate();
                 view.WebView.Focus();
             });
@@ -222,6 +249,7 @@ namespace EchoBrowser
             {
                 var popup = _activeExtensionPopup;
                 double width = view.ActualWidth;
+                _sizeBeforeDocking.AddOrUpdate(view, new Size(view.WebView.ActualWidth, view.WebView.ActualHeight));
                 popup.ReleaseView();
                 ShowDockedExtension(view, width);
                 _activeExtensionPopup = null;
@@ -270,28 +298,49 @@ namespace EchoBrowser
             else if (_activeExtensionPopup?.View == view) _activeExtensionPopup.Close();
         }
 
-        /// <summary>Erweiterung ausgeschaltet oder entfernt: Ihre Oberfläche gibt es nicht mehr.</summary>
-        private void CloseExtension(string extensionId)
+        /// <summary>Erweiterung ausgeschaltet, entfernt oder neu geladen: Ihre offenen Seiten sind tot, in allen Fenstern.</summary>
+        private static void CloseExtensionEverywhere(string extensionId)
         {
-            foreach (var view in OpenExtensionViews.Where(v => v.Target.Id.Equals(extensionId, StringComparison.OrdinalIgnoreCase)).ToList()) CloseExtension(view);
+            foreach (var window in Application.Current.Windows.OfType<MainWindow>().ToList())
+            {
+                foreach (var view in window.OpenExtensionViews.Where(v => v.Target.Id.Equals(extensionId, StringComparison.OrdinalIgnoreCase)).ToList()) window.CloseExtension(view);
+            }
         }
 
         /// <summary>Im Vollbild gehört das ganze Bild der Seite; danach ist die Erweiterung wieder da.</summary>
         private void UpdateExtensionPanelVisibility()
         {
             bool isVisible = _dockedExtension != null && !_isFullscreen;
+            bool losesFocus = !isVisible && _dockedExtension is { } view && (view.IsKeyboardFocusWithin || PageHasFocus(view.WebView));
             borderExtensionPanel.Visibility = splitterExtension.Visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
-            colExtensionPanel.MinWidth = isVisible ? MinExtensionPanelWidth : 0;
-            colExtensionPanel.Width = isVisible ? new GridLength(_extensionPanelWidth) : new GridLength(0);
+            ApplyExtensionPanelWidth();
+            // Erst wenn das Fenster umgebaut ist; sonst landen Bild ab und Leertaste im Vollbild nirgends
+            if (losesFocus) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => ActiveTab?.WebView?.Focus());
         }
 
+        /// <summary>Gewünschte Breite. Die wirkliche kann kleiner sein, wenn das Fenster nicht mehr hergibt.</summary>
         private double _extensionPanelWidth = DefaultExtensionPanelWidth;
 
         private void SetExtensionPanelWidth(double width)
         {
-            double available = gridContent.ActualWidth - borderSidebar.ActualWidth - borderVerticalTabs.ActualWidth - MinPageWidth;
-            _extensionPanelWidth = Math.Clamp(width, MinExtensionPanelWidth, Math.Max(MinExtensionPanelWidth, available));
-            if (borderExtensionPanel.IsVisible) colExtensionPanel.Width = new GridLength(_extensionPanelWidth);
+            _extensionPanelWidth = Math.Max(width, MinExtensionPanelWidth);
+            ApplyExtensionPanelWidth();
+        }
+
+        /// <summary>Auch nach jeder Änderung der Fenstergröße: Sonst ragte die Spalte samt ihren Knöpfen aus dem Fenster.</summary>
+        private void ApplyExtensionPanelWidth()
+        {
+            bool isVisible = borderExtensionPanel.Visibility == Visibility.Visible;
+            double available = gridContent.ActualWidth - borderSidebar.ActualWidth - borderVerticalTabs.ActualWidth - splitterExtension.Width;
+            // Reicht es nicht für beide Mindestbreiten, gibt die Seite nach
+            colPage.MinWidth = isVisible ? Math.Clamp(available - MinExtensionPanelWidth, 0, MinPageWidth) : 0;
+            colExtensionPanel.MinWidth = isVisible ? MinExtensionPanelWidth : 0;
+            colExtensionPanel.Width = new GridLength(isVisible ? Math.Clamp(_extensionPanelWidth, MinExtensionPanelWidth, Math.Max(MinExtensionPanelWidth, available - colPage.MinWidth)) : 0);
+        }
+
+        private void GridContent_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (_dockedExtension != null) ApplyExtensionPanelWidth();
         }
 
         /// <summary>Solange der Nutzer keine Breite gewählt hat, so breit wie der Inhalt (die Höhe gibt das Fenster vor).</summary>
@@ -303,12 +352,15 @@ namespace EchoBrowser
 
         private void SplitterExtension_DragCompleted(object sender, DragCompletedEventArgs e) => RememberExtensionPanelWidth();
 
-        private void SplitterExtension_KeyUp(object sender, System.Windows.Input.KeyEventArgs e) => RememberExtensionPanelWidth();
+        private void SplitterExtension_KeyUp(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            // Nicht jede Taste: Wer mit Tab vorbeikommt, hat keine Breite gewählt
+            if (e.Key is System.Windows.Input.Key.Left or System.Windows.Input.Key.Right) RememberExtensionPanelWidth();
+        }
 
         private void RememberExtensionPanelWidth()
         {
             _extensionPanelWidth = colExtensionPanel.ActualWidth;
-            if (Math.Abs(AppSettingsService.Instance.Settings.ExtensionPanelWidth - _extensionPanelWidth) < 1) return;
             AppSettingsService.Instance.Settings.ExtensionPanelWidth = Math.Round(_extensionPanelWidth);
             AppSettingsService.Instance.Save();
         }

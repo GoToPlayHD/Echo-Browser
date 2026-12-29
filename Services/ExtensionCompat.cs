@@ -43,11 +43,13 @@ namespace EchoBrowser.Services
                 string manifestPath = Path.Combine(extensionFolder, "manifest.json");
                 if (!File.Exists(manifestPath)) return false;
 
-                var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-                var manifest = JsonNode.Parse(File.ReadAllText(manifestPath), documentOptions: options)?.AsObject();
+                var manifest = ExtensionManifest.Read(manifestPath);
                 if (manifest?["background"] is not JsonObject background) return false;
-                if (background["scripts"] is JsonArray scripts) return ApplyToBackgroundPage(extensionFolder, manifestPath, manifest, scripts);
-                if (background["service_worker"]?.GetValue<string>() is not { Length: > 0 } worker) return false;
+                // Erweiterungen für Chrome und Firefox nennen beides; Chromium nimmt dann den Service Worker
+                if (background["service_worker"]?.GetValue<string>() is not { Length: > 0 } worker)
+                {
+                    return background["scripts"] is JsonArray scripts && ApplyToBackgroundPage(extensionFolder, manifestPath, manifest, scripts);
+                }
 
                 bool isModule = background["type"]?.GetValue<string>() == "module";
                 WriteCompatScript(extensionFolder);
@@ -89,7 +91,7 @@ namespace EchoBrowser.Services
 
                 background["service_worker"] = directory + WrapperFileName;
                 File.Delete(Path.Combine(extensionFolder, RegisteredMarkerFileName));
-                AtomicFile.WriteAllText(manifestPath, ManifestText(manifest));
+                AtomicFile.WriteAllText(manifestPath, ExtensionManifest.ToText(manifest));
                 // Erst jetzt: Nur der alte Wrapper kennt das Original. Bricht der Umzug vorher ab, klappt er beim nächsten Start
                 if (oldWrapper != null && !oldWrapper.Equals(wrapperPath, StringComparison.OrdinalIgnoreCase)) File.Delete(oldWrapper);
                 return true;
@@ -116,15 +118,9 @@ namespace EchoBrowser.Services
             WriteCompatScript(extensionFolder);
             if (scripts.Count > 0 && scripts[0]?.GetValue<string>() == CompatFileName) return true;
             scripts.Insert(0, CompatFileName);
-            AtomicFile.WriteAllText(manifestPath, ManifestText(manifest));
+            AtomicFile.WriteAllText(manifestPath, ExtensionManifest.ToText(manifest));
             return true;
         }
-
-        internal static string ManifestText(JsonObject manifest) => manifest.ToJsonString(new JsonSerializerOptions
-        {
-            WriteIndented = true,
-            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-        });
 
         private static string JsString(string text) => JsonSerializer.Serialize(text);
 
@@ -147,8 +143,7 @@ namespace EchoBrowser.Services
             {
                 string manifestPath = Path.Combine(extensionFolder, "manifest.json");
                 if (!File.Exists(manifestPath)) return false;
-                var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-                return JsonNode.Parse(File.ReadAllText(manifestPath), documentOptions: options)?["background"]?["service_worker"] is JsonValue worker &&
+                return ExtensionManifest.Read(manifestPath)?["background"]?["service_worker"] is JsonValue worker &&
                        worker.TryGetValue(out string? file) && Path.GetFileName(file) == WrapperFileName;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)

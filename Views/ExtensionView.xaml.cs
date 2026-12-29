@@ -90,7 +90,7 @@ namespace EchoBrowser.Views
                 core.Settings.AreDefaultContextMenusEnabled = true;
                 core.Settings.AreDevToolsEnabled = true;
                 core.Settings.AreHostObjectsAllowed = false;
-                core.Settings.IsWebMessageEnabled = false;
+                core.WebMessageReceived += OnWebMessage; // nur für Bildschirmfotos, siehe dort
                 KeepInsideExtension(core);
                 await SetTabStateAsync(await tabState());
 
@@ -148,6 +148,34 @@ namespace EchoBrowser.Views
             catch (Exception ex)
             {
                 if (!IsDisposed) Log.Warn("Stand der Tabs konnte der Erweiterung nicht gemeldet werden", ex);
+            }
+        }
+
+        /// <summary>Liefert ein Bild der geöffneten Seite als data:-Adresse, oder null, wenn die Erweiterung das nicht darf.</summary>
+        public Func<CoreWebView2CapturePreviewImageFormat, Task<string?>>? CaptureTab { get; set; }
+
+        /// <summary>
+        /// Die einzige Nachricht, die eine Erweiterung an Echo schicken kann: »Mach ein Bild der Seite« – nötig, wenn sie nur
+        /// diese eine Website lesen darf (extension-compat.js). Ob sie darf, prüft das Hauptfenster.
+        /// </summary>
+        private async void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            try
+            {
+                if (CaptureTab == null || !e.Source.StartsWith(_origin, StringComparison.OrdinalIgnoreCase) || e.WebMessageAsJson.Length > 200) return;
+                using var message = JsonDocument.Parse(e.WebMessageAsJson);
+                var root = message.RootElement;
+                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String ||
+                    type.GetString() != "capture" || !root.TryGetProperty("id", out var id) || !id.TryGetInt32(out int number)) return;
+                bool isJpeg = root.TryGetProperty("format", out var format) && format.ValueKind == JsonValueKind.String && format.GetString() == "jpeg";
+
+                string? image = await CaptureTab(isJpeg ? CoreWebView2CapturePreviewImageFormat.Jpeg : CoreWebView2CapturePreviewImageFormat.Png);
+                if (IsDisposed || webView.CoreWebView2 is not { } core) return;
+                await core.ExecuteScriptAsync($"self.__echoCaptured && self.__echoCaptured({number}, {JsonSerializer.Serialize(image)});");
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed) Log.Warn("Bild der Seite konnte nicht erstellt werden", ex);
             }
         }
 

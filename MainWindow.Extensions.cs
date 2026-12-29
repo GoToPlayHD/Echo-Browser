@@ -181,7 +181,7 @@ namespace EchoBrowser
         private async Task RemoveExtensionAsync(CoreWebView2BrowserExtension ext)
         {
             string id = ext.Id;
-            CloseExtension(id);
+            CloseExtensionEverywhere(id);
             await ext.RemoveAsync();
             await ApplyToIncognitoWindowsAsync(profile => ExtensionService.Instance.RemoveFromTemporaryProfileAsync(profile, id));
             AppSettingsService.Instance.Settings.PinnedExtensionIds.Remove(id);
@@ -365,7 +365,7 @@ namespace EchoBrowser
             {
                 if (CanManageExtensions())
                 {
-                    if (!enable) CloseExtension(ext.Id);
+                    if (!enable) CloseExtensionEverywhere(ext.Id);
                     await ext.EnableAsync(enable);
                     ExtensionService.Instance.RememberEnabled(ext.Id, enable);
                     await ApplyToIncognitoWindowsAsync(profile => ExtensionService.Instance.EnableInTemporaryProfileAsync(profile, ext.Id, enable));

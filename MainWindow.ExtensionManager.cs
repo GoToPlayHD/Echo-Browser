@@ -73,6 +73,7 @@ namespace EchoBrowser
                         permissions = details?.Permissions ?? Array.Empty<string>(),
                         access = ExtensionService.SiteAccessOf(ext.Id),
                         canChange = details?.CanChangeAccess == true,
+                        wantsActiveTab = details?.WantsActiveTab == true,
                         inStore = details?.StoreId != null
                     };
                 }).ToList()
@@ -146,7 +147,7 @@ namespace EchoBrowser
             var sites = ctx.TryGet("sites", out var list) && list.ValueKind == JsonValueKind.Array
                 ? list.EnumerateArray().Take(200).Select(s => s.ValueKind == JsonValueKind.String ? s.GetString() : null).ToList()
                 : new List<string?>();
-            await ChangeSiteAccessAsync(ext.Id, ExtensionAccess.Normalize(ctx.GetString("mode"), sites));
+            if (await ChangeSiteAccessAsync(ext.Id, ExtensionAccess.Normalize(ctx.GetString("mode"), sites))) await ctx.CallPageAsync("onExtensionAccessSaved");
         }
 
         private async Task OnExtensionActionMessage(WebMessageContext ctx)
@@ -177,7 +178,7 @@ namespace EchoBrowser
                     await ConfirmAndRemoveExtensionAsync(ext);
                     break;
                 case "reload" when CanManageExtensions():
-                    CloseExtension(ext.Id);
+                    CloseExtensionEverywhere(ext.Id);
                     await ExtensionService.Instance.ReloadAsync(ExtensionProfiles(), ext.Id);
                     await RefreshExtensionsListAsync();
                     break;
@@ -185,12 +186,14 @@ namespace EchoBrowser
         }
 
         /// <summary>Zugriff auf Websites ändern; offene Oberflächen der Erweiterung laden danach neu.</summary>
-        private async Task ChangeSiteAccessAsync(string extensionId, ExtensionSiteAccess access)
+        private async Task<bool> ChangeSiteAccessAsync(string extensionId, ExtensionSiteAccess access)
         {
+            bool isSaved = false;
             try
             {
-                CloseExtension(extensionId);
+                CloseExtensionEverywhere(extensionId);
                 await ExtensionService.Instance.SetSiteAccessAsync(ExtensionProfiles(), extensionId, access);
+                isSaved = true;
             }
             catch (Exception ex)
             {
@@ -198,6 +201,7 @@ namespace EchoBrowser
                 ThemedDialogWindow.ShowMessage(this, Tr.Get("Ext_Title"), Tr.Format("Ext_AccessError", ex.Message), MessageBoxImage.Warning);
             }
             await RefreshExtensionsListAsync();
+            return isSaved;
         }
 
         /// <summary>Das normale Profil und das der offenen Inkognito-Fenster mit Erweiterungen.</summary>

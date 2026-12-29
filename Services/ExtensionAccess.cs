@@ -24,54 +24,66 @@ namespace EchoBrowser.Services
         internal const string OriginalFileName = "echo-manifest.json";
 
         private const string AllUrls = "<all_urls>";
-        private static readonly string[] AccessProperties = { "permissions", "host_permissions", "optional_host_permissions", "content_scripts" };
+        private static readonly string[] AccessProperties = { "permissions", "host_permissions", "optional_permissions", "optional_host_permissions", "content_scripts" };
 
-        /// <summary>Festlegung des Nutzers ins Manifest eintragen. Gibt zurück, ob sich das Manifest geändert hat.</summary>
+        /// <summary>
+        /// Festlegung des Nutzers ins Manifest eintragen. Gibt zurück, ob sich das Manifest geändert hat; wirft, wenn es sich
+        /// nicht lesen oder schreiben lässt.
+        /// </summary>
         public static bool Apply(string extensionFolder, ExtensionSiteAccess? access)
         {
             string manifestPath = Path.Combine(extensionFolder, "manifest.json");
             string originalPath = Path.Combine(extensionFolder, OriginalFileName);
-            bool isRequested = access == null || access.Mode == ExtensionSiteAccess.Requested;
-            if (isRequested && !File.Exists(originalPath)) return false;
+            bool isUntouched = access == null || (access.Mode == ExtensionSiteAccess.Requested && access.Sites.Count == 0);
+            if (isUntouched && !File.Exists(originalPath)) return false;
 
-            if (Read(manifestPath) is not { } manifest) return false;
-            string before = ExtensionCompat.ManifestText(manifest);
+            var manifest = ExtensionManifest.Read(manifestPath) ?? throw new InvalidDataException("manifest.json");
+            string before = ExtensionManifest.ToText(manifest);
             // Zuerst sichern: Bricht es danach ab, ist nichts verloren
             if (!File.Exists(originalPath)) AtomicFile.WriteAllText(originalPath, before);
-            if (Read(originalPath) is not { } original) return false;
+            var original = ExtensionManifest.Read(originalPath) ?? throw new InvalidDataException(OriginalFileName);
 
             foreach (string property in AccessProperties)
             {
                 manifest.Remove(property);
                 if (original[property] is { } value) manifest[property] = value.DeepClone();
             }
-            if (!isRequested) Restrict(manifest, access!);
+            if (!isUntouched) Change(manifest, access!);
 
-            string after = ExtensionCompat.ManifestText(manifest);
+            string after = ExtensionManifest.ToText(manifest);
             if (after != before) AtomicFile.WriteAllText(manifestPath, after);
-            if (isRequested) File.Delete(originalPath);
+            if (isUntouched) File.Delete(originalPath);
             return after != before;
         }
 
-        private static void Restrict(JsonObject manifest, ExtensionSiteAccess access)
+        private static void Change(JsonObject manifest, ExtensionSiteAccess access)
         {
-            if (access.Mode == ExtensionSiteAccess.All)
+            switch (access.Mode)
             {
-                AddHosts(manifest, new[] { AllUrls });
-                return;
+                case ExtensionSiteAccess.All:
+                    AddHosts(manifest, new[] { AllUrls });
+                    break;
+                case ExtensionSiteAccess.Requested:
+                    // Was die Erweiterung verlangt, bleibt unverändert; dazu kommen nur die einzeln erlaubten Websites
+                    AddHosts(manifest, access.Sites.Select(PatternFor));
+                    break;
+                default:
+                    RestrictTo(manifest, access.Sites);
+                    break;
             }
+        }
 
-            var allowed = access.Mode == ExtensionSiteAccess.OnlySites ? access.Sites.Select(PatternFor).ToList() : new List<string>();
-            RemoveHosts(manifest);
+        private static void RestrictTo(JsonObject manifest, IReadOnlyList<string> sites)
+        {
+            foreach (string property in new[] { "permissions", "host_permissions", "optional_permissions" }) RemoveHosts(manifest, property);
             // Sonst blieben früher erteilte Rechte wirksam
             manifest.Remove("optional_host_permissions");
-            AddHosts(manifest, allowed);
+            AddHosts(manifest, sites.Select(PatternFor));
 
             if (manifest["content_scripts"] is not JsonArray scripts) return;
             foreach (var script in scripts.OfType<JsonObject>().ToList())
             {
-                var matches = Strings(script["matches"]).SelectMany(pattern => Intersect(pattern, access.Mode == ExtensionSiteAccess.OnlySites ? access.Sites : new List<string>()))
-                    .Distinct(StringComparer.Ordinal).ToList();
+                var matches = Strings(script["matches"]).SelectMany(pattern => Intersect(pattern, sites)).Distinct(StringComparer.Ordinal).ToList();
                 if (matches.Count == 0) scripts.Remove(script);
                 else script["matches"] = new JsonArray(matches.Select(m => (JsonNode)m!).ToArray());
             }
@@ -89,15 +101,10 @@ namespace EchoBrowser.Services
             if (list.Count > 0) manifest[property] = new JsonArray(list.Select(p => (JsonNode)p!).ToArray());
         }
 
-        private static void RemoveHosts(JsonObject manifest)
+        private static void RemoveHosts(JsonObject manifest, string property)
         {
-            foreach (string property in new[] { "permissions", "host_permissions" })
-            {
-                if (manifest[property] is JsonArray list)
-                {
-                    manifest[property] = new JsonArray(Strings(list).Where(p => !ExtensionPermissions.LooksLikeHostPattern(p)).Select(p => (JsonNode)p!).ToArray());
-                }
-            }
+            if (manifest[property] is not JsonArray list) return;
+            manifest[property] = new JsonArray(Strings(list).Where(p => !ExtensionPermissions.LooksLikeHostPattern(p)).Select(p => (JsonNode)p!).ToArray());
         }
 
         /// <summary>Muster des Inhaltsskripts auf die erlaubten Websites einengen; der Pfad bleibt, wie er war.</summary>
@@ -161,22 +168,48 @@ namespace EchoBrowser.Services
         /// </summary>
         public static bool NeedsConsent(string extensionFolder, string? pageUrl)
         {
-            if (!NavigationPolicy.IsWebUrl(pageUrl) || Read(Path.Combine(extensionFolder, "manifest.json")) is not { } manifest) return false;
+            if (!NavigationPolicy.IsWebUrl(pageUrl) || TryRead(extensionFolder, "manifest.json") is not { } manifest) return false;
             var uri = new Uri(pageUrl!);
             if (HostPatterns(manifest).Any(p => Matches(p, uri))) return false;
 
-            var original = Read(Path.Combine(extensionFolder, OriginalFileName)) ?? manifest;
-            return Strings(original["permissions"]).Contains("activeTab") || HostPatterns(original).Any(p => Matches(p, uri));
+            var original = TryRead(extensionFolder, OriginalFileName) ?? manifest;
+            return Strings(original["permissions"]).Contains("activeTab") || HostPatterns(original).Any(p => Matches(p, uri)) ||
+                   Lost(OptionalHostPatterns) || Lost(ScriptPatterns);
+
+            // Vor der Einschränkung erlaubt oder erbeten, jetzt nicht mehr
+            bool Lost(Func<JsonObject, IEnumerable<string>> patterns) =>
+                patterns(original).Any(p => Matches(p, uri)) && !patterns(manifest).Any(p => Matches(p, uri));
         }
 
-        /// <summary>Was die Erweiterung von sich aus verlangt: gar keine Websites, nur die geöffnete Seite, bestimmte oder alle.</summary>
+        /// <summary>
+        /// Darf Echo der Erweiterung ein Bild dieser Seite geben? Wie in Chrome: Sie verlangt activeTab, und der Nutzer hat die
+        /// Website freigegeben. (Chromium selbst erlaubt es ohne echten Klick nur bei Zugriff auf alle Websites.)
+        /// </summary>
+        public static bool MayCapture(string extensionFolder, string? pageUrl)
+        {
+            if (!NavigationPolicy.IsWebUrl(pageUrl) || TryRead(extensionFolder, "manifest.json") is not { } manifest) return false;
+            var uri = new Uri(pageUrl!);
+            return Strings(manifest["permissions"]).Contains("activeTab") && HostPatterns(manifest).Any(p => Matches(p, uri));
+        }
+
+        /// <summary>
+        /// Was die Erweiterung von sich aus verlangt: gar keine Websites, nur die geöffnete Seite, bestimmte, alle – oder sie
+        /// fragt selbst danach (optional).
+        /// </summary>
         public static string RequestedKind(JsonElement original)
         {
             var summary = ExtensionPermissions.Describe(original);
             if (summary.AllSites) return "all";
             if (summary.Sites.Count > 0) return "sites";
-            return ExtensionPermissions.HasPermission(original, "activeTab") ? "click" : "none";
+            if (ExtensionPermissions.HasPermission(original, "activeTab")) return "click";
+            return ExtensionPermissions.HasOptionalHosts(original) ? "optional" : "none";
         }
+
+        private static IEnumerable<string> OptionalHostPatterns(JsonObject manifest) =>
+            Strings(manifest["optional_permissions"]).Concat(Strings(manifest["optional_host_permissions"])).Where(ExtensionPermissions.LooksLikeHostPattern);
+
+        private static IEnumerable<string> ScriptPatterns(JsonObject manifest) =>
+            manifest["content_scripts"] is JsonArray scripts ? scripts.OfType<JsonObject>().SelectMany(script => Strings(script["matches"])) : Enumerable.Empty<string>();
 
         private static IEnumerable<string> HostPatterns(JsonObject manifest) =>
             Strings(manifest["permissions"]).Concat(Strings(manifest["host_permissions"])).Where(ExtensionPermissions.LooksLikeHostPattern);
@@ -189,24 +222,23 @@ namespace EchoBrowser.Services
             string scheme = pattern[..schemeEnd];
             if (scheme != "*" && !scheme.Equals(uri.Scheme, StringComparison.OrdinalIgnoreCase)) return false;
 
-            string? host = ExtensionPermissions.HostOfPattern(pattern);
-            if (host == null) return false;
+            if (ExtensionPermissions.HostOfPattern(pattern)?.Trim('[', ']') is not { } host) return false;
+            string page = uri.IdnHost.Trim('[', ']');
             return host == "*" || (host.StartsWith("*.", StringComparison.Ordinal)
-                ? IsSameOrSubdomain(uri.IdnHost, host[2..])
-                : host.Equals(uri.IdnHost, StringComparison.OrdinalIgnoreCase));
+                ? IsSameOrSubdomain(page, host[2..])
+                : host.Equals(page, StringComparison.OrdinalIgnoreCase));
         }
 
-        private static JsonObject? Read(string path)
+        private static JsonObject? TryRead(string extensionFolder, string file)
         {
+            string path = Path.Combine(extensionFolder, file);
             try
             {
-                if (!File.Exists(path)) return null;
-                var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-                return JsonNode.Parse(File.ReadAllText(path), documentOptions: options)?.AsObject();
+                return File.Exists(path) ? ExtensionManifest.Read(path) : null;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
-                Log.Warn($"{Path.GetFileName(path)} einer Erweiterung nicht lesbar", ex);
+                Log.Warn($"{file} einer Erweiterung nicht lesbar", ex);
                 return null;
             }
         }

@@ -17,12 +17,14 @@ namespace EchoBrowser.Views
         /// <summary>Kopfzeile, Rahmen und Schattenrand um den Inhalt (siehe XAML: Margin 10, Rahmen 1, Kopf 38, unten 10).</summary>
         private const double FrameWidth = 22, FrameHeight = 22 + 38 + 10;
 
-        private FrameworkElement? _anchor;
+        private readonly Func<FrameworkElement> _anchor;
 
-        public ExtensionPopupWindow(ExtensionView view)
+        /// <param name="anchor">Knopf, unter dem das Popup hängt – jedes Mal neu erfragt, denn die Symbolleiste baut ihre Knöpfe neu.</param>
+        public ExtensionPopupWindow(ExtensionView view, Func<FrameworkElement> anchor)
         {
             InitializeComponent();
             View = view;
+            _anchor = anchor;
             view.ContentOverflow += GrowBy;
             host.Child = view;
             Title = view.Target.Name; // so melden Screenreader das Fenster
@@ -78,7 +80,7 @@ namespace EchoBrowser.Views
         /// <summary>Wie Chrome: klein anfangen und auf die Größe des Inhalts wachsen (höchstens 800 × 600).</summary>
         public void StartSmall() => SetContentSize(MinContentWidth, MinContentHeight);
 
-        /// <summary>Gelöst: so breit wie eben noch angedockt, aber in den Grenzen eines Popups.</summary>
+        /// <summary>Größe des Inhalts, wie sie vor dem Andocken war.</summary>
         public void StartWith(Size content) => SetContentSize(content.Width, content.Height);
 
         private void GrowBy(Size missing) => SetContentSize(Width - FrameWidth + missing.Width, Height - FrameHeight + missing.Height);
@@ -87,14 +89,15 @@ namespace EchoBrowser.Views
         {
             Width = Math.Clamp(width, MinContentWidth, MaxContentWidth) + FrameWidth;
             Height = Math.Clamp(height, MinContentHeight, MaxContentHeight) + FrameHeight;
-            if (_anchor != null) PositionUnderneath(_anchor);
+            PositionUnderneath();
         }
 
-        public void PositionUnderneath(FrameworkElement anchorElement)
+        private void PositionUnderneath()
         {
-            _anchor = anchorElement;
             try
             {
+                var anchorElement = _anchor();
+                anchorElement.UpdateLayout(); // eben erst entstanden hat er noch keinen Platz
                 // PointToScreen liefert Bildschirmpixel, Left/Top sind geräteunabhängig (DIP). Maßgeblich ist der Monitor unter
                 // dem Knopf, nicht der Hauptbildschirm
                 Point screenPoint = anchorElement.PointToScreen(new Point(0, anchorElement.ActualHeight + 4));

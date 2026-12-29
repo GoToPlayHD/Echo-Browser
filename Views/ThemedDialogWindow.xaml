@@ -127,6 +127,7 @@
                         MinWidth="96"
                         Margin="0,8,0,0"
                         TabIndex="1"
+                        Click="BtnSecondary_Click"
                         IsCancel="True"/>
             </WrapPanel>
 

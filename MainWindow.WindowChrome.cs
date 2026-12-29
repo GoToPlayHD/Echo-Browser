@@ -24,6 +24,7 @@ namespace EchoBrowser
         private const int WmSysCommand = 0x0112;
         private const int ScSize = 0xF000;
         private const int ScMove = 0xF010;
+        private const int HtClient = 1;
         private const int HtCaption = 2;
         private const int HtMaxButton = 9;
         private const int HtLeft = 10, HtRight = 11, HtTop = 12, HtTopLeft = 13, HtTopRight = 14, HtBottom = 15, HtBottomLeft = 16, HtBottomRight = 17;
@@ -178,7 +179,8 @@ namespace EchoBrowser
                         return new IntPtr(HtMaxButton);
                     }
                     SetMaximizeButtonHot(false);
-                    break;
+                    handled = true;
+                    return new IntPtr(IsTitleBarAt(lParam) ? HtCaption : HtClient);
 
                 case WmNcLButtonDown when wParam.ToInt32() == HtMaxButton:
                     handled = true;
@@ -201,6 +203,20 @@ namespace EchoBrowser
                     break;
             }
             return IntPtr.Zero;
+        }
+
+        /// <summary>
+        /// Freie Stelle der Tab-Leiste, an der man das Fenster verschiebt? WindowChrome von WPF könnte das auch, rechnet aber
+        /// mit einem Fenster ohne Rahmen: Um dessen Breite daneben wären die Knöpfe am rechten Rand tot – ausgerechnet
+        /// »Schließen« in der Ecke des Bildschirms.
+        /// </summary>
+        private bool IsTitleBarAt(IntPtr lParam)
+        {
+            if (_isFullscreen || PresentationSource.FromVisual(rootGrid) == null) return false;
+            var (x, y) = MousePosition(lParam);
+            Point point = rootGrid.PointFromScreen(new Point(x, y));
+            if (point.Y < 0 || point.Y >= TitleBarHeight) return false;
+            return rootGrid.InputHitTest(point) is not DependencyObject element || !WindowChrome.GetIsHitTestVisibleInChrome((IInputElement)element);
         }
 
         private bool IsOverMaximizeButton(IntPtr lParam)

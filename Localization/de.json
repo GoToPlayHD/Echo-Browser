@@ -809,5 +809,9 @@
   "Ext_ViewInStore": "Im Chrome Web Store ansehen",
   "Ext_IdName": "Erweiterungs-ID:",
   "Cmd_Extensions": "Erweiterungen verwalten",
-  "Settings_ExtensionsDesc": "Zugriff auf Websites, Berechtigungen und Verhalten jeder Erweiterung."
+  "Settings_ExtensionsDesc": "Zugriff auf Websites, Berechtigungen und Verhalten jeder Erweiterung.",
+  "Ext_AccessOptional": "Erst wenn sie selbst fragt",
+  "Ext_AccessOptionalDesc": "Die Erweiterung bittet dich um Zugriff, wenn sie ihn braucht.",
+  "Ext_AccessAllowed": "Bereits erlaubt:",
+  "Ext_AccessScreenshots": "Macht die Erweiterung Bildschirmfotos im Hintergrund, braucht sie dafür „Alle Websites“."
 }

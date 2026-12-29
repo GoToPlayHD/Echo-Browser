@@ -56,6 +56,7 @@
         }
         .site span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .site .icon-btn { width: 28px; height: 28px; border-radius: var(--echo-radius-pill); }
+        .allowed { margin-bottom: var(--echo-space-2); }
         #siteForm { display: flex; flex-wrap: wrap; gap: var(--echo-space-2); margin-top: var(--echo-space-3); }
         #siteForm .field { flex: 1 1 220px; min-width: 0; }
         #siteForm .field-error { flex-basis: 100%; }
@@ -123,6 +124,7 @@
                 </div>
                 <div class="choices" id="accessChoices" role="radiogroup" aria-labelledby="accessTitle"></div>
                 <div id="siteEditor">
+                    <p class="hint allowed" id="allowedTitle">{{t:Ext_AccessAllowed}}</p>
                     <ul class="sites" id="sites" aria-label="{{t:Ext_AccessSites}}"></ul>
                     <form id="siteForm" novalidate>
                         <input type="text" id="siteInput" class="field" inputmode="url" placeholder="example.org" aria-label="{{t:Ext_AccessAddSite}}" autocomplete="off" spellcheck="false" aria-describedby="siteError">
@@ -130,6 +132,7 @@
                         <p id="siteError" class="field-error" role="alert"></p>
                     </form>
                 </div>
+                <p class="hint" id="screenshotHint">{{t:Ext_AccessScreenshots}}</p>
             </section>
 
             <section class="card" aria-labelledby="behaviourTitle">
@@ -223,7 +226,7 @@
         function renderOverview() {
             // Vorhandene Zeilen behalten, sonst verlöre der gerade betätigte Schalter den Fokus
             const old = new Map(Array.from(byId('list').children, row => [row.dataset.id, row]));
-            byId('list').replaceChildren(...state.items.map(item => {
+            const rows = state.items.map(item => {
                 const row = old.get(item.id) ?? byId('itemTemplate').content.firstElementChild.cloneNode(true);
                 if (!row.dataset.id) {
                     row.dataset.id = item.id;
@@ -240,7 +243,9 @@
                 toggle.checked = item.enabled;
                 toggle.disabled = state.readOnly;
                 return row;
-            }));
+            });
+            // Nur umbauen, wenn sich die Reihenfolge ändert: Beim Einhängen verlöre auch eine vorhandene Zeile den Fokus
+            if (rows.length !== old.size || rows.some((row, i) => row !== byId('list').children[i])) byId('list').replaceChildren(...rows);
             byId('empty').hidden = state.items.length > 0;
             byId('updates').hidden = state.items.length === 0;
             byId('updateStatus').textContent = state.updateStatus;
@@ -251,6 +256,7 @@
         // Was zur Wahl steht, hängt davon ab, was die Erweiterung von sich aus verlangt
         function accessChoices(item) {
             const requested = {
+                optional: [{{js:Ext_AccessOptional}}, {{js:Ext_AccessOptionalDesc}}],
                 all: [{{js:Ext_AccessAll}}, {{js:Ext_AccessAllDesc}}],
                 sites: [{{js:Ext_AccessRequested}}, item.requestedSites.slice(0, 8).join(', ') + (item.requestedSites.length > 8 ? ' …' : '')],
                 click: [{{js:Ext_AccessAsk}}, {{js:Ext_AccessAskDesc}}]
@@ -266,7 +272,12 @@
             const hasAccess = item.requested !== 'none';
             byId('accessHint').textContent = !hasAccess ? {{js:Ext_AccessNone}} : !item.canChange ? {{js:Ext_AccessFixed}} : {{js:Ext_AccessHint}};
             byId('accessChoices').hidden = !hasAccess;
-            byId('siteEditor').hidden = !hasAccess || item.access.Mode !== 'sites';
+            // Beim Klick erlaubte Websites stehen auch ohne eigene Auswahl da: Man soll sie sehen und wieder entziehen können
+            const isList = item.access.Mode === 'sites';
+            byId('siteEditor').hidden = !hasAccess || (!isList && (item.access.Mode === 'all' || item.access.Sites.length === 0));
+            byId('allowedTitle').hidden = isList;
+            byId('siteForm').hidden = !isList;
+            byId('screenshotHint').hidden = !item.wantsActiveTab || !item.canChange || item.access.Mode === 'all' || item.requested === 'all';
             if (!hasAccess) return;
 
             if (choicesFor !== item.id) {
@@ -278,10 +289,11 @@
                     const radio = choice.querySelector('input');
                     radio.value = mode;
                     radio.addEventListener('change', () => {
+                        // Eigene Auswahl beginnt mit dem, was bisher erlaubt war. Sonst von vorne: Wer auf »Rückfrage« stellt, will
+                        // auch früher erlaubte Websites zurücknehmen
                         const current = shown();
-                        // Eigene Auswahl beginnt mit dem, was die Erweiterung verlangt
-                        const sites = current.access.Sites.length > 0 || mode !== 'sites' ? current.access.Sites : current.requestedSites.map(s => s.replace(/^\*\./, ''));
-                        saveAccess(mode, sites);
+                        const known = current.access.Mode === 'requested' ? [...current.requestedSites.map(s => s.replace(/^\*\./, '')), ...current.access.Sites] : current.access.Sites;
+                        saveAccess(mode, mode === 'sites' ? [...new Set(known)] : []);
                     });
                     return choice;
                 }));
@@ -304,8 +316,9 @@
                 remove.disabled = state.readOnly;
                 remove.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
                 remove.addEventListener('click', () => {
-                    saveAccess('sites', shown().access.Sites.filter(s => s !== site));
-                    byId('siteInput').focus();
+                    const access = shown().access;
+                    saveAccess(access.Mode, access.Sites.filter(s => s !== site));
+                    (byId('siteForm').hidden ? byId('accessChoices').querySelector('input:checked') : byId('siteInput')).focus();
                 });
                 chip.append(label, remove);
                 return chip;
@@ -317,8 +330,10 @@
             item.access = { Mode: mode, Sites: sites };
             renderAccess(item);
             send({ type: 'extensionAccess', id: item.id, mode: mode, sites: sites });
-            showToast({{js:Settings_Saved}});
         }
+
+        // Erst Echo weiß, ob es geklappt hat; bei einem Fehler zeigt es einen Dialog und schickt den wirklichen Stand
+        window.onExtensionAccessSaved = () => showToast({{js:Settings_Saved}});
 
         function siteError(text) {
             byId('siteError').textContent = text;
@@ -329,9 +344,11 @@
         byId('siteForm').addEventListener('submit', e => {
             e.preventDefault();
             const input = byId('siteInput').value.trim().replace(/^\*\./, '');
+            const isOther = /^[a-z][a-z0-9+.-]*:\/\//i.test(input) && !/^https?:/i.test(input); // chrome://…
             const address = /^https?:\/\//i.test(input) ? input : 'https://' + input;
-            const host = input && URL.canParse(address) ? new URL(address).hostname.replace(/^www\.(?=.*\.)/, '') : '';
-            if (!host || host.includes('*')) {
+            const host = input && !isOther && URL.canParse(address) ? new URL(address).hostname.replace(/^www\.(?=.*\.)/, '') : '';
+            // Der Browser wandelt Umlaute um, lässt aber Komma, Leerzeichen und Sternchen stehen
+            if (!/^(\[[0-9a-f:.]+\]|[a-z0-9_-]+(\.[a-z0-9_-]+)*\.?)$/i.test(host)) {
                 siteError({{js:Ext_AccessInvalidSite}});
                 byId('siteInput').focus();
                 return;

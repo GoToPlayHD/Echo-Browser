@@ -207,7 +207,7 @@ namespace EchoBrowser.Services
             int pathStart = rest.IndexOf('/');
             string host = pathStart >= 0 ? rest[..pathStart] : rest;
             int portStart = host.LastIndexOf(':');
-            if (portStart > 0) host = host[..portStart];
+            if (portStart > host.LastIndexOf(']') && portStart > 0) host = host[..portStart]; // nicht in »[::1]«
             if (host.Length > 0) return host.ToLowerInvariant();
 
             // file:///… hat keinen Host
@@ -216,6 +216,10 @@ namespace EchoBrowser.Services
 
         /// <summary>Verlangt das Manifest diese Berechtigung (ohne Rückfrage)?</summary>
         internal static bool HasPermission(JsonElement manifest, string permission) => Strings(manifest, "permissions").Contains(permission);
+
+        /// <summary>Kann die Erweiterung später selbst um Zugriff auf Websites bitten?</summary>
+        internal static bool HasOptionalHosts(JsonElement manifest) =>
+            Strings(manifest, "optional_host_permissions").Concat(Strings(manifest, "optional_permissions")).Any(LooksLikeHostPattern);
 
         internal static bool LooksLikeHostPattern(string permission) =>
             permission == "<all_urls>" || permission.Contains("://", StringComparison.Ordinal);

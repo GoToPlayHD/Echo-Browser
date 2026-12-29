@@ -989,14 +989,14 @@
         <!-- ============================================================ -->
         <!-- ROW 5: FAVORITEN SIDEBAR + CHROMIUM RENDER CONTAINER         -->
         <!-- ============================================================ -->
-        <Grid Grid.Row="5" x:Name="gridContent">
+        <Grid Grid.Row="5" x:Name="gridContent" SizeChanged="GridContent_SizeChanged">
             <Grid.ColumnDefinitions>
                 <!-- Column 0: Vertikale Tabs (optional) -->
                 <ColumnDefinition Width="Auto"/>
                 <!-- Column 1: Vertical Favorites Sidebar -->
                 <ColumnDefinition Width="Auto" x:Name="colSidebar"/>
                 <!-- Column 2: Chromium Multi-Tab Host -->
-                <ColumnDefinition Width="*" MinWidth="320"/>
+                <ColumnDefinition x:Name="colPage" Width="*"/>
                 <!-- Columns 3 und 4: angedockte Erweiterung (MainWindow.ExtensionPanel.cs) -->
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition x:Name="colExtensionPanel" Width="0"/>
