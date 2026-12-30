@@ -134,6 +134,22 @@ public sealed class PersistenceTests : IDisposable
         Assert.Equal("neu", File.ReadAllText(path));
     }
 
+    /// <summary>Etwa von einer Sicherung länger festgehalten: Aufgeben hieße, dass die Änderung beim nächsten Start weg ist.</summary>
+    [Fact]
+    public void Writer_LockedForLong_IsWrittenAtTheEnd()
+    {
+        string path = PathOf("long.json");
+        File.WriteAllText(path, "alt");
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.False(BackgroundFileWriter.WriteNow(path, "neu"));
+            Thread.Sleep(2400); // sechs Versuche im Abstand von 0,3 Sekunden
+        }
+        Assert.Equal("alt", File.ReadAllText(path));
+        BackgroundFileWriter.Flush();
+        Assert.Equal("neu", File.ReadAllText(path));
+    }
+
     [Fact]
     public void SaveDelay_IsBoundedByMaximum()
     {

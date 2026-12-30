@@ -24,6 +24,8 @@ namespace EchoBrowser.Services
         /// <summary>Immer nur ein Schreibvorgang – auch zwischen Hintergrund und <see cref="WriteNow"/>.</summary>
         private static readonly object WriteLock = new();
         private static readonly Dictionary<string, Job> Pending = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Zu lange gesperrt: neuer Versuch, sobald wieder etwas gespeichert wird, spätestens beim Beenden.</summary>
+        private static readonly Dictionary<string, Job> GivenUp = new(StringComparer.OrdinalIgnoreCase);
         /// <summary>Neueste Version je Datei; ältere Aufträge werden verworfen.</summary>
         private static readonly Dictionary<string, long> Latest = new(StringComparer.OrdinalIgnoreCase);
         private static Task _worker = Task.CompletedTask;
@@ -34,10 +36,22 @@ namespace EchoBrowser.Services
             lock (Sync)
             {
                 Pending[path] = NewJob(path, contents);
-                if (_running) return;
-                _running = true;
-                _worker = Task.Run(DrainAsync);
+                TryGivenUpAgain();
+                StartWorker();
             }
+        }
+
+        private static void StartWorker()
+        {
+            if (_running) return;
+            _running = true;
+            _worker = Task.Run(DrainAsync);
+        }
+
+        private static void TryGivenUpAgain()
+        {
+            foreach (var job in GivenUp.Values) Pending.TryAdd(job.Path, job with { Attempt = 1 });
+            GivenUp.Clear();
         }
 
         /// <summary>
@@ -51,6 +65,11 @@ namespace EchoBrowser.Services
             {
                 job = NewJob(path, contents);
                 Pending.Remove(path);
+                if (GivenUp.Count > 0)
+                {
+                    TryGivenUpAgain();
+                    StartWorker();
+                }
             }
             // Gerade gesperrt: im Hintergrund weiter versuchen
             if (TryWrite(job)) return true;
@@ -65,6 +84,7 @@ namespace EchoBrowser.Services
             Job[] jobs;
             lock (Sync)
             {
+                TryGivenUpAgain();
                 jobs = Pending.Values.ToArray();
                 Pending.Clear();
             }
@@ -126,13 +146,12 @@ namespace EchoBrowser.Services
                 if (job.Attempt + 1 >= MaxAttempts)
                 {
                     Log.Error($"{Path.GetFileName(job.Path)} konnte nach mehreren Versuchen nicht gespeichert werden");
+                    if (Latest[job.Path] == job.Version) GivenUp[job.Path] = job;
                     return;
                 }
                 if (Latest[job.Path] != job.Version || Pending.ContainsKey(job.Path)) return; // es gibt Neueres
                 Pending[job.Path] = job with { Attempt = job.Attempt + 1 };
-                if (_running) return;
-                _running = true;
-                _worker = Task.Run(DrainAsync);
+                StartWorker();
             }
         }
 
