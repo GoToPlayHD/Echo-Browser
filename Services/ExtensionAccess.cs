@@ -60,13 +60,15 @@ namespace EchoBrowser.Services
         /// Festlegung aus dem geänderten Manifest ablesen, falls die Datei damit verloren ging. Null: Es gibt keine. Passt nichts
         /// genau, gilt die engste.
         /// </summary>
-        public static ExtensionSiteAccess? Recover(string extensionFolder)
+        /// <param name="saved">Festlegung aus der Sicherung. Führt sie zum selben Manifest, ist sie es: Raten ließe sich nur die Wirkung.</param>
+        public static ExtensionSiteAccess? Recover(string extensionFolder, ExtensionSiteAccess? saved = null)
         {
             string originalPath = Path.Combine(extensionFolder, OriginalFileName);
             if (!File.Exists(originalPath)) return null;
             var original = ExtensionManifest.Read(originalPath) ?? throw new InvalidDataException(OriginalFileName);
             var manifest = ExtensionManifest.Read(Path.Combine(extensionFolder, "manifest.json")) ?? throw new InvalidDataException("manifest.json");
 
+            if (saved != null && Fits(saved)) return saved;
             var hosts = HostPatterns(manifest).Where(p => p != AllUrls).ToList();
             var added = hosts.Except(HostPatterns(original), StringComparer.Ordinal);
             var restricted = Normalize(hosts.Count > 0 ? ExtensionSiteAccess.OnlySites : ExtensionSiteAccess.OnClick, hosts.Select(ExtensionPermissions.HostOfPattern));

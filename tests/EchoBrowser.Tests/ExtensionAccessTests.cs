@@ -91,6 +91,16 @@ public sealed class ExtensionAccessTests : IDisposable
     }
 
     [Fact]
+    public void LostChoice_TrustsTheBackupOnlyIfItStillFits()
+    {
+        Write(ActiveTabOnly);
+        var chosen = Access(ExtensionSiteAccess.Requested, "example.org"); // im Manifest nicht von »nur ausgewählte« zu unterscheiden
+        ExtensionAccess.Apply(_dir, chosen);
+        Assert.Same(chosen, ExtensionAccess.Recover(_dir, chosen));
+        Assert.Equal(ExtensionSiteAccess.OnlySites, ExtensionAccess.Recover(_dir, Access(ExtensionSiteAccess.All))!.Mode); // veraltet
+    }
+
+    [Fact]
     public void OnClick_RemovesEverythingAndRequested_RestoresIt()
     {
         Write(EverySite);

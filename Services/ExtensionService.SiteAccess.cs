@@ -171,7 +171,7 @@ namespace EchoBrowser.Services
             lock (_siteAccessLock)
             {
                 if (IsSiteAccessKnown()) return;
-                if (ExtensionAccess.Recover(folder) is { } access) SiteAccess.Access[extensionId] = access;
+                if (ExtensionAccess.Recover(folder, FindSiteAccess(extensionId)) is { } access) SiteAccess.Access[extensionId] = access;
                 else SiteAccess.Access.Remove(extensionId);
                 SaveSiteAccess();
             }
