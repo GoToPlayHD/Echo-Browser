@@ -26,13 +26,23 @@
   const waiting = new Map();
   let askedAt = 0, nextQuestion = 0;
 
+  // Diese Sperre gehört der Seite, solange es sie gibt. Bekommt sie ein anderer, ist die Seite weg
+  const lockOf = page => `echo-page-${page}`;
+  if (pageId) navigator.locks.request(lockOf(pageId), () => new Promise(() => {}));
+
+  async function hasOpenPage() {
+    if (self.clients) return (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).length > 0;
+    return (self.chrome.extension?.getViews?.() || []).some(view => view.__echoTabs); // Hintergrundseite (Manifest V2)
+  }
+
   async function askPage(question, patience) {
-    if (!channel || !self.clients || Date.now() - askedAt < 2000) return undefined;
-    if ((await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).length === 0) return undefined;
+    if (!channel || Date.now() - askedAt < 2000 || !await hasOpenPage()) return undefined;
     const id = `${Date.now()}-${nextQuestion++}`;
-    const reply = new Promise(resolve => waiting.set(id, resolve));
+    const ends = [new Promise(resolve => waiting.set(id, resolve)), sleep(patience)], over = new AbortController();
     channel.postMessage({ id, question });
-    const answer = await Promise.race([reply, sleep(patience)]);
+    if (question.page) ends.push(navigator.locks.request(lockOf(question.page), { signal: over.signal }, () => undefined).catch(() => undefined));
+    const answer = await Promise.race(ends);
+    over.abort();
     waiting.delete(id);
     // Es ist nur eine gewöhnliche Seite offen (Optionen in einem Tab): nicht bei jeder Abfrage erneut warten
     if (!answer) askedAt = Date.now();
@@ -44,6 +54,7 @@
       const { question } = data;
       if (question && isPage && self === top) {
         if (question.page && question.page !== pageId) return; // Popup und Seitenleiste zugleich offen: nicht doppelt
+        if (question.until < Date.now()) return; // der Hintergrund hat sich inzwischen selbst geholfen
         const answer = question.request ? { value: await askEcho(question.request) } : { state: pageState(), page: pageId };
         channel.postMessage({ id: data.id, answer });
       } else if (data.answer) {
@@ -91,11 +102,15 @@
     self.__echoAnswer = (id, answer) => requests.get(id)?.(answer);
   }
 
-  // Der Hintergrund hat selbst keine Verbindung zu Echo, eine offene Seite der Erweiterung aber schon
+  // Der Hintergrund hat selbst keine Verbindung zu Echo, eine offene Seite der Erweiterung aber schon. Liefert { value };
+  // ohne value, wenn die Seite verschwand, bevor Echos Antwort da war – und gar nichts, wenn niemand offen ist
   async function askEchoThroughPage(request) {
-    if (isPage) return askEcho(request);
-    if (!await currentState()) return undefined;
-    return (await askPage({ page: answeringPage, request }, 6000))?.value;
+    if (isPage) return { value: await askEcho(request) };
+    const state = await currentState();
+    if (!state) return undefined;
+    // Für den Hintergrund zählt das zuletzt benutzte Fenster, nicht das, in dem die Seite steckt
+    const question = { page: answeringPage, request: { ...request, window: state.focused }, until: Date.now() + 6000 };
+    return { value: (await askPage(question, 6000))?.value };
   }
 
   /* ---------- Tabwechsel ---------- */
@@ -194,13 +209,13 @@
         }
         knownBlank = active.id;
       }
-      return [arrange(list, active.windowId, lastNumber)];
+      return [{ ...arrange(list, active.windowId, lastNumber), isGuess: true }];
     }
 
     function arrange(list, realId, id) {
       const result = list.map((tab, index) => {
-        const isActive = tab.windowId === realId;
-        return { ...tab, windowId: id, index, active: isActive, highlighted: isActive, selected: isActive };
+        const isActive = tab.windowId === realId, windowId = openedWindows.has(tab.windowId) ? tab.windowId : id;
+        return { ...tab, windowId, index, active: isActive, highlighted: isActive, selected: isActive };
       });
       return { id, realId, realIds: list.map(tab => tab.windowId), tabs: result, active: result.find(tab => tab.active) || null };
     }
@@ -223,6 +238,9 @@
       return { id, realId: id, realIds: [id], tabs: own, active: own[0] };
     }
 
+    // Tabs, die für die Erweiterung ein eigenes Fenster sind, stehen in Echo trotzdem mitten unter den anderen
+    const onlyOwnTabs = w => ({ ...w, tabs: w.tabs.filter(tab => tab.windowId === w.id) });
+
     // Für Popup und Seitenleiste ist das zuletzt benutzte Fenster nicht unbedingt das eigene
     const lastFocused = list => list.find(w => w.id === (isPage ? pageState().focused : undefined)) || list[0];
 
@@ -235,7 +253,7 @@
       if (windowType && windowType !== 'normal') return [];
 
       const focused = lastFocused(list);
-      const wanted = windowId === undefined || windowId === -1 ? list : [findWindow(list, windowId)].filter(Boolean);
+      const wanted = windowId === undefined || windowId === -1 ? list : [findWindow(list, windowId)].filter(Boolean).map(w => windowId === -2 ? w : onlyOwnTabs(w));
       return wanted
         .filter(w => (currentWindow === undefined || currentWindow === (w === list[0])) &&
           (lastFocusedWindow === undefined || lastFocusedWindow === (w === focused)))
@@ -279,8 +297,8 @@
         } catch (error) {
           // Ohne Angabe liefert Chrome JPEG
           const request = { type: 'capture', format: options.format === 'png' ? 'png' : 'jpeg', tab: target?.realId };
-          const image = await askEchoThroughPage(request);
-          if (image) return image;
+          const answer = await askEchoThroughPage(request);
+          if (answer?.value) return answer.value;
           throw error;
         }
       });
@@ -290,31 +308,38 @@
     // tab.id, um danach in genau diesen Tab zu schreiben (Anmeldung im Postfach) – ohne ID bliebe die Seite leer
     async function openTab(create, props) {
       const { windowId, ...rest } = props || {}; // unsere Nummer kennt WebView2 nicht
-      const url = rest.url && new URL(rest.url, location.href).href;
+      const url = rest.url && new URL(rest.url, root).href; // wie Chromium: nicht ab dem Ordner der Seite
       const isActive = rest.active !== false;
       // Die Bitte an Echo muss hinaus, bevor hier irgendetwas wartet: Viele Popups schließen sich gleich nach dem Aufruf
       const request = { type: 'create', url, active: isActive };
-      const asked = isPage ? askEcho(request) : undefined;
+      const asked = isPage ? askEchoThroughPage(request) : undefined;
       const before = new Set((await call(query, {})).map(tab => tab.id));
       // Von Adresse und Tabwechsel weiß WebView2 in diesem Augenblick oft noch nichts
       const asCreated = async tab => ({
         ...await asChromeWould(tab), ...(url && tab.url !== url ? { pendingUrl: url } : {}), active: isActive, highlighted: isActive, selected: isActive
       });
 
-      // Unter dieser Nummer kennt WebView2 den neuen Tab
-      const number = isPage ? await asked : await askEchoThroughPage(request);
-      if (number === false) throw new Error(`Cannot open ${url}`);
-      if (!isPage && number === undefined) {
-        const created = await call(create, rest);
+      // Unter dieser Nummer kennt WebView2 den neuen Tab. false: Solche Adressen öffnet Echo nicht (about:blank, data:)
+      const answer = await (asked || askEchoThroughPage(request)), number = answer?.value;
+      if (isPage && number === false) throw new Error(`Cannot open ${url}`);
+      if (!isPage && typeof number !== 'number') {
+        // Die Seite ist weg, bevor die Nummer da war. Den Tab kann es trotzdem geben – dann keinen zweiten
+        let isOpen = false;
+        for (let i = 0; answer && number === undefined && !isOpen && i < 10; i++) {
+          if (i > 0) await sleep(100);
+          isOpen = (await call(query, {})).some(tab => !before.has(tab.id) && (!url || [tab.url, tab.pendingUrl].includes(url) || tab.url === undefined));
+        }
+        const created = isOpen ? undefined : await call(create, rest);
         if (created?.id !== undefined) return asCreated(created);
       }
-      for (let i = 0; i < 50; i++) {
+      for (let i = 0; i < (number === false ? 15 : 50); i++) {
         const all = await call(query, {}), fresh = all.filter(tab => !before.has(tab.id));
         const match = all.find(tab => tab.windowId === number) || fresh.find(tab => url && (tab.pendingUrl === url || tab.url === url)) ||
           (i > 4 ? fresh[fresh.length - 1] : undefined);
         if (match) return asCreated(match);
         await sleep(100);
       }
+      if (number === false) throw new Error(`Cannot open ${url}`);
     }
 
     if (tabs.create) {
@@ -343,8 +368,10 @@
       });
       replace(windows, 'getAll', async ([options]) => {
         if (options?.windowTypes && !options.windowTypes.includes('normal')) return [];
-        const list = await echoWindows();
-        return Promise.all(list.map(w => describe(w, w === lastFocused(list), options)));
+        const list = await echoWindows(), last = lastFocused(list);
+        const opened = [...openedWindows].map(id => findWindow(list, id)).filter(Boolean);
+        const focused = openedWindows.has(last?.realId) ? last.realId : last?.id;
+        return Promise.all([...list.map(onlyOwnTabs), ...opened].map(w => describe(w, w.id === focused, options)));
       });
       replace(windows, 'get', async ([id, options]) => {
         const list = await echoWindows(), w = findWindow(list, id);
@@ -414,17 +441,19 @@
       const event = tabs.onActivated;
       const add = original(event, 'addListener');
       const listeners = new Set();
-      let lastActive = new Map(), isWatching = false; // vorderer Tab je Fenster
+      let lastActive = new Map(), wasGuess = false, isWatching = false; // vorderer Tab je Fenster
       const check = async silent => {
         const list = await echoWindows();
-        const before = lastActive, wasActive = new Set(before.values());
+        // Eine geratene Fensternummer sagt nichts darüber, was in dem Fenster vorher vorne war
+        const before = wasGuess ? new Map() : lastActive, wasActive = new Set(lastActive.values());
+        wasGuess = Boolean(list[0]?.isGuess);
         lastActive = new Map(list.map(w => [w.id, w.active?.id]));
         if (silent === true) return;
         for (const w of list) {
           // Ein Fenster, von dem hier noch nichts bekannt war (eben aufgewacht, Popup eben geöffnet): Dort ist nichts
           // geschehen, außer es ist das aktuelle
           if (!w.active || wasActive.has(w.active.id) || (!before.has(w.id) && w !== list[0])) continue;
-          for (const listener of [...listeners]) listener({ tabId: w.active.id, windowId: w.id });
+          for (const listener of [...listeners]) listener({ tabId: w.active.id, windowId: w.active.windowId });
         }
       };
 

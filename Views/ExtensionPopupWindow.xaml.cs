@@ -80,8 +80,8 @@ namespace EchoBrowser.Views
         }
 
         /// <summary>
-        /// Ein Tab kommt nach vorne: gleich verschwinden, aber erst enden, wenn die Erweiterung eine Weile nichts mehr öffnet.
-        /// Sonst bliebe es bei »Alle öffnen« beim ersten Tab.
+        /// Gleich verschwinden, aber erst enden, wenn die Erweiterung eine Weile nichts mehr öffnet. Sonst bliebe es bei »Alle
+        /// öffnen« beim ersten Tab, und ihr Hintergrund könnte Echo um keinen mehr bitten.
         /// </summary>
         public void CloseSoon()
         {

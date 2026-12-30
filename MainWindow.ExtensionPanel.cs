@@ -83,11 +83,12 @@ namespace EchoBrowser
                     service.GetDetails(ext.Id, ext.Name)?.OptionsPage, service.GetExtensionIconPath(ext.Id, ext.Name)));
                 // Links und fremde Seiten gehören in einen Tab – dort gibt es Adressleiste, Shield und Download-Ablauf
                 view.OpenInTabRequested += url => { LeavePopup(view); AddNewTab(url); };
-                view.CreateTab = (url, activate) => CreateTabForExtensionAsync(view, url, activate);
+                view.CreateTab = (url, activate, windowNumber) => CreateTabForExtensionAsync(view, url, activate, windowNumber);
                 view.ManageRequested += () => { LeavePopup(view); OpenExtensionManager(ext.Id); };
                 view.CaptureTab = (format, tabNumber) => CaptureTabForExtensionAsync(ext.Id, format, tabNumber);
                 view.DockRequested += dock => { if (dock) DockExtension(view); else UndockExtension(view); };
                 view.CloseRequested += () => CloseExtension(view);
+                view.PageClosed += () => CloseExtensionSoon(view);
 
                 if (IsDockedByDefault(ext.Id)) ShowDockedExtension(view);
                 else ShowExtensionPopup(view, anchor, isVisible: false); // sichtbar erst, wenn es wirklich ein Popup gibt
@@ -134,11 +135,15 @@ namespace EchoBrowser
                     if (_dockedExtension != view) MoveToPanel(view);
                     view.WebView.Focus();
                     return;
+
+                case ExtensionView.ActionResult.ClickDispatched:
+                    // Sie hat den Klick bekommen. Öffnet sie daraufhin einen Tab, bittet sie Echo über diese Ansicht darum
+                    CloseExtensionSoon(view);
+                    return;
             }
 
-            // Kein Popup: Die Erweiterung hat den Klick bekommen (öffnet z.B. selbst einen Tab) – oder es gibt nichts zu tun
+            // Es gibt nichts zu tun
             CloseExtension(view);
-            if (result != ExtensionView.ActionResult.NoAction) return;
             if (!string.IsNullOrWhiteSpace(view.Target.OptionsPage)) AddNewTab($"chrome-extension://{ext.Id}/{view.Target.OptionsPage}");
             else ThemedDialogWindow.ShowMessage(this, ext.Name, Tr.Format("Ext_NoPopupDefined", ext.Name));
         }
@@ -200,14 +205,17 @@ namespace EchoBrowser
         /// chrome.tabs.create() aus dem Popup. Öffnet es mehrere Tabs nacheinander, darf es sich nicht beim ersten schließen –
         /// und bei Hintergrund-Tabs gar nicht (wie Chrome).
         /// </summary>
-        private async System.Threading.Tasks.Task<int?> CreateTabForExtensionAsync(ExtensionView view, string? url, bool activate)
+        /// <param name="windowNumber">Fenster, in das der Tab gehört, wenn es nicht dieses ist: Der Hintergrund der Erweiterung
+        /// meint das zuletzt benutzte, angedockt sein kann sie in einem anderen.</param>
+        private async System.Threading.Tasks.Task<int?> CreateTabForExtensionAsync(ExtensionView view, string? url, bool activate, int? windowNumber)
         {
+            var window = ExtensionWindows().FirstOrDefault(w => w._extensionWindowNumber == windowNumber) ?? this;
             var popup = activate && _activeExtensionPopup?.View == view ? _activeExtensionPopup : null;
-            if (AddNewTab(url, activateTab: activate) is not { } tab) return null;
+            if (window.AddNewTab(url, activateTab: activate) is not { } tab) return null;
             popup?.CloseSoon();
 
             // Der Tab ist erst nach einem Augenblick bereit. Die Seite wartet darauf, bevor sie weitermacht
-            for (int i = 0; i < 40 && !view.IsDisposed && Tabs.Contains(tab); i++)
+            for (int i = 0; i < 40 && !view.IsDisposed && window.Tabs.Contains(tab); i++)
             {
                 if (await ExtensionWindowIdOf(tab.WebView) is { } id)
                 {
@@ -334,6 +342,13 @@ namespace EchoBrowser
         {
             if (_dockedExtension == view) CloseDockedExtension();
             else if (_activeExtensionPopup?.View == view) _activeExtensionPopup.Close();
+        }
+
+        /// <summary>Wie <see cref="CloseExtension"/>, aber die Seite eines Popups läuft noch einen Augenblick unsichtbar weiter.</summary>
+        private void CloseExtensionSoon(ExtensionView view)
+        {
+            if (_activeExtensionPopup?.View == view) _activeExtensionPopup.CloseSoon();
+            else CloseExtension(view);
         }
 
         /// <summary>Erweiterung ausgeschaltet, entfernt oder neu geladen: Ihre offenen Seiten sind tot, in allen Fenstern.</summary>

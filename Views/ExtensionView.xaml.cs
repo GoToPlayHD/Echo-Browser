@@ -43,6 +43,9 @@ namespace EchoBrowser.Views
         /// <summary>Andocken (true) oder lösen (false).</summary>
         public event Action<bool>? DockRequested;
         public event Action? CloseRequested;
+
+        /// <summary>window.close(): Der Hintergrund kann noch etwas über diese Seite öffnen wollen (extension-compat.js).</summary>
+        public event Action? PageClosed;
         public event Action? Disposed;
         public event Action? ManageRequested;
 
@@ -162,10 +165,11 @@ namespace EchoBrowser.Views
         public Func<CoreWebView2CapturePreviewImageFormat, int?, Task<string?>>? CaptureTab { get; set; }
 
         /// <summary>
-        /// Öffnet einen Tab für chrome.tabs.create(): Adresse (null = Startseite) und ob er nach vorne kommt. Liefert die Nummer,
-        /// unter der Erweiterungen den Tab finden (<see cref="ExtensionPopupWindow"/> bleibt so lange bestehen).
+        /// Öffnet einen Tab für chrome.tabs.create(): Adresse (null = Startseite), ob er nach vorne kommt und in welchem Fenster
+        /// (null = dieses). Liefert die Nummer, unter der Erweiterungen den Tab finden (<see cref="ExtensionPopupWindow"/>
+        /// bleibt so lange bestehen).
         /// </summary>
-        public Func<string?, bool, Task<int?>>? CreateTab { get; set; }
+        public Func<string?, bool, int?, Task<int?>>? CreateTab { get; set; }
 
         /// <summary>
         /// Nachrichten der Kompatibilitätsschicht (extension-compat.js), die einzigen, die eine Erweiterung an Echo schicken
@@ -186,13 +190,14 @@ namespace EchoBrowser.Views
                     case "create" when CreateTab != null:
                         string? url = Text(root, "url");
                         bool isActive = !root.TryGetProperty("active", out var active) || active.ValueKind != JsonValueKind.False;
+                        int? window = Number(root, "window");
                         // Erst das WebView2-Ereignis verlassen, bevor ein neuer Tab entsteht
                         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Normal);
-                        answer = url == null || MayOpen(url) ? await CreateTab(url, isActive) : false;
+                        answer = url == null || MayOpen(url) ? await CreateTab(url, isActive, window) : false;
                         break;
                     case "capture" when CaptureTab != null:
                         var format = Text(root, "format") == "png" ? CoreWebView2CapturePreviewImageFormat.Png : CoreWebView2CapturePreviewImageFormat.Jpeg;
-                        answer = await CaptureTab(format, root.TryGetProperty("tab", out var tab) && tab.TryGetInt32(out int tabNumber) ? tabNumber : null);
+                        answer = await CaptureTab(format, Number(root, "tab"));
                         break;
                     default:
                         return;
@@ -207,6 +212,9 @@ namespace EchoBrowser.Views
 
             static string? Text(JsonElement root, string name) =>
                 root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+            static int? Number(JsonElement root, string name) =>
+                root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) ? number : null;
         }
 
         private bool MayOpen(string url) => NavigationPolicy.IsWebUrl(url) || url.StartsWith(_origin, StringComparison.OrdinalIgnoreCase);
@@ -228,7 +236,7 @@ namespace EchoBrowser.Views
                 e.Handled = true;
                 RequestTab(e.Uri);
             };
-            core.WindowCloseRequested += (s, e) => Dispatcher.BeginInvoke(() => CloseRequested?.Invoke());
+            core.WindowCloseRequested += (s, e) => Dispatcher.BeginInvoke(() => PageClosed?.Invoke());
             core.ProcessFailed += (s, e) =>
             {
                 if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited)
