@@ -127,6 +127,7 @@ namespace EchoBrowser
 
                 var core = webView.CoreWebView2;
                 tab.Environment = env;
+                if (core != null) PageClosing.KeepWindowOpen(webView);
                 // Beim letzten Beenden nicht fertig gelöschte Browserdaten: vor der ersten Seite nachholen
                 if (core != null && !_isIncognito) await BrowsingDataService.FinishPendingAsync(core.Profile);
                 if (core != null && (!_isIncognito || _incognitoWithExtensions))
@@ -300,7 +301,7 @@ namespace EchoBrowser
                 // window.close() aus einem Popup (z.B. nach der OAuth-Anmeldung) schließt den Tab.
                 // Chromium erlaubt das nur Fenstern, die per Skript geöffnet wurden.
                 Bind(tab, h => core.WindowCloseRequested += h, h => core.WindowCloseRequested -= h,
-                    new EventHandler<object>((s, args) => CloseTab(tab, rememberForReopen: false)));
+                    new EventHandler<object>((s, args) => Dispatcher.BeginInvoke(() => CloseTab(tab, rememberForReopen: false))));
             }
 
             AttachNavigationEvents(tab, webView);
@@ -634,7 +635,12 @@ namespace EchoBrowser
                 string currentSrc = webView.CoreWebView2?.Source ?? "";
                 if (currentSrc.Length > 0 && !InternalPages.Is(currentSrc, InternalPages.Crashed))
                 {
-                    if (args.IsNewDocument) PrepareFaviconForNavigation(tab, currentSrc);
+                    if (args.IsNewDocument)
+                    {
+                        PrepareFaviconForNavigation(tab, currentSrc);
+                        // Eingetippt oder über »Zurück« erreicht: Sonst bliebe der Titel der vorigen Website stehen
+                        tab.Title = InternalPageTitle(currentSrc) ?? tab.Title;
+                    }
                     tab.Url = InternalPages.Normalize(currentSrc);
                 }
 
@@ -746,22 +752,23 @@ namespace EchoBrowser
             }
         }
 
+        /// <summary>Tab-Titel einer internen Seite in der Sprache von Echo, sonst null.</summary>
+        private string? InternalPageTitle(string url) => InternalPages.GetPageName(url) switch
+        {
+            InternalPages.Start or InternalPages.NewTab => Tr.Get(_isIncognito ? "Tab_NewTabIncognito" : "Tab_NewTab"),
+            InternalPages.Settings => Tr.Get("Tab_Settings"),
+            InternalPages.Extensions => Tr.Get("Ext_Title"),
+            _ => null
+        };
+
         /// <summary>Erste Navigation: Startseite, Einstellungen oder die angeforderte URL.</summary>
         private void NavigateInitially(BrowserTab tab, WebView2 webView, string initialUrl)
         {
             if (initialUrl == StartPageService.StartPageUrl || initialUrl == BlankUrl)
             {
-                tab.Title = Tr.Get(_isIncognito ? "Tab_NewTabIncognito" : "Tab_NewTab");
                 initialUrl = StartPageService.StartPageUrl;
             }
-            else if (initialUrl == SettingsPageService.SettingsPageUrl)
-            {
-                tab.Title = Tr.Get("Tab_Settings");
-            }
-            else if (InternalPages.Is(initialUrl, InternalPages.Extensions))
-            {
-                tab.Title = Tr.Get("Ext_Title");
-            }
+            tab.Title = InternalPageTitle(initialUrl) ?? tab.Title;
 
             if (webView.CoreWebView2 is not { } core) return;
             if (!NavigateTab(tab, core, initialUrl))

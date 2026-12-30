@@ -25,15 +25,7 @@ namespace EchoBrowser
         {
             if (tab.WebView?.CoreWebView2 == null || !InternalPages.IsInternalUrl(tab.Url)) return;
 
-            if (IsStartPage(tab.Url))
-            {
-                tab.Title = Tr.Get(_isIncognito ? "Tab_NewTabIncognito" : "Tab_NewTab");
-            }
-            else if (InternalPages.Is(tab.Url, InternalPages.Settings)) // auch an einem Bereich geöffnet (echo://settings#…)
-            {
-                tab.Title = Tr.Get("Tab_Settings");
-            }
-
+            tab.Title = InternalPageTitle(tab.Url) ?? tab.Title;
             // Die Seite wird beim Neuladen frisch erzeugt (MainWindow.InternalPages.cs)
             tab.WebView.CoreWebView2.Reload();
         }
