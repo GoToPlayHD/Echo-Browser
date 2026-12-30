@@ -56,6 +56,34 @@ namespace EchoBrowser.Services
             return after != before;
         }
 
+        /// <summary>
+        /// Festlegung aus dem geänderten Manifest ablesen, falls die Datei damit verloren ging. Null: Es gibt keine. Passt nichts
+        /// genau, gilt die engste.
+        /// </summary>
+        public static ExtensionSiteAccess? Recover(string extensionFolder)
+        {
+            string originalPath = Path.Combine(extensionFolder, OriginalFileName);
+            if (!File.Exists(originalPath)) return null;
+            var original = ExtensionManifest.Read(originalPath) ?? throw new InvalidDataException(OriginalFileName);
+            var manifest = ExtensionManifest.Read(Path.Combine(extensionFolder, "manifest.json")) ?? throw new InvalidDataException("manifest.json");
+
+            var hosts = HostPatterns(manifest).Where(p => p != AllUrls).ToList();
+            var added = hosts.Except(HostPatterns(original), StringComparer.Ordinal);
+            var restricted = Normalize(hosts.Count > 0 ? ExtensionSiteAccess.OnlySites : ExtensionSiteAccess.OnClick, hosts.Select(ExtensionPermissions.HostOfPattern));
+            return new[] { restricted, Normalize(ExtensionSiteAccess.Requested, added.Select(ExtensionPermissions.HostOfPattern)), Normalize(ExtensionSiteAccess.All, null) }
+                .FirstOrDefault(Fits) ?? restricted;
+
+            bool Fits(ExtensionSiteAccess access)
+            {
+                var changed = (JsonObject)original.DeepClone();
+                Change(changed, access);
+                return AccessProperties.All(p => JsonNode.DeepEquals(Reread(changed[p]), Reread(manifest[p])));
+            }
+
+            // Eingetragenes und Gelesenes vergleicht DeepEquals sonst nicht als gleich
+            static JsonNode? Reread(JsonNode? node) => node == null ? null : JsonNode.Parse(node.ToJsonString());
+        }
+
         private static void Change(JsonObject manifest, ExtensionSiteAccess access)
         {
             switch (access.Mode)

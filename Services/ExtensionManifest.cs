@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -48,20 +47,31 @@ namespace EchoBrowser.Services
             AtomicFile.WriteAllText(path, ToText(manifest));
         }
 
-        /// <summary>Manifest für <see cref="ExtensionService.TryOutAsync"/>. Fehlt eine Datei des Hintergrunds, bleibt er stehen: Das soll auffallen.</summary>
+        internal const string EmptyScript = "echo-tryout.js", EmptyPage = "echo-tryout.html";
+
+        /// <summary>
+        /// Manifest für <see cref="ExtensionService.TryOutAsync"/>: eigene ID, und der Hintergrund läuft leer. Was an ihm nicht
+        /// stimmt (fehlende Dateien, falsche Angaben), bleibt stehen, denn das soll auffallen.
+        /// </summary>
         public static string ForTryOut(string folder)
         {
             var manifest = Read(Path.Combine(folder, "manifest.json")) ?? throw new JsonException("manifest.json");
             manifest.Remove("key");
             if (manifest["background"] is JsonObject background)
             {
-                var files = (background["scripts"] as JsonArray ?? new JsonArray()).Append(background["service_worker"]).Append(background["page"]);
-                if (files.OfType<JsonValue>().All(f => f.TryGetValue(out string? file) && Exists(file))) manifest.Remove("background");
+                if (Exists(background["service_worker"])) background["service_worker"] = EmptyScript;
+                if (Exists(background["page"])) background["page"] = EmptyPage;
+                var scripts = background["scripts"] as JsonArray ?? new JsonArray();
+                for (int i = 0; i < scripts.Count; i++)
+                {
+                    if (Exists(scripts[i])) scripts[i] = EmptyScript;
+                }
             }
             return ToText(manifest);
 
-            bool Exists(string file)
+            bool Exists(JsonNode? node)
             {
+                if (node is not JsonValue value || !value.TryGetValue(out string? file)) return false;
                 string path = Path.GetFullPath(Path.Combine(folder, file.TrimStart('/')));
                 return ExtensionService.IsInside(folder, path) && File.Exists(path);
             }

@@ -152,11 +152,28 @@ namespace EchoBrowser.Services
         {
             try
             {
-                ApplySiteAccess(folder, IdOfFolder(folder));
+                string? id = IdOfFolder(folder);
+                if (id != null) RecoverSiteAccess(folder, id);
+                ApplySiteAccess(folder, id);
             }
             catch (Exception ex)
             {
                 Log.Warn($"Zugriff der Erweiterung konnte nicht geändert werden: {Path.GetFileName(folder)}", ex);
+            }
+        }
+
+        /// <summary>
+        /// Die Datei war beschädigt: Was zuletzt galt, steht noch im Manifest der Kopie. Ohne das hielte Echo die Einschränkung
+        /// beim nächsten Start für aufgehoben, und ein Update bekäme alle Rechte.
+        /// </summary>
+        private void RecoverSiteAccess(string folder, string extensionId)
+        {
+            lock (_siteAccessLock)
+            {
+                if (IsSiteAccessKnown()) return;
+                if (ExtensionAccess.Recover(folder) is { } access) SiteAccess.Access[extensionId] = access;
+                else SiteAccess.Access.Remove(extensionId);
+                SaveSiteAccess();
             }
         }
 

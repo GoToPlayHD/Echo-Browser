@@ -64,6 +64,32 @@ public sealed class ExtensionAccessTests : IDisposable
         Assert.Equal(new[] { "https://*.maps.google.com/maps/*" }, scripts[1]); // Schema und Pfad des Skripts bleiben
     }
 
+    /// <summary>Geht die Datei mit den Festlegungen verloren, steht noch im Manifest, was zuletzt galt.</summary>
+    [Theory]
+    [InlineData(ExtensionSiteAccess.OnlySites, "example.org localhost 127.0.0.1")]
+    [InlineData(ExtensionSiteAccess.OnClick, "")]
+    [InlineData(ExtensionSiteAccess.Requested, "example.org")]
+    [InlineData(ExtensionSiteAccess.All, "")]
+    public void LostChoice_IsReadFromTheManifest(string mode, string sites)
+    {
+        foreach (string manifest in new[] { EverySite, ActiveTabOnly, ActiveTabOnly.Replace("3", "2"), ActiveTabOnly.Replace("\"scripting\"", "\"scripting\", \"https://*.google.com/*\"").Replace("3", "2") })
+        {
+            Write(manifest);
+            Assert.Null(ExtensionAccess.Recover(_dir)); // unverändert
+
+            ExtensionAccess.Apply(_dir, Access(mode, sites.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+            string applied = JsonSerializer.Serialize(Manifest);
+            var recovered = ExtensionAccess.Recover(_dir);
+            if (applied == JsonSerializer.Serialize(JsonDocument.Parse(manifest).RootElement)) recovered ??= new ExtensionSiteAccess(); // nichts zu ändern
+            Assert.False(ExtensionAccess.Apply(_dir, recovered)); // dieselbe Wirkung
+            Assert.Equal(applied, JsonSerializer.Serialize(Manifest));
+            // »Alle« ändert hier nichts und ist von »wie verlangt« nicht zu unterscheiden
+            if (manifest == EverySite && mode != ExtensionSiteAccess.All) Assert.Equal((mode, sites), (recovered!.Mode, string.Join(' ', recovered.Sites)));
+
+            ExtensionAccess.Apply(_dir, null);
+        }
+    }
+
     [Fact]
     public void OnClick_RemovesEverythingAndRequested_RestoresIt()
     {

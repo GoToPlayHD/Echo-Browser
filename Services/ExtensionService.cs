@@ -101,20 +101,23 @@ namespace EchoBrowser.Services
 
         /// <summary>
         /// Wirft, wenn WebView2 das Paket ablehnt – zu prüfen, bevor eine andere Erweiterung ihm weicht. Die Probe läuft ohne
-        /// »key«, also unter eigener ID und ohne fremde Daten, und ohne Hintergrund: Er finge sonst schon an zu arbeiten.
+        /// »key«, also unter eigener ID und ohne fremde Daten, und mit leerem Hintergrund: Er finge sonst schon an zu arbeiten.
         /// </summary>
         public async Task TryOutAsync(CoreWebView2Profile profile, PreparedExtension prepared)
         {
             string path = Path.Combine(prepared.ManifestFolder, "manifest.json");
             string text = File.ReadAllText(path);
+            var empty = new[] { ExtensionManifest.EmptyScript, ExtensionManifest.EmptyPage }.Select(name => Path.Combine(prepared.ManifestFolder, name)).ToList();
             AtomicFile.WriteAllText(path, ExtensionManifest.ForTryOut(prepared.ManifestFolder));
             try
             {
+                foreach (string file in empty) File.WriteAllText(file, "");
                 await (await profile.AddBrowserExtensionAsync(prepared.ManifestFolder)).RemoveAsync();
             }
             finally
             {
                 AtomicFile.WriteAllText(path, text);
+                foreach (string file in empty) File.Delete(file);
             }
         }
 

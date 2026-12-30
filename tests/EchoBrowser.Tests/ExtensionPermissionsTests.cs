@@ -263,22 +263,24 @@ public class ExtensionPermissionsTests
         }
     }
 
-    /// <summary>Die Probe vor einer Ersetzung darf nichts starten, eine fehlende Hintergrunddatei aber nicht verschweigen.</summary>
+    /// <summary>Die Probe vor einer Ersetzung darf nichts starten, Fehler im Hintergrund aber nicht verschweigen.</summary>
     [Theory]
-    [InlineData("\"service_worker\": \"/bg.js\"", false)]
-    [InlineData("\"scripts\": [\"bg.js\"]", false)]
-    [InlineData("\"service_worker\": \"fehlt.js\"", true)]
-    [InlineData("\"scripts\": [\"bg.js\", \"fehlt.js\"]", true)]
-    public void TryOut_LeavesOutTheBackgroundUnlessItIsBroken(string background, bool stays)
+    [InlineData("{ \"service_worker\": \"/bg.js\", \"type\": 5 }", "{\"service_worker\":\"echo-tryout.js\",\"type\":5}")]
+    [InlineData("{ \"scripts\": [\"bg.js\", \"fehlt.js\"], \"persistent\": false }", "{\"scripts\":[\"echo-tryout.js\",\"fehlt.js\"],\"persistent\":false}")]
+    [InlineData("{ \"page\": \"bg.js\" }", "{\"page\":\"echo-tryout.html\"}")]
+    [InlineData("{ \"service_worker\": \"fehlt.js\" }", "{\"service_worker\":\"fehlt.js\"}")]
+    [InlineData("{ \"service_worker\": [\"bg.js\"] }", "{\"service_worker\":[\"bg.js\"]}")]
+    [InlineData("{ \"service_worker\": \"../bg.js\" }", "{\"service_worker\":\"../bg.js\"}")]
+    public void TryOut_RunsNothingButKeepsMistakes(string background, string expected)
     {
         string folder = Directory.CreateTempSubdirectory("echo-tryout-").FullName;
         try
         {
             File.WriteAllText(Path.Combine(folder, "bg.js"), "");
-            File.WriteAllText(Path.Combine(folder, "manifest.json"), "{ \"key\": \"QUFB\", \"name\": \"x\", \"background\": { " + background + " } }");
+            File.WriteAllText(Path.Combine(folder, "manifest.json"), "{ \"key\": \"QUFB\", \"name\": \"x\", \"background\": " + background + " }");
             var manifest = JsonDocument.Parse(ExtensionManifest.ForTryOut(folder)).RootElement;
             Assert.False(manifest.TryGetProperty("key", out _));
-            Assert.Equal(stays, manifest.TryGetProperty("background", out _));
+            Assert.Equal(expected, JsonSerializer.Serialize(manifest.GetProperty("background")));
         }
         finally { Directory.Delete(folder, recursive: true); }
     }
