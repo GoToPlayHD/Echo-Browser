@@ -183,12 +183,53 @@ namespace EchoBrowser
                     break;
 
                 case CoreWebView2ProcessFailedKind.BrowserProcessExited:
-                    if (_webViewEnvironment != null)
-                    {
-                        BrowserEnvironment.Invalidate(_webViewEnvironment);
-                    }
-                    RecreateTabWebView(tab, webView);
+                    _ = HandleBrowserExitedAsync(tab, webView, args.ExitCode);
                     break;
+            }
+        }
+
+        /// <summary>
+        /// Schließt eine Erweiterung ihr Anmeldefenster mit chrome.windows.remove(), meldet WebView2 dasselbe wie bei einem
+        /// Absturz, nur mit dem Exit-Code eines laufenden Programms. Dann ist der Tab zu schließen und nicht neu zu laden.
+        /// </summary>
+        private async Task HandleBrowserExitedAsync(BrowserTab tab, WebView2 webView, int exitCode)
+        {
+            const int stillActive = 259;
+            if (exitCode == stillActive && Tabs.Contains(tab) && await IsBrowserRunningAsync())
+            {
+                if (tab.WebView != webView) return;
+                AbandonDownloadsOf(t => t == tab);
+                tab.ActiveDownloads = 0;
+                CloseTab(tab, rememberForReopen: false, returnToOpener: true);
+                return;
+            }
+
+            if (_webViewEnvironment != null) BrowserEnvironment.Invalidate(_webViewEnvironment);
+            RecreateTabWebView(tab, webView);
+        }
+
+        /// <summary>
+        /// Antwortet der Browser noch über irgendeine andere Seite? Auch ein abstürzender Prozess kann einen Augenblick lang
+        /// noch als laufend gelten, antworten kann er nicht.
+        /// </summary>
+        private static async Task<bool> IsBrowserRunningAsync()
+        {
+            var windows = Application.Current.Windows.OfType<MainWindow>().ToList();
+            var views = windows.SelectMany(w => w.Tabs).Select(t => t.WebView).Concat(windows.SelectMany(w => w.OpenExtensionViews).Select(v => v.WebView));
+            return (await Task.WhenAll(views.OfType<WebView2>().ToList().Select(AnswersAsync))).Contains(true);
+
+            static async Task<bool> AnswersAsync(WebView2 webView)
+            {
+                try
+                {
+                    if (webView.CoreWebView2 is not { IsSuspended: false } core) return false;
+                    var answer = core.CallDevToolsProtocolMethodAsync("Browser.getVersion", "{}");
+                    return await Task.WhenAny(answer, Task.Delay(1000)) == answer && (await answer).Length > 0;
+                }
+                catch (Exception)
+                {
+                    return false; // abgestürzt oder gerade geschlossen
+                }
             }
         }
 
