@@ -218,6 +218,26 @@ public class ExtensionPermissionsTests
         }
     }
 
+    /// <summary>Den Schlüssel im Manifest kann jeder abschreiben; WebView2 vergibt danach die ID.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PrepareFromCrx_ReadsTheIdFromTheKey(bool asPem)
+    {
+        byte[] key = Enumerable.Range(0, 294).Select(i => (byte)(i * 7)).ToArray();
+        string text = Convert.ToBase64String(key);
+        if (asPem) text = $"-----BEGIN PUBLIC KEY-----\\n{text.Insert(64, "\\n")}\\n-----END PUBLIC KEY-----";
+        string crx = WriteCrx(new Dictionary<string, string> { ["manifest.json"] = $$"""{ "manifest_version": 3, "name": "x", "version": "1", "key": "{{text}}" }""" });
+
+        var prepared = ExtensionService.Instance.PrepareFromCrx(crx);
+        ExtensionService.Instance.DiscardPrepared(prepared);
+        File.Delete(crx);
+
+        Assert.Equal(ExtensionUpdates.IdFromBytes(System.Security.Cryptography.SHA256.HashData(key).AsSpan(0, 16)), prepared.KeyId);
+        Assert.NotEqual(prepared.StoreId, prepared.KeyId);          // die Unterschrift belegt eine andere
+        Assert.Null(ExtensionService.Instance.FindTakenOver(prepared)); // nichts installiert, was so heißt
+    }
+
     [Fact]
     public void PrepareFromCrx_WithoutManifest_LeavesNothingBehind()
     {

@@ -17,6 +17,7 @@ namespace EchoBrowser.Services
     /// <param name="ManifestFolder">Ordner mit der manifest.json, darin oder eine Ebene tiefer.</param>
     /// <param name="StoreId">Durch die Signatur belegte Erweiterungs-ID (für Updates), null bei unsignierten Paketen.</param>
     /// <param name="Origin">Ergebnis der Signaturprüfung (siehe <see cref="CrxPackage"/>).</param>
+    /// <param name="KeyId">ID, die WebView2 wegen »key« im Manifest vergibt; den kann jeder abschreiben. Null: neue ID aus dem Ordner.</param>
     public sealed record PreparedExtension(
         string RootFolder,
         string ManifestFolder,
@@ -24,7 +25,8 @@ namespace EchoBrowser.Services
         string? Version,
         ExtensionPermissionSummary Permissions,
         string? StoreId = null,
-        CrxOrigin Origin = CrxOrigin.Unsigned);
+        CrxOrigin Origin = CrxOrigin.Unsigned,
+        string? KeyId = null);
 
     public partial class ExtensionService
     {
@@ -72,7 +74,8 @@ namespace EchoBrowser.Services
                     root.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.String ? version.GetString() : null,
                     ExtensionPermissions.Describe(root),
                     package.ExtensionId,
-                    package.Origin);
+                    package.Origin,
+                    ExtensionManifest.IdFromKey(root));
 
                 // Ändert nur den Service Worker, nicht die Berechtigungen
                 ExtensionCompat.Apply(manifestFolder);
@@ -85,13 +88,36 @@ namespace EchoBrowser.Services
             }
         }
 
+        /// <summary>
+        /// ID der installierten Erweiterung, an deren Stelle dieses Paket träte, ohne dass seine Signatur es dazu berechtigt.
+        /// WebView2 gäbe ihm deren gespeicherte Daten und Rechte – vorher muss sie also weg.
+        /// </summary>
+        public string? FindTakenOver(PreparedExtension prepared)
+        {
+            if (prepared.KeyId == null || prepared.KeyId == prepared.StoreId) return null;
+            lock (_indexLock) return FolderIndex.ContainsKey(prepared.KeyId) ? prepared.KeyId : null;
+        }
+
         /// <summary>Nach Zustimmung des Nutzers: vorbereitete Erweiterung ins Profil laden.</summary>
         public async Task<CoreWebView2BrowserExtension?> InstallPreparedAsync(CoreWebView2Profile profile, PreparedExtension prepared)
         {
             try
             {
+                // Neue Kopie einer Erweiterung, die schon da ist: Was der Nutzer für sie festgelegt hat, gilt von Anfang an
+                string? replaced = null;
+                if (prepared.KeyId != null)
+                {
+                    await Task.Run(() => ApplySiteAccess(prepared.ManifestFolder, prepared.KeyId));
+                    lock (_indexLock) replaced = FolderIndex.GetValueOrDefault(prepared.KeyId);
+                }
+
                 var ext = await profile.AddBrowserExtensionAsync(prepared.ManifestFolder);
                 RememberExtensionFolder(ext, prepared.ManifestFolder);
+                if (replaced != null && ext?.Id == prepared.KeyId)
+                {
+                    ForgetUpdateData(replaced);
+                    DeleteCopy(replaced);
+                }
                 if (prepared.StoreId != null) RememberStoreId(prepared.ManifestFolder, prepared.StoreId);
                 return ext;
             }
@@ -331,7 +357,11 @@ namespace EchoBrowser.Services
             RememberEnabled(extensionId, isEnabled: true);
             ForgetPreferences(extensionId);
             ForgetUpdateData(folder);
+            DeleteCopy(folder);
+        }
 
+        private void DeleteCopy(string folder)
+        {
             try
             {
                 string root = Path.GetFullPath(_extensionsDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
@@ -589,10 +619,10 @@ namespace EchoBrowser.Services
                 if (Directory.Exists(folder) && IsEchoCopy(folder))
                 {
                     ExtensionCompat.Apply(folder);
-                    // Nach einem Update steht im Ordner wieder das unveränderte Manifest
                     TryApplySiteAccess(folder);
                 }
             }
+            ForgetDeletedFolders();
         }
 
         /// <summary>
@@ -674,7 +704,7 @@ namespace EchoBrowser.Services
                 {
                     AppSettingsService.Instance.Save();
                 }
-                if (RenameSiteAccess(SiteAccess, renamed)) SaveJson(SiteAccessFile, SiteAccess);
+                RenameSiteAccess(renamed);
                 await RememberDisabledExtensionsAsync(profile);
             }
             catch (Exception ex)

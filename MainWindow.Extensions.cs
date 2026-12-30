@@ -190,6 +190,34 @@ namespace EchoBrowser
             await RefreshExtensionsListAsync();
         }
 
+        /// <summary>Berechtigungen zeigen und nach Zustimmung installieren – für alle Wege, auf denen ein Paket zu Echo kommt.</summary>
+        /// <param name="source">Herkunft für die Nachfrage (ID oder Dateipfad).</param>
+        private async Task<(bool IsAccepted, CoreWebView2BrowserExtension? Extension)> ConfirmAndInstallAsync(
+            CoreWebView2Profile profile, PreparedExtension prepared, string source)
+        {
+            var service = ExtensionService.Instance;
+            try
+            {
+                string? takenOverId = service.FindTakenOver(prepared);
+                var takenOver = takenOverId == null ? null
+                    : (await profile.GetBrowserExtensionsAsync()).FirstOrDefault(e => e.Id.Equals(takenOverId, StringComparison.OrdinalIgnoreCase));
+                if (!ThemedDialogWindow.ShowExtensionInstallPrompt(this, prepared, source, takenOver?.Name))
+                {
+                    service.DiscardPrepared(prepared);
+                    return (false, null);
+                }
+
+                if (takenOver != null) await RemoveExtensionAsync(takenOver);
+                else if (takenOverId != null) service.ForgetExtension(takenOverId);
+            }
+            catch
+            {
+                service.DiscardPrepared(prepared);
+                throw;
+            }
+            return (true, await service.InstallPreparedAsync(profile, prepared));
+        }
+
         private FrameworkElement CreateDefaultExtensionIcon()
         {
             var icon = new System.Windows.Shapes.Path { Width = 13, Height = 13, Stretch = Stretch.Uniform };
@@ -296,13 +324,8 @@ namespace EchoBrowser
                 {
                     // Erst entpacken: Die Nachfrage zeigt die Berechtigungen aus dem Manifest
                     var prepared = await Task.Run(() => ExtensionService.Instance.PrepareFromCrx(dlg.FileName));
-                    if (!ThemedDialogWindow.ShowExtensionInstallPrompt(this, prepared, dlg.FileName))
-                    {
-                        ExtensionService.Instance.DiscardPrepared(prepared);
-                        return;
-                    }
-
-                    var ext = await ExtensionService.Instance.InstallPreparedAsync(profile, prepared);
+                    var (isAccepted, ext) = await ConfirmAndInstallAsync(profile, prepared, dlg.FileName);
+                    if (!isAccepted) return;
                     ThemedDialogWindow.ShowExtensionInstalledSuccess(this, ext?.Name ?? prepared.Name, ext?.Id);
                     await RefreshExtensionsListAsync();
                 }

@@ -364,13 +364,8 @@ namespace EchoBrowser
                 // Erst entpacken: Die Nachfrage zeigt die Berechtigungen aus dem Manifest
                 // Prüfen und Entpacken im Hintergrund: große Pakete würden sonst alle Fenster einfrieren
                 var prepared = await Task.Run(() => ExtensionService.Instance.PrepareFromCrx(crxPath));
-                if (!ThemedDialogWindow.ShowExtensionInstallPrompt(this, prepared, crxPath))
-                {
-                    ExtensionService.Instance.DiscardPrepared(prepared);
-                    return;
-                }
-
-                var ext = await ExtensionService.Instance.InstallPreparedAsync(profile, prepared);
+                var (isAccepted, ext) = await ConfirmAndInstallAsync(profile, prepared, crxPath);
+                if (!isAccepted) return;
                 ThemedDialogWindow.ShowExtensionInstalledSuccess(this, ext?.Name ?? prepared.Name, ext?.Id);
                 await RefreshExtensionsListAsync();
             }

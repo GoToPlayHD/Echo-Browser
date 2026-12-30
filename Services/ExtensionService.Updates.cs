@@ -157,6 +157,9 @@ namespace EchoBrowser.Services
                 pending = PendingUpdates.ToList();
             }
 
+            // Erst wenn feststeht, wen der Nutzer eingeschränkt hat: Mit dem neuen Manifest bekäme die Erweiterung sonst alles
+            if (pending.Count > 0 && !IsSiteAccessKnown()) return;
+
             var remaining = new List<PendingExtensionUpdate>();
             foreach (var update in pending)
             {
@@ -175,6 +178,9 @@ namespace EchoBrowser.Services
                         continue;
                     }
 
+                    // Vor dem Tausch: Scheitert es, bleibt die alte Version mit ihren Einschränkungen
+                    ApplySiteAccess(update.StagedManifestFolder, IdOfFolder(update.TargetFolder));
+                    CheckOnce(update.TargetFolder);
                     SwapFolder(update.TargetFolder, update.StagedManifestFolder);
                     DeleteExtractedFolder(update.StagedRoot);
                     Log.Info($"Erweiterung {update.StoreId} auf Version {update.Version} aktualisiert");
@@ -398,7 +404,7 @@ namespace EchoBrowser.Services
                 try { File.Delete(crxPath); } catch { /* Rest räumt der nächste Start auf */ }
             }
 
-            if (prepared.StoreId != offer.Id || prepared.Origin != CrxOrigin.WebStore)
+            if (prepared.StoreId != offer.Id || prepared.Origin != CrxOrigin.WebStore || (prepared.KeyId ?? offer.Id) != offer.Id)
             {
                 // Nur ein vom Web Store unterschriebenes Paket mit passender ID darf eine installierte Erweiterung ersetzen
                 DiscardPrepared(prepared);

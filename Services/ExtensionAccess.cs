@@ -163,6 +163,18 @@ namespace EchoBrowser.Services
         };
 
         /// <summary>
+        /// Chromium merkt sich, welche Websites eine Erweiterung schon lesen durfte. Verlangt sie Websites auch »optional«, behält
+        /// sie ein zurückgenommenes Recht, sobald ihr eigenes Manifest wieder gilt. Dann muss sie erst einmal ohne laufen.
+        /// </summary>
+        public static bool WouldKeepGranted(string extensionFolder, ExtensionSiteAccess previous, ExtensionSiteAccess wanted)
+        {
+            if (wanted.Mode != ExtensionSiteAccess.Requested) return false; // sonst fehlt das Optionale im Manifest ohnehin
+            if (previous.Mode != ExtensionSiteAccess.All && !previous.Sites.Except(wanted.Sites, StringComparer.Ordinal).Any()) return false;
+            var original = TryRead(extensionFolder, OriginalFileName) ?? TryRead(extensionFolder, "manifest.json");
+            return original == null || OptionalHostPatterns(original).Any();
+        }
+
+        /// <summary>
         /// Muss Echo vor dem Öffnen nachfragen? Ja, wenn die Erweiterung diese Seite gern lesen würde (activeTab, oder der
         /// Nutzer hat sie eingeschränkt), es aber nicht darf.
         /// </summary>

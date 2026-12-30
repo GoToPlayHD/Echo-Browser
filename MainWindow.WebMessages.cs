@@ -116,14 +116,13 @@ namespace EchoBrowser
             {
                 // Erst laden und entpacken: Die Nachfrage zeigt die Berechtigungen aus dem Manifest
                 var prepared = await ExtensionService.Instance.DownloadAndPrepareAsync(extId);
-                if (!ThemedDialogWindow.ShowExtensionInstallPrompt(this, prepared, Tr.Format("Ext_IdLabel", extId)))
+                var (isAccepted, ext) = await ConfirmAndInstallAsync(profile, prepared, Tr.Format("Ext_IdLabel", extId));
+                if (!isAccepted)
                 {
-                    ExtensionService.Instance.DiscardPrepared(prepared);
                     await ctx.CallPageAsync("onEchoExtensionInstallResult", false, ""); // abgebrochen ist kein Fehler
                     return;
                 }
 
-                var ext = await ExtensionService.Instance.InstallPreparedAsync(profile, prepared);
                 await ctx.CallPageAsync("onEchoExtensionInstallResult", true, "");
                 ThemedDialogWindow.ShowExtensionInstalledSuccess(this, ext?.Name ?? prepared.Name, ext?.Id ?? extId);
                 await RefreshExtensionsListAsync();

@@ -906,5 +906,6 @@
   "Settings_SetupShow": "Erneut zeigen",
   "Setup_Hello": "Hallo!",
   "Setup_SkippedHint": "Die Ersteinrichtung findest du jederzeit in den Einstellungen.",
-  "Setup_PrivacyTextNoAdBlocker": "Wähle deine Suchmaschine und wie stark Echo Tracker sperrt."
+  "Setup_PrivacyTextNoAdBlocker": "Wähle deine Suchmaschine und wie stark Echo Tracker sperrt.",
+  "Ext_WarningReplaces": "Es ersetzt deine installierte Erweiterung „{0}“. Weil Echo nicht prüfen kann, ob beide vom selben Entwickler stammen, wird „{0}“ dabei mit allen gespeicherten Daten entfernt."
 }

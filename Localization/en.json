@@ -906,5 +906,6 @@
   "Settings_SetupShow": "Show again",
   "Setup_Hello": "Hello!",
   "Setup_SkippedHint": "You’ll find the first-time setup in the settings anytime.",
-  "Setup_PrivacyTextNoAdBlocker": "Choose your search engine and how strictly Echo blocks trackers."
+  "Setup_PrivacyTextNoAdBlocker": "Choose your search engine and how strictly Echo blocks trackers.",
+  "Ext_WarningReplaces": "It replaces your installed extension “{0}”. Because Echo cannot check that both come from the same developer, “{0}” will be removed along with all its stored data."
 }

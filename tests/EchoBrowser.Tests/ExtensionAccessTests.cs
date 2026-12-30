@@ -83,6 +83,35 @@ public sealed class ExtensionAccessTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_dir, ExtensionAccess.OriginalFileName)));
     }
 
+    /// <summary>
+    /// Chromium behält ein erteiltes Recht, solange das Manifest es noch »optional« nennt. Nimmt der Nutzer es zurück, muss die
+    /// Erweiterung erst einmal ohne laufen – sonst läse sie weiter alle Websites.
+    /// </summary>
+    [Theory]
+    [InlineData("all", "", "requested", "", true)]
+    [InlineData("requested", "a.org,b.org", "requested", "a.org", true)]
+    [InlineData("sites", "a.org", "requested", "", true)]
+    [InlineData("requested", "a.org", "requested", "a.org,b.org", false)] // es kommt nur etwas dazu
+    [InlineData("click", "", "requested", "", false)]
+    [InlineData("all", "", "click", "", false)]                            // dort fehlt das Optionale im Manifest ohnehin
+    [InlineData("all", "", "sites", "a.org", false)]
+    public void TakingBack_OptionalSites_NeedsAnExtraStep(string from, string fromSites, string to, string toSites, bool expected)
+    {
+        static ExtensionSiteAccess Parse(string mode, string sites) => Access(mode, sites.Split(',', StringSplitOptions.RemoveEmptyEntries));
+
+        Write(EverySite);
+        ExtensionAccess.Apply(_dir, Parse(from, fromSites));
+        Assert.Equal(expected, ExtensionAccess.WouldKeepGranted(_dir, Parse(from, fromSites), Parse(to, toSites)));
+    }
+
+    [Fact]
+    public void TakingBack_WithoutOptionalSites_NeedsNoExtraStep()
+    {
+        Write(ActiveTabOnly);
+        ExtensionAccess.Apply(_dir, Access(ExtensionSiteAccess.All));
+        Assert.False(ExtensionAccess.WouldKeepGranted(_dir, Access(ExtensionSiteAccess.All), Access(ExtensionSiteAccess.Requested)));
+    }
+
     /// <summary>Zweite Änderung geht vom Original aus, nicht von der ersten – sonst wäre jede Einschränkung endgültig.</summary>
     [Fact]
     public void ChangingTheChoice_StartsFromTheOriginal()

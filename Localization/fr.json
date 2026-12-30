@@ -631,8 +631,8 @@
   "NetError_Retry": "Réessayer",
   "Dialog_DownloadsRunningMessage": "{0} téléchargement(s) sont encore en cours dans cette fenêtre. La fermer les annulera.",
   "Dialog_CloseAnyway": "Fermer quand même",
-  "Ext_WarningUnsigned": "Ce paquet n'est pas signé. Echo ne peut pas vérifier son auteur ni s'il a été modifié. Ne l'installe que si tu l'as créé toi-même ou si tu fais confiance à la source.",
-  "Ext_WarningNotFromStore": "Cette extension ne provient pas du Chrome Web Store et n'y a pas été vérifiée. Ne l'installe que si tu fais confiance à la source.",
+  "Ext_WarningUnsigned": "Ce paquet n'est pas signé. Echo ne peut pas vérifier son auteur ni s'il a été modifié. Ne l'installez que si vous l'avez créé vous-même ou si vous faites confiance à la source.",
+  "Ext_WarningNotFromStore": "Cette extension ne provient pas du Chrome Web Store et n'y a pas été vérifiée. Ne l'installez que si vous faites confiance à la source.",
   "Security_InternalPage": "Page d’Echo",
   "Perm_AllowOnce": "Autoriser cette fois",
   "Perm_AllowAlways": "Toujours autoriser",
@@ -906,5 +906,6 @@
   "Settings_SetupShow": "Afficher à nouveau",
   "Setup_Hello": "Bonjour !",
   "Setup_SkippedHint": "Vous retrouverez la première configuration à tout moment dans les paramètres.",
-  "Setup_PrivacyTextNoAdBlocker": "Choisissez votre moteur de recherche et le niveau de blocage des traqueurs."
+  "Setup_PrivacyTextNoAdBlocker": "Choisissez votre moteur de recherche et le niveau de blocage des traqueurs.",
+  "Ext_WarningReplaces": "Il remplace votre extension installée « {0} ». Comme Echo ne peut pas vérifier que les deux viennent du même développeur, « {0} » sera supprimée avec toutes ses données enregistrées."
 }

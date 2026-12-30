@@ -121,20 +121,23 @@ namespace EchoBrowser.Views
         /// Nachfrage vor der Installation mit den Berechtigungen aus dem Manifest (wie Chrome: »Diese Erweiterung kann …«).
         /// </summary>
         /// <param name="source">Herkunft für die letzte Zeile, z.B. »Erweiterungs-ID: …« oder der Dateipfad.</param>
-        public static bool ShowExtensionInstallPrompt(Window? owner, PreparedExtension extension, string? source = null)
+        /// <param name="takenOver">Name der installierten Erweiterung, an deren Stelle diese träte (<see cref="ExtensionService.FindTakenOver"/>).</param>
+        public static bool ShowExtensionInstallPrompt(Window? owner, PreparedExtension extension, string? source = null, string? takenOver = null)
         {
+            string warning = Tr.Get(extension.Origin switch
+            {
+                CrxOrigin.WebStore => "Ext_InstallWarning",
+                CrxOrigin.Developer => "Ext_WarningNotFromStore",
+                _ => "Ext_WarningUnsigned"
+            });
+            if (takenOver != null) warning += "\n\n" + Tr.Format("Ext_WarningReplaces", ExtensionPermissions.Clean(takenOver));
+
             var dlg = new ThemedDialogWindow(owner,
-                Tr.Format("Ext_InstallHeadline", ExtensionPermissions.Clean(extension.Name)),
-                Tr.Get(extension.Origin switch
-                {
-                    CrxOrigin.WebStore => "Ext_InstallWarning",
-                    CrxOrigin.Developer => "Ext_WarningNotFromStore",
-                    _ => "Ext_WarningUnsigned"
-                }),
+                Tr.Format("Ext_InstallHeadline", ExtensionPermissions.Clean(extension.Name)), warning,
                 Tr.Get("Ext_AddButton"), Tr.Get("Dialog_Cancel"), cancelIsDefault: true);
 
             // Gelb, wenn die Erweiterung alle Websites lesen und ändern darf oder nicht aus dem Web Store kommt
-            bool needsCare = extension.Permissions.AllSites || extension.Origin != CrxOrigin.WebStore;
+            bool needsCare = extension.Permissions.AllSites || extension.Origin != CrxOrigin.WebStore || takenOver != null;
             dlg.SetIcon("IconExtension", needsCare ? "StatusWarningBrush" : "AccentSilverBrush");
             dlg.ShowPermissionDetails(extension, source);
             return dlg.ShowDialog() == true;

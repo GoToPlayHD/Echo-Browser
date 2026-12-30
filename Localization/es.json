@@ -906,5 +906,6 @@
   "Settings_SetupShow": "Mostrar de nuevo",
   "Setup_Hello": "¡Hola!",
   "Setup_SkippedHint": "Puedes retomar estos pasos cuando quieras en la configuración.",
-  "Setup_PrivacyTextNoAdBlocker": "Elige tu buscador y con qué rigor bloquea Echo los rastreadores."
+  "Setup_PrivacyTextNoAdBlocker": "Elige tu buscador y con qué rigor bloquea Echo los rastreadores.",
+  "Ext_WarningReplaces": "Sustituye a tu extensión instalada «{0}». Como Echo no puede comprobar que ambas sean del mismo desarrollador, «{0}» se eliminará junto con todos sus datos guardados."
 }
