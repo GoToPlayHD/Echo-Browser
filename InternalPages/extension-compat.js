@@ -180,7 +180,7 @@
     // Kein Stand: Vorne ist, was den Fokus hat, sonst was ihn zuletzt hatte. Der Fokus geht vor, denn ein im Hintergrund
     // geöffneter Tab gilt beim Entstehen als gerade benutzt
     let knownBlank;
-    async function guessWindows(all) {
+    async function guessWindows(all, waitedFor) {
       const list = await findTabs(all);
       const focused = getWindows ? (await call(getWindows, {})).find(w => w.focused)?.id : undefined;
       const active = list.find(tab => tab.windowId === focused) ||
@@ -188,9 +188,11 @@
       if (!active) return [];
       // Leer beginnt auch ein Popup, das sich gerade öffnet. Einen Augenblick später ist es eine Seite einer Erweiterung
       if (isBlank(active) && active.id !== knownBlank) {
+        if (active.id !== waitedFor) {
+          await sleep(250);
+          return guessWindows(await call(query, {}), active.id);
+        }
         knownBlank = active.id;
-        await sleep(250);
-        return guessWindows(await call(query, {}));
       }
       return [arrange(list, active.windowId, lastNumber)];
     }
