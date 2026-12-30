@@ -64,8 +64,9 @@ namespace EchoBrowser.Services
                 SanitizeUnpackedExtension(manifestFolder);
                 RemoveForgedState(manifestFolder);
 
-                var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-                using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(manifestFolder, "manifest.json")), options);
+                string manifestPath = Path.Combine(manifestFolder, "manifest.json");
+                ExtensionManifest.Normalize(manifestPath);
+                using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
                 var root = manifest.RootElement;
                 var prepared = new PreparedExtension(
                     targetFolder,
@@ -98,8 +99,28 @@ namespace EchoBrowser.Services
             lock (_indexLock) return FolderIndex.ContainsKey(prepared.KeyId) ? prepared.KeyId : null;
         }
 
+        /// <summary>
+        /// Wirft, wenn WebView2 das Paket ablehnt – zu prüfen, bevor eine andere Erweiterung ihm weicht. Die Probe läuft ohne
+        /// »key«, also unter eigener ID und ohne fremde Daten, und ohne Hintergrund: Er finge sonst schon an zu arbeiten.
+        /// </summary>
+        public async Task TryOutAsync(CoreWebView2Profile profile, PreparedExtension prepared)
+        {
+            string path = Path.Combine(prepared.ManifestFolder, "manifest.json");
+            string text = File.ReadAllText(path);
+            AtomicFile.WriteAllText(path, ExtensionManifest.ForTryOut(prepared.ManifestFolder));
+            try
+            {
+                await (await profile.AddBrowserExtensionAsync(prepared.ManifestFolder)).RemoveAsync();
+            }
+            finally
+            {
+                AtomicFile.WriteAllText(path, text);
+            }
+        }
+
         /// <summary>Nach Zustimmung des Nutzers: vorbereitete Erweiterung ins Profil laden.</summary>
-        public async Task<CoreWebView2BrowserExtension?> InstallPreparedAsync(CoreWebView2Profile profile, PreparedExtension prepared)
+        /// <param name="reloadElsewhere">Lädt eine Erweiterung in den anderen Profilen neu, in denen sie gerade läuft.</param>
+        public async Task<CoreWebView2BrowserExtension?> InstallPreparedAsync(CoreWebView2Profile profile, PreparedExtension prepared, Func<string, Task> reloadElsewhere)
         {
             try
             {
@@ -113,9 +134,10 @@ namespace EchoBrowser.Services
 
                 var ext = await profile.AddBrowserExtensionAsync(prepared.ManifestFolder);
                 RememberExtensionFolder(ext, prepared.ManifestFolder);
-                if (replaced != null && ext?.Id == prepared.KeyId)
+                if (replaced != null && ext != null && ext.Id == prepared.KeyId)
                 {
                     ForgetUpdateData(replaced);
+                    await reloadElsewhere(ext.Id); // Inkognito-Fenster arbeiten sonst noch mit den Dateien der alten Kopie
                     DeleteCopy(replaced);
                 }
                 if (prepared.StoreId != null) RememberStoreId(prepared.ManifestFolder, prepared.StoreId);

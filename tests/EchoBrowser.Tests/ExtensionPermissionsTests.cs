@@ -238,6 +238,51 @@ public class ExtensionPermissionsTests
         Assert.Null(ExtensionService.Instance.FindTakenOver(prepared)); // nichts installiert, was so heißt
     }
 
+    /// <summary>
+    /// Was Chromium anders liest als Echo, darf nicht stehen bleiben: Für Chromium endet ein Kommentar nur mit einem
+    /// Zeilenvorschub, und ein PEM-Schlüssel braucht keine vollständige Schlusszeile.
+    /// </summary>
+    [Theory]
+    [InlineData("\"key\": \"-----BEGIN PUBLIC KEY-----QUFBQQ==-----END\"")]
+    [InlineData("\"key\": 5")]
+    [InlineData("\"permissions\": [\"history\"] // x \r , \"permissions\": []")]
+    public void PrepareFromCrx_LeavesNoRoomForOtherReadings(string extra)
+    {
+        string crx = WriteCrx(new Dictionary<string, string> { ["manifest.json"] = "{ \"manifest_version\": 3, \"name\": \"x\", \"version\": \"1\", " + extra + "\n}" });
+        var prepared = ExtensionService.Instance.PrepareFromCrx(crx);
+        try
+        {
+            string text = File.ReadAllText(Path.Combine(prepared.ManifestFolder, "manifest.json"));
+            Assert.Null(prepared.KeyId);
+            foreach (string hidden in new[] { "key", "//", "history" }) Assert.DoesNotContain(hidden, text);
+        }
+        finally
+        {
+            ExtensionService.Instance.DiscardPrepared(prepared);
+            File.Delete(crx);
+        }
+    }
+
+    /// <summary>Die Probe vor einer Ersetzung darf nichts starten, eine fehlende Hintergrunddatei aber nicht verschweigen.</summary>
+    [Theory]
+    [InlineData("\"service_worker\": \"/bg.js\"", false)]
+    [InlineData("\"scripts\": [\"bg.js\"]", false)]
+    [InlineData("\"service_worker\": \"fehlt.js\"", true)]
+    [InlineData("\"scripts\": [\"bg.js\", \"fehlt.js\"]", true)]
+    public void TryOut_LeavesOutTheBackgroundUnlessItIsBroken(string background, bool stays)
+    {
+        string folder = Directory.CreateTempSubdirectory("echo-tryout-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "bg.js"), "");
+            File.WriteAllText(Path.Combine(folder, "manifest.json"), "{ \"key\": \"QUFB\", \"name\": \"x\", \"background\": { " + background + " } }");
+            var manifest = JsonDocument.Parse(ExtensionManifest.ForTryOut(folder)).RootElement;
+            Assert.False(manifest.TryGetProperty("key", out _));
+            Assert.Equal(stays, manifest.TryGetProperty("background", out _));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     [Fact]
     public void PrepareFromCrx_WithoutManifest_LeavesNothingBehind()
     {

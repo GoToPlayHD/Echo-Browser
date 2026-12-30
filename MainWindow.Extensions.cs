@@ -207,7 +207,11 @@ namespace EchoBrowser
                     return (false, null);
                 }
 
-                if (takenOver != null) await RemoveExtensionAsync(takenOver);
+                if (takenOver != null)
+                {
+                    await service.TryOutAsync(profile, prepared); // sonst stünde der Nutzer am Ende ganz ohne da
+                    await RemoveExtensionAsync(takenOver);
+                }
                 else if (takenOverId != null) service.ForgetExtension(takenOverId);
             }
             catch
@@ -215,7 +219,8 @@ namespace EchoBrowser
                 service.DiscardPrepared(prepared);
                 throw;
             }
-            return (true, await service.InstallPreparedAsync(profile, prepared));
+            return (true, await service.InstallPreparedAsync(profile, prepared,
+                id => ApplyToIncognitoWindowsAsync(incognito => service.ReloadAsync(new[] { incognito }, id))));
         }
 
         private FrameworkElement CreateDefaultExtensionIcon()
