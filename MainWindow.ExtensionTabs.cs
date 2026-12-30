@@ -74,8 +74,16 @@ namespace EchoBrowser
             return JsonSerializer.Serialize(new { windows = described, hidden });
         }
 
-        /// <summary>Tab gewechselt, geöffnet oder geschlossen: offenen Erweiterungen melden (zusammengefasst).</summary>
-        private void ReportTabsToExtensions()
+        /// <summary>
+        /// Tab gewechselt, geöffnet, geschlossen oder gerade bereit geworden: offenen Erweiterungen melden – in allen Fenstern,
+        /// denn sie sehen auch die Tabs der anderen.
+        /// </summary>
+        private static void ReportTabsToExtensions()
+        {
+            foreach (var window in Application.Current.Windows.OfType<MainWindow>().ToList()) window.QueueTabReport();
+        }
+
+        private void QueueTabReport()
         {
             if (_isTabReportQueued || !OpenExtensionViews.Any()) return;
             _isTabReportQueued = true;

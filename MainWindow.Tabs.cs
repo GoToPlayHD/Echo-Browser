@@ -157,6 +157,7 @@ namespace EchoBrowser
                 {
                     tab.IsWebViewSetUp = true;
                     if (tab.Host is MainWindow host) host.BindWebViewToHost(tab, webView);
+                    ReportTabsToExtensions(); // erst jetzt hat der Tab eine Nummer, unter der Erweiterungen ihn kennen
                 }
 
                 if (openerRequest != null && core != null)
