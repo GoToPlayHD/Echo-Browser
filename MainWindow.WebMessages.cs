@@ -79,6 +79,7 @@ namespace EchoBrowser
             // Die Inkognito-Startseite beginnt immer eingeklappt – auf- und zuklappen gilt dort nur für diese Seite
             if (_isIncognito || !ctx.TryGet("visible", out var visEl)) return;
             AppSettingsService.Instance.Settings.IsStartpageFavoritesVisible = visEl.GetBoolean();
+            _isStartPageChanged = true;
             AppSettingsService.Instance.Save();
         }
 
@@ -174,6 +175,7 @@ namespace EchoBrowser
                 case "ShowHomeButton": settings.ShowHomeButton = value.GetBoolean(); break;
                 case "IsStartpageFavoritesVisible":
                     settings.IsStartpageFavoritesVisible = value.GetBoolean();
+                    _isStartPageChanged = true;
                     // Eingeschaltet sollen die Kacheln auch erscheinen, wenn der ganze Bereich auf der Startseite aus war
                     if (settings.IsStartpageFavoritesVisible) settings.StartPage.ShowShortcuts = true;
                     break;
@@ -320,6 +322,7 @@ namespace EchoBrowser
         private void OnResetSettingsMessage(WebMessageContext ctx)
         {
             AppSettingsService.Instance.ResetToDefaults();
+            _startPageBackup = null;
             BrowsingDataService.ClearPending(); // »Beim Beenden löschen« ist jetzt aus
             ThemeManager.Instance.Initialize(AppSettingsService.Instance.Settings);
 

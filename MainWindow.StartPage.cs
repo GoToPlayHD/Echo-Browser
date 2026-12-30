@@ -14,6 +14,8 @@ namespace EchoBrowser
     {
         /// <summary>Stand vor dem letzten Zurücksetzen – für alle Fenster derselbe, wie die Einstellungen selbst.</summary>
         private static StartPageOptions.Backup? _startPageBackup;
+        /// <summary>Seit dem letzten Zurücksetzen etwas geändert: Dessen Stand ist dann nicht mehr der, den man zurückhaben will.</summary>
+        private static bool _isStartPageChanged;
 
         private void RegisterStartPageHandlers()
         {
@@ -34,13 +36,15 @@ namespace EchoBrowser
                 Log.Warn($"Unbekannte Einstellung oder ungültiger Wert von der Startseite: '{key}'");
                 return;
             }
+            _isStartPageChanged = true;
             AppSettingsService.Instance.Changed(nameof(AppSettings.StartPage));
         }
 
         private void OnResetStartPageMessage(WebMessageContext ctx)
         {
             if (_isIncognito) return;
-            _startPageBackup = StartPageOptions.Reset(AppSettingsService.Instance.Settings, _startPageBackup);
+            _startPageBackup = StartPageOptions.Reset(AppSettingsService.Instance.Settings, _isStartPageChanged ? null : _startPageBackup);
+            _isStartPageChanged = false;
             AppSettingsService.Instance.Changed(nameof(AppSettings.StartPage));
         }
 

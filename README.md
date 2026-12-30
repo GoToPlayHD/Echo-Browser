@@ -121,7 +121,7 @@ $env:ECHO_USER_DATA_DIR = "$env:TEMP\echo-dev"; dotnet run
 | `Strg+1` … `Strg+8` / `Strg+9` | Zu Tab 1–8 / zum letzten Tab |
 | `Strg+N` / `Strg+Umschalt+N` | Neues Fenster / Neues Inkognito-Fenster |
 | `Strg+L` / `Alt+D` | Adressleiste fokussieren |
-| `F6` / `Umschalt+F6` | Nächster / vorheriger Bereich: Hinweise, Adressleiste, Lesezeichen, Seitenleiste, Tabs, Seite |
+| `F6` / `Umschalt+F6` | Nächster / vorheriger Bereich: Hinweise, Adressleiste, Lesezeichen, Seitenleiste, Tabs, Seite, angedockte Erweiterung |
 | Pfeiltasten, `Pos1` / `Ende` | In Tab-Leiste, Lesezeichen und Menüs bewegen; `Enter` öffnet, `Entf` schließt bzw. löscht |
 | `Strg+Pfeiltasten` (Kachel der Startseite) | Verknüpfung verschieben |
 | Menütaste / `Umschalt+F10` | Kontextmenü von Tab, Gruppe oder Lesezeichen |
@@ -161,7 +161,7 @@ $env:ECHO_USER_DATA_DIR = "$env:TEMP\echo-dev"; dotnet run
 │   └── …                      Einstellungen, Verlauf, Lesezeichen, Themes, AtomicFile
 ├── Views/                     Weitere Fenster (Dialoge, Ersteinrichtung, Erweiterungs-Popup)
 ├── Themes/                    Design-Tokens und Komponenten (siehe docs/DESIGN.md)
-├── InternalPages/             HTML und CSS der internen Seiten
+├── InternalPages/             HTML und CSS der internen Seiten, Skript für Erweiterungen
 ├── Localization/              Sprachdateien (de.json, en.json, …)
 └── tests/EchoBrowser.Tests/    Automatische Tests
 ```

@@ -92,6 +92,7 @@ namespace EchoBrowser
         {
             var settings = AppSettingsService.Instance.Settings;
             StartPageOptions.SetImage(settings, path);
+            _isStartPageChanged = true;
             AppSettingsService.Instance.Save();
 
             await ctx.CallPageAsync("onStartBackgroundChanged", SettingsPageService.StartBackgroundStatus(settings));
