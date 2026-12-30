@@ -44,8 +44,15 @@ namespace EchoBrowser.Views
         public event Action<bool>? DockRequested;
         public event Action? CloseRequested;
 
-        /// <summary>window.close(): Der Hintergrund kann noch etwas über diese Seite öffnen wollen (extension-compat.js).</summary>
+        /// <summary>
+        /// window.close(). Die Seite ist dann beendet, die Ansicht vermittelt nur noch zwischen dem Hintergrund der Erweiterung
+        /// und Echo (extension-compat.js): Er will vielleicht noch etwas öffnen.
+        /// </summary>
         public event Action? PageClosed;
+        public bool IsPageClosed { get; private set; }
+
+        /// <summary>Der Hintergrund öffnet selbst ein Fenster. WebView2 gibt es an die zuletzt benutzte Ansicht, auch an eine unsichtbare.</summary>
+        public event Action<CoreWebView2NewWindowRequestedEventArgs>? WindowRequestedByBackground;
         public event Action? Disposed;
         public event Action? ManageRequested;
 
@@ -104,7 +111,7 @@ namespace EchoBrowser.Views
                 await SetTabStateAsync(await tabState());
 
                 // Eine Seite der Erweiterung laden, damit chrome.action verfügbar ist (manifest.json hat keine Nebenwirkungen)
-                bool isReady = await NavigateAndWaitAsync(core, _origin + "manifest.json");
+                bool isReady = await NavigateAndWaitAsync(core, LoaderPage);
                 string? popup = isReady ? await ExtensionActions.GetDynamicPopupAsync(core) : null;
                 popup ??= Target.PopupPage;
                 if (!string.IsNullOrWhiteSpace(popup))
@@ -129,6 +136,8 @@ namespace EchoBrowser.Views
                 return ActionResult.NoAction;
             }
         }
+
+        private string LoaderPage => _origin + "manifest.json";
 
         private async Task ShowPageAsync(CoreWebView2 core, string page)
         {
@@ -234,9 +243,21 @@ namespace EchoBrowser.Views
             core.NewWindowRequested += (s, e) =>
             {
                 e.Handled = true;
-                RequestTab(e.Uri);
+                if (IsPageClosed || core.Source == LoaderPage) WindowRequestedByBackground?.Invoke(e); // hier läuft kein Skript mehr
+                else RequestTab(e.Uri);
             };
-            core.WindowCloseRequested += (s, e) => Dispatcher.BeginInvoke(() => PageClosed?.Invoke());
+            core.WindowCloseRequested += (s, e) =>
+            {
+                if (IsPageClosed) return;
+                IsPageClosed = true;
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (IsDisposed) return;
+                    // In Chrome endet die Seite hier. Liefe sie weiter, öffnete ein vergessener Zeitgeber immer neue Tabs
+                    core.Navigate(LoaderPage);
+                    PageClosed?.Invoke();
+                });
+            };
             core.ProcessFailed += (s, e) =>
             {
                 if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited)

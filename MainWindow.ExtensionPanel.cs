@@ -89,6 +89,7 @@ namespace EchoBrowser
                 view.DockRequested += dock => { if (dock) DockExtension(view); else UndockExtension(view); };
                 view.CloseRequested += () => CloseExtension(view);
                 view.PageClosed += () => CloseExtensionSoon(view);
+                view.WindowRequestedByBackground += OpenWindowForExtension;
 
                 if (IsDockedByDefault(ext.Id)) ShowDockedExtension(view);
                 else ShowExtensionPopup(view, anchor, isVisible: false); // sichtbar erst, wenn es wirklich ein Popup gibt
@@ -115,6 +116,7 @@ namespace EchoBrowser
 
         private void FinishOpening(CoreWebView2BrowserExtension ext, ExtensionView view, ExtensionView.ActionResult result)
         {
+            if (view.IsPageClosed) return; // hat sich beim Laden gleich wieder geschlossen (»Bitte erst anmelden«)
             switch (result)
             {
                 case ExtensionView.ActionResult.PopupShown:
@@ -217,14 +219,18 @@ namespace EchoBrowser
             // Der Tab ist erst nach einem Augenblick bereit. Die Seite wartet darauf, bevor sie weitermacht
             for (int i = 0; i < 40 && !view.IsDisposed && window.Tabs.Contains(tab); i++)
             {
-                if (await ExtensionWindowIdOf(tab.WebView) is { } id)
-                {
-                    popup?.CloseSoon();
-                    return id;
-                }
+                if (await ExtensionWindowIdOf(tab.WebView) is { } id) return id;
                 await System.Threading.Tasks.Task.Delay(50);
             }
             return null;
+        }
+
+        /// <summary>Wie <see cref="HandleNewWindowRequested"/>, für ein Fenster, das der Hintergrund einer Erweiterung öffnet.</summary>
+        private void OpenWindowForExtension(CoreWebView2NewWindowRequestedEventArgs args)
+        {
+            if (InternalPages.IsInternalUrl(args.Uri)) return;
+            string url = string.IsNullOrWhiteSpace(args.Uri) ? BlankUrl : args.Uri;
+            AddNewTab(url, title: UrlHelper.ShortHost(url) ?? BlankUrl, openerRequest: args);
         }
 
         private void ShowExtensionPopup(ExtensionView view, FrameworkElement button, bool isVisible)

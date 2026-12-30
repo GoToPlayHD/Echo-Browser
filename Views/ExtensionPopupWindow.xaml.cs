@@ -80,22 +80,18 @@ namespace EchoBrowser.Views
         }
 
         /// <summary>
-        /// Gleich verschwinden, aber erst enden, wenn die Erweiterung eine Weile nichts mehr öffnet. Sonst bliebe es bei »Alle
-        /// öffnen« beim ersten Tab, und ihr Hintergrund könnte Echo um keinen mehr bitten.
+        /// Gleich verschwinden, aber erst nach drei Sekunden enden. Sonst bliebe es bei »Alle öffnen« beim ersten Tab, und der
+        /// Hintergrund der Erweiterung könnte Echo um keinen mehr bitten. Nicht länger: In Chrome wäre das Popup schon weg.
         /// </summary>
         public void CloseSoon()
         {
-            if (IsClosed || host.Child == null) return;
-            if (_closing == null)
-            {
-                // Eine Seite, die nicht zu sehen ist, bekommt ihre Wartezeiten nur im Sekundentakt
-                _closing = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                _closing.Tick += (s, e) => Close();
-                Closed += (s, e) => _closing?.Stop();
-                if (IsActive) Owner?.Activate(); // die neue Seite bekommt die Tastatur
-                Hide();
-            }
-            _closing.Stop();
+            if (IsClosed || host.Child == null || _closing != null) return;
+            // Eine Seite, die nicht zu sehen ist, bekommt ihre Wartezeiten nur im Sekundentakt
+            _closing = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            _closing.Tick += (s, e) => Close();
+            Closed += (s, e) => _closing?.Stop();
+            if (IsActive) Owner?.Activate(); // die neue Seite bekommt die Tastatur
+            Hide();
             _closing.Start();
         }
 
