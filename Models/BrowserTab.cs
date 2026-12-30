@@ -40,6 +40,9 @@ namespace EchoBrowser.Models
 
         public WebView2? WebView { get; set; }
 
+        /// <summary>Tab, dessen Seite diesen geöffnet hat, z.B. für eine Anmeldung. Hält ihn nicht am Leben.</summary>
+        public WeakReference<BrowserTab>? Opener { get; set; }
+
         /// <summary>Umgebung, mit der die WebView angelegt wurde (für Handler, die nach einem Fensterwechsel neu gebunden werden).</summary>
         public CoreWebView2Environment? Environment { get; set; }
 

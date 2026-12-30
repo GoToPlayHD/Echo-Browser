@@ -55,6 +55,8 @@ namespace EchoBrowser.Views
         /// </summary>
         public void ReleaseView()
         {
+            _closing?.Stop();
+            _closing = null;
             host.Child = null;
             View.ContentOverflow -= GrowBy;
             View.Disposed += Close;
@@ -83,13 +85,14 @@ namespace EchoBrowser.Views
         /// </summary>
         public void CloseSoon()
         {
-            if (IsClosed) return;
+            if (IsClosed || host.Child == null) return;
             if (_closing == null)
             {
                 // Eine Seite, die nicht zu sehen ist, bekommt ihre Wartezeiten nur im Sekundentakt
                 _closing = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
                 _closing.Tick += (s, e) => Close();
-                Closed += (s, e) => _closing.Stop();
+                Closed += (s, e) => _closing?.Stop();
+                if (IsActive) Owner?.Activate(); // die neue Seite bekommt die Tastatur
                 Hide();
             }
             _closing.Stop();

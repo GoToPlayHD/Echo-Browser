@@ -301,7 +301,7 @@ namespace EchoBrowser
                 // window.close() aus einem Popup (z.B. nach der OAuth-Anmeldung) schließt den Tab.
                 // Chromium erlaubt das nur Fenstern, die per Skript geöffnet wurden.
                 Bind(tab, h => core.WindowCloseRequested += h, h => core.WindowCloseRequested -= h,
-                    new EventHandler<object>((s, args) => Dispatcher.BeginInvoke(() => CloseTab(tab, rememberForReopen: false))));
+                    new EventHandler<object>((s, args) => Dispatcher.BeginInvoke(() => CloseTab(tab, rememberForReopen: false, returnToOpener: true))));
             }
 
             AttachNavigationEvents(tab, webView);
@@ -372,6 +372,7 @@ namespace EchoBrowser
             string url = string.IsNullOrWhiteSpace(args.Uri) ? BlankUrl : args.Uri;
             // Der Tab-Titel gehört ohnehin der Seite – dort darf das Ziel schon während des Ladens stehen
             var newTab = AddNewTab(url, activateTab: activate, title: UrlHelper.ShortHost(url) ?? BlankUrl, openerRequest: args);
+            if (newTab != null) newTab.Opener = new WeakReference<BrowserTab>(tab);
             if (isSource && newTab != null) PlaceNewTab(newTab, Tabs.IndexOf(tab) + 1, tab);
         }
 
@@ -803,7 +804,8 @@ namespace EchoBrowser
             ApplySplitLayout();
         }
 
-        public void CloseTab(BrowserTab tab, bool rememberForReopen = true)
+        /// <param name="returnToOpener">Die Seite hat sich selbst geschlossen (Anmeldung fertig): zurück zu der, die sie geöffnet hat.</param>
+        public void CloseTab(BrowserTab tab, bool rememberForReopen = true, bool returnToOpener = false)
         {
             if (tab == null) return;
 
@@ -818,6 +820,9 @@ namespace EchoBrowser
                 return;
             }
 
+            // In der geteilten Ansicht bleibt die andere Hälfte stehen
+            BrowserTab? next = tab == _splitLeft ? _splitRight : tab == _splitRight ? _splitLeft : null;
+            if (next == null && returnToOpener && tab.Opener?.TryGetTarget(out var opener) == true && Tabs.Contains(opener)) next = opener;
             OnTabClosingForSplit(tab);
 
             // Für Strg+Umschalt+T merken
@@ -846,8 +851,7 @@ namespace EchoBrowser
             // If we closed the active tab, select an adjacent one (der letzte Tab schließt oben das Fenster)
             if (ActiveTab == tab)
             {
-                int newIndex = Math.Clamp(index, 0, Tabs.Count - 1);
-                SelectTab(Tabs[newIndex]);
+                SelectTab(next ?? Tabs[Math.Clamp(index, 0, Tabs.Count - 1)]);
             }
         }
 

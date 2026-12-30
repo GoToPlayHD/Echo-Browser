@@ -93,7 +93,14 @@ namespace EchoBrowser
                 else ShowExtensionPopup(view, anchor, isVisible: false); // sichtbar erst, wenn es wirklich ein Popup gibt
 
                 var result = await view.LoadAsync(_webViewEnvironment,
-                    BrowserEnvironment.CreateControllerOptions(_webViewEnvironment, _isIncognito, _incognitoWithExtensions), DescribeTabsForExtensionsAsync);
+                    BrowserEnvironment.CreateControllerOptions(_webViewEnvironment, _isIncognito, _incognitoWithExtensions), DescribeTabsAsync);
+
+                async System.Threading.Tasks.Task<string> DescribeTabsAsync()
+                {
+                    string state = await DescribeTabsForExtensionsAsync();
+                    ReportTabsToExtensions(); // andere offene Erweiterungen hielten dieses Popup sonst für einen Tab
+                    return state;
+                }
 
                 // Während des Ladens geschlossen (Klick daneben): nichts mehr tun
                 if (view.IsDisposed) return;

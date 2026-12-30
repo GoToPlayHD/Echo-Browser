@@ -22,6 +22,7 @@
 
   // Der Hintergrund kennt den Stand nicht, kann aber eine offene Seite der Erweiterung danach fragen
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('echo-compat') : null;
+  const pageId = isPage && self === top ? crypto.randomUUID() : undefined;
   const waiting = new Map();
   let askedAt = 0, nextQuestion = 0;
 
@@ -40,25 +41,31 @@
 
   if (channel) {
     channel.onmessage = async ({ data }) => {
-      if (data.question && isPage && self === top) {
-        const answer = data.question.capture ? { image: await askEcho(data.question.capture) } : { state: pageState() };
+      const { question } = data;
+      if (question && isPage && self === top) {
+        if (question.page && question.page !== pageId) return; // Popup und Seitenleiste zugleich offen: nicht doppelt
+        const answer = question.request ? { value: await askEcho(question.request) } : { state: pageState(), page: pageId };
         channel.postMessage({ id: data.id, answer });
       } else if (data.answer) {
         waiting.get(data.id)?.(data.answer);
       } else if (data.changed && !isPage) {
+        askedAt = 0;
         onTabsChanged.forEach(handler => handler());
       }
     };
+    if (isPage && self === top) channel.postMessage({ changed: true }); // ab jetzt gibt es jemanden, der antwortet
   }
 
   // Gleichzeitige Abfragen teilen sich eine Frage. Für den Hintergrund ist das zuletzt benutzte Fenster das aktuelle, für
   // Popup und Seitenleiste das eigene
-  let asking = null;
+  let asking = null, answeringPage, lastNumber = 1; // die Nummern der Echo-Fenster beginnen bei 1 (MainWindow.ExtensionTabs.cs)
   async function currentState() {
     if (isPage) return pageState();
     asking ??= askPage({ tabs: true }, 150).finally(() => { asking = null; });
-    const state = (await asking)?.state;
+    const { state, page } = await asking || {};
+    answeringPage = page;
     if (!state) return undefined;
+    lastNumber = state.focused;
     return { ...state, windows: [...state.windows].sort((a, b) => (b.id === state.focused) - (a.id === state.focused)) };
   }
 
@@ -82,6 +89,13 @@
   if (isPage && self === top) {
     self.__echoAsk = askEcho;
     self.__echoAnswer = (id, answer) => requests.get(id)?.(answer);
+  }
+
+  // Der Hintergrund hat selbst keine Verbindung zu Echo, eine offene Seite der Erweiterung aber schon
+  async function askEchoThroughPage(request) {
+    if (isPage) return askEcho(request);
+    if (!await currentState()) return undefined;
+    return (await askPage({ page: answeringPage, request }, 6000))?.value;
   }
 
   /* ---------- Tabwechsel ---------- */
@@ -127,8 +141,25 @@
 
     /* ---------- Echos Fenster und Tabs ---------- */
 
-    const isOwnManifest = tab => (tab.url || tab.pendingUrl || '') === api.runtime.getURL('manifest.json'); // Echos Ladeseite
-    const isExtensionPage = tab => (tab.url || tab.pendingUrl || '').startsWith('chrome-extension:');
+    const manifest = api.runtime.getManifest(), root = api.runtime.getURL('');
+    const addressOf = tab => tab.url || tab.pendingUrl || '';
+    const isOwnManifest = tab => addressOf(tab) === root + 'manifest.json'; // Echos Ladeseite
+    const isOwnPage = tab => addressOf(tab).startsWith(root);
+    const isForeignPage = tab => addressOf(tab).startsWith('chrome-extension:') && !isOwnPage(tab);
+    // Ohne die Berechtigung "tabs" fehlt die Adresse ganz, das ist etwas anderes als eine leere Seite
+    const isBlank = tab => tab.url === '' || tab.url === 'about:blank';
+
+    // Eigene Seiten, die ein Popup oder eine Seitenleiste sein können. Alle anderen (Optionen) stehen in einem Tab
+    const pathOf = address => { try { return new URL(address, root).pathname; } catch { return ''; } };
+    const action = api.action || api.browserAction;
+    const viewPages = [(manifest.action || manifest.browser_action || manifest.page_action)?.default_popup, manifest.side_panel?.default_path, 'manifest.json']
+      .filter(Boolean).map(pathOf);
+    async function findTabs(all) {
+      const popup = action?.getPopup ? await call(action.getPopup.bind(action), {}).catch(() => '') : '';
+      const views = new Set(popup ? [...viewPages, pathOf(popup)] : viewPages);
+      const found = all.filter(tab => !isForeignPage(tab) && !(isOwnPage(tab) && views.has(pathOf(addressOf(tab)))));
+      return found.length > 0 ? found : all;
+    }
 
     // Liefert [{ id, tabs, active, realId, realIds }], das aktuelle Fenster zuerst; die Tabs mit den Angaben, die Chrome gäbe.
     // realIds sind die Nummern, unter denen WebView2 die Tabs kennt, realId ist die des vorderen.
@@ -139,20 +170,29 @@
         const lists = state.windows.map(w => w.ids.map(id => byWindow.get(id)).filter(Boolean));
         // Eben erst entstandene oder schlafende Tabs kennt der Stand noch nicht
         const known = new Set([...state.hidden, ...state.windows.flatMap(w => w.ids)]);
-        lists[0]?.push(...all.filter(tab => !known.has(tab.windowId)));
+        lists[0]?.push(...all.filter(tab => !known.has(tab.windowId) && !isForeignPage(tab) && !isOwnManifest(tab)));
         return lists.map((list, i) => arrange(list, state.windows[i].active, state.windows[i].id)).filter(w => w.tabs.length > 0);
       }
 
-      // Kein Stand: Vorne ist, was den Fokus hat, sonst was ihn zuletzt hatte. Der Fokus geht vor, denn ein im Hintergrund
-      // geöffneter Tab gilt beim Entstehen als gerade benutzt. Seiten von Erweiterungen sind meist Popups und Seitenleisten
-      const pages = all.filter(tab => !isExtensionPage(tab));
-      const list = pages.length > 0 ? pages : all;
-      const loaded = list.filter(tab => tab.url !== 'about:blank'); // so beginnt auch ein Popup
-      const candidates = loaded.length > 0 ? loaded : list;
+      return guessWindows(all);
+    }
+
+    // Kein Stand: Vorne ist, was den Fokus hat, sonst was ihn zuletzt hatte. Der Fokus geht vor, denn ein im Hintergrund
+    // geöffneter Tab gilt beim Entstehen als gerade benutzt
+    let knownBlank;
+    async function guessWindows(all) {
+      const list = await findTabs(all);
       const focused = getWindows ? (await call(getWindows, {})).find(w => w.focused)?.id : undefined;
-      const active = candidates.find(tab => tab.windowId === focused) ||
-        candidates.reduce((best, tab) => !best || (tab.lastAccessed || 0) > (best.lastAccessed || 0) ? tab : best, null);
-      return active ? [arrange(list, active.windowId, Math.min(...list.map(tab => tab.windowId)))] : [];
+      const active = list.find(tab => tab.windowId === focused) ||
+        list.reduce((best, tab) => !best || (tab.lastAccessed || 0) > (best.lastAccessed || 0) ? tab : best, null);
+      if (!active) return [];
+      // Leer beginnt auch ein Popup, das sich gerade öffnet. Einen Augenblick später ist es eine Seite einer Erweiterung
+      if (isBlank(active) && active.id !== knownBlank) {
+        knownBlank = active.id;
+        await sleep(250);
+        return guessWindows(await call(query, {}));
+      }
+      return [arrange(list, active.windowId, lastNumber)];
     }
 
     function arrange(list, realId, id) {
@@ -166,10 +206,20 @@
     const activeTab = async () => (await echoWindows())[0]?.active || null;
     const asChromeWould = async tab => (await echoWindows()).flatMap(w => w.tabs).find(t => t.id === tab.id) || tab;
 
-    // -2 meint das aktuelle Fenster. In sender.tab steht die Nummer von WebView2; eine, die es gar nicht mehr gibt, hat die
-    // Erweiterung früher von uns bekommen
-    const findWindow = (list, id) =>
-      (typeof id === 'number' && id !== -2 ? list.find(w => w.id === id || w.realIds.includes(id)) : undefined) || list[0];
+    // -2 meint das aktuelle Fenster. In sender.tab steht die Nummer, unter der WebView2 den einzelnen Tab kennt, gemeint ist
+    // sein Fenster – außer die Erweiterung hat es selbst mit windows.create() geöffnet, dann gehört nur dieser Tab dazu.
+    // Eine Nummer, die es gar nicht mehr gibt, hat sie früher von uns bekommen
+    const openedWindows = new Set();
+    function findWindow(list, id) {
+      const w = typeof id === 'number' && id !== -2 ? list.find(w => w.id === id || w.realIds.includes(id)) : undefined;
+      if (!w) return openedWindows.has(id) ? undefined : list[0];
+      return openedWindows.has(id) ? asOwnWindow([w.tabs[w.realIds.indexOf(id)]], id) : w;
+    }
+
+    function asOwnWindow(list, id) {
+      const own = list.map((tab, index) => ({ ...tab, windowId: id, index, active: index === 0, highlighted: index === 0, selected: index === 0 }));
+      return { id, realId: id, realIds: [id], tabs: own, active: own[0] };
+    }
 
     // Für Popup und Seitenleiste ist das zuletzt benutzte Fenster nicht unbedingt das eigene
     const lastFocused = list => list.find(w => w.id === (isPage ? pageState().focused : undefined)) || list[0];
@@ -182,10 +232,11 @@
       const list = await echoWindows();
       if (windowType && windowType !== 'normal') return [];
 
-      const wanted = windowId === undefined || windowId === -1 ? undefined : findWindow(list, windowId), focused = lastFocused(list);
-      return list
+      const focused = lastFocused(list);
+      const wanted = windowId === undefined || windowId === -1 ? list : [findWindow(list, windowId)].filter(Boolean);
+      return wanted
         .filter(w => (currentWindow === undefined || currentWindow === (w === list[0])) &&
-          (lastFocusedWindow === undefined || lastFocusedWindow === (w === focused)) && (wanted === undefined || w === wanted))
+          (lastFocusedWindow === undefined || lastFocusedWindow === (w === focused)))
         .flatMap(w => w.tabs)
         .filter(tab => matching.has(tab.id) &&
           (active === undefined || tab.active === active) &&
@@ -226,7 +277,7 @@
         } catch (error) {
           // Ohne Angabe liefert Chrome JPEG
           const request = { type: 'capture', format: options.format === 'png' ? 'png' : 'jpeg', tab: target?.realId };
-          const image = isPage ? await askEcho(request) : (await askPage({ capture: request }, 6000))?.image;
+          const image = await askEchoThroughPage(request);
           if (image) return image;
           throw error;
         }
@@ -238,23 +289,26 @@
     async function openTab(create, props) {
       const { windowId, ...rest } = props || {}; // unsere Nummer kennt WebView2 nicht
       const url = rest.url && new URL(rest.url, location.href).href;
+      const isActive = rest.active !== false;
+      // Die Bitte an Echo muss hinaus, bevor hier irgendetwas wartet: Viele Popups schließen sich gleich nach dem Aufruf
+      const request = { type: 'create', url, active: isActive };
+      const asked = isPage ? askEcho(request) : undefined;
       const before = new Set((await call(query, {})).map(tab => tab.id));
       // Von Adresse und Tabwechsel weiß WebView2 in diesem Augenblick oft noch nichts
-      const asCreated = async tab => {
-        const isActive = rest.active !== false;
-        return { ...await asChromeWould(tab), ...(url && tab.url !== url ? { pendingUrl: url } : {}), active: isActive, highlighted: isActive, selected: isActive };
-      };
-      let number; // unter ihr kennt WebView2 den neuen Tab
-      if (isPage) {
-        number = await askEcho({ type: 'create', url, active: rest.active !== false });
-        if (number === false) throw new Error(`Cannot open ${url}`);
-      } else {
+      const asCreated = async tab => ({
+        ...await asChromeWould(tab), ...(url && tab.url !== url ? { pendingUrl: url } : {}), active: isActive, highlighted: isActive, selected: isActive
+      });
+
+      // Unter dieser Nummer kennt WebView2 den neuen Tab
+      const number = isPage ? await asked : await askEchoThroughPage(request);
+      if (number === false) throw new Error(`Cannot open ${url}`);
+      if (!isPage && number === undefined) {
         const created = await call(create, rest);
         if (created?.id !== undefined) return asCreated(created);
       }
       for (let i = 0; i < 50; i++) {
-        const fresh = (await call(query, {})).filter(tab => !before.has(tab.id));
-        const match = fresh.find(tab => tab.windowId === number) || fresh.find(tab => url && (tab.pendingUrl === url || tab.url === url)) ||
+        const all = await call(query, {}), fresh = all.filter(tab => !before.has(tab.id));
+        const match = all.find(tab => tab.windowId === number) || fresh.find(tab => url && (tab.pendingUrl === url || tab.url === url)) ||
           (i > 4 ? fresh[fresh.length - 1] : undefined);
         if (match) return asCreated(match);
         await sleep(100);
@@ -264,6 +318,10 @@
     if (tabs.create) {
       const create = original(tabs, 'create');
       replace(tabs, 'create', async ([props]) => openTab(create, props));
+
+      // Chromium zeigte die Einstellungsseite in einem nackten Fenster außerhalb von Echo
+      const options = manifest.options_ui?.page || manifest.options_page;
+      if (options) replace(api.runtime, 'openOptionsPage', async () => { await tabs.create({ url: api.runtime.getURL(options) }); });
     }
 
     /* ---------- chrome.windows ---------- */
@@ -288,17 +346,24 @@
       });
       replace(windows, 'get', async ([id, options]) => {
         const list = await echoWindows(), w = findWindow(list, id);
-        return w ? describe(w, w === lastFocused(list), options) : call(getWindow, id, options || {});
+        return w ? describe(w, w.realId === lastFocused(list)?.realId, options) : call(getWindow, id, options || {});
       });
-      // Fenster öffnet Echo als Tabs. Aus dem Popup heraus auf demselben Weg wie tabs.create()
-      if (windows.create && isPage) {
-        const create = tabs.create, createWindow = original(windows, 'create');
+      // Fenster öffnet Echo als Tabs. Zurück kommt nur, was neu ist: Erweiterungen schließen oder beschreiben tabs[0]
+      if (windows.create) {
+        const createTab = tabs.create, createWindow = original(windows, 'create');
         replace(windows, 'create', async ([props]) => {
-          const { url, tabId, incognito, focused } = props || {};
+          const { url, tabId, incognito, focused, type } = props || {};
           if (tabId !== undefined || incognito) return call(createWindow, props); // geht nur, wenn WebView2 es kann
-          for (const address of [url].flat()) await create({ url: address, active: focused !== false });
-          const list = await echoWindows();
-          return list[0] && describe(list[0], true, { populate: true });
+          const isFocused = focused !== false;
+          const opened = (await Promise.all([url].flat().map((address, i) => createTab({ url: address, active: isFocused && i === 0 })))).filter(Boolean);
+          if (opened.length === 0) return undefined;
+          // Die Nummer, unter der WebView2 den Tab kennt: Mit ihr schließt windows.remove() genau diesen
+          const id = (await call(getTab, opened[0].id)).windowId;
+          openedWindows.add(id);
+          return {
+            id, type: type || 'normal', state: 'normal', focused: isFocused, incognito: opened[0].incognito === true, alwaysOnTop: false,
+            tabs: asOwnWindow(opened, id).tabs
+          };
         });
       }
       if (windows.update) {
