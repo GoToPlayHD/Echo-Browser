@@ -23,6 +23,8 @@ namespace EchoBrowser.Services
         private static readonly object Sync = new();
         /// <summary>Immer nur ein Schreibvorgang – auch zwischen Hintergrund und <see cref="WriteNow"/>.</summary>
         private static readonly object WriteLock = new();
+        /// <summary>Wer zugleich wartet, kehrte sonst zurück, während der andere seine Datei noch schreibt.</summary>
+        private static readonly object FlushLock = new();
         private static readonly Dictionary<string, Job> Pending = new(StringComparer.OrdinalIgnoreCase);
         /// <summary>Zu lange gesperrt: neuer Versuch, sobald wieder etwas gespeichert wird, spätestens beim Beenden.</summary>
         private static readonly Dictionary<string, Job> GivenUp = new(StringComparer.OrdinalIgnoreCase);
@@ -81,28 +83,31 @@ namespace EchoBrowser.Services
         /// <summary>Wartet, bis alle ausstehenden Dateien geschrieben sind (beim Beenden der App).</summary>
         public static void Flush(TimeSpan? timeout = null)
         {
-            // Erst selbst schreiben, was noch wartet (der Hintergrund macht zwischen Versuchen Pausen)
-            Job[] jobs;
-            lock (Sync)
+            lock (FlushLock)
             {
-                TryGivenUpAgain();
-                jobs = Pending.Values.ToArray();
-                Pending.Clear();
-            }
-            foreach (var job in jobs)
-            {
-                for (int attempt = 0; attempt < 5 && !TryWrite(job); attempt++) Thread.Sleep(100);
-            }
+                // Erst selbst schreiben, was noch wartet (der Hintergrund macht zwischen Versuchen Pausen)
+                Job[] jobs;
+                lock (Sync)
+                {
+                    TryGivenUpAgain();
+                    jobs = Pending.Values.ToArray();
+                    Pending.Clear();
+                }
+                foreach (var job in jobs)
+                {
+                    for (int attempt = 0; attempt < 5 && !TryWrite(job); attempt++) Thread.Sleep(100);
+                }
 
-            Task worker;
-            lock (Sync) worker = _worker;
-            try
-            {
-                worker.Wait(timeout ?? TimeSpan.FromSeconds(5));
-            }
-            catch (AggregateException)
-            {
-                // Fehler wurden bereits protokolliert
+                Task worker;
+                lock (Sync) worker = _worker;
+                try
+                {
+                    worker.Wait(timeout ?? TimeSpan.FromSeconds(5));
+                }
+                catch (AggregateException)
+                {
+                    // Fehler wurden bereits protokolliert
+                }
             }
         }
 
