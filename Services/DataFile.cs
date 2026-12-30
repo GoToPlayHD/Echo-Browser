@@ -35,6 +35,9 @@ namespace EchoBrowser.Services
         /// <summary>Beim letzten Laden gab es Daten (aus der Datei oder der Sicherung).</summary>
         public bool WasLoaded { get; private set; }
 
+        /// <summary>Sie stammen aus der Sicherung: Was seit dem vorletzten Start dazukam, fehlt.</summary>
+        public bool WasRestored { get; private set; }
+
         /// <summary>Namen aller Dateien, die nicht gelesen werden konnten (für den Hinweis an den Nutzer).</summary>
         public static IReadOnlyList<string> BlockedFiles
         {
@@ -62,7 +65,7 @@ namespace EchoBrowser.Services
         /// <summary>Datei lesen und mit <paramref name="parse"/> deuten. Null: keine (brauchbare) Datei.</summary>
         public T? Load<T>(Func<string, T?> parse) where T : class
         {
-            WasLoaded = false;
+            WasLoaded = WasRestored = false;
             AtomicFile.DeleteLeftovers(Path);
 
             var result = TryLoad(Path, parse, out var error);
@@ -85,7 +88,7 @@ namespace EchoBrowser.Services
             if (restored == null) return null;
             if (isDamaged) RestoreFromBackup();
             Log.Info($"{System.IO.Path.GetFileName(Path)}: Sicherung vom letzten Start verwendet");
-            WasLoaded = true;
+            WasLoaded = WasRestored = true;
             return restored;
         }
 

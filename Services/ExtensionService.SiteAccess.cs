@@ -31,7 +31,10 @@ namespace EchoBrowser.Services
         private SiteAccessData? _siteAccess;
         private DataFile? _siteAccessFile;
 
-        /// <summary>Die Datei war da, ließ sich aber nicht lesen: Dann ist unbekannt, wen der Nutzer eingeschränkt hat.</summary>
+        /// <summary>
+        /// Die Datei war da, ließ sich aber nicht lesen: Dann ist unbekannt, wen der Nutzer eingeschränkt hat. Auch die Sicherung
+        /// weiß das nur bis zum vorigen Start.
+        /// </summary>
         private bool _isSiteAccessUnknown;
 
         private SiteAccessData SiteAccess
@@ -42,7 +45,7 @@ namespace EchoBrowser.Services
                 _siteAccessFile = new DataFile(Path.Combine(_extensionsDirectory, "extension-access.json"), keepBackup: true);
                 bool exists = File.Exists(_siteAccessFile.Path);
                 var data = _siteAccessFile.LoadJson<SiteAccessData>() ?? new SiteAccessData();
-                _isSiteAccessUnknown = exists && !_siteAccessFile.WasLoaded;
+                _isSiteAccessUnknown = exists && (!_siteAccessFile.WasLoaded || _siteAccessFile.WasRestored);
                 data.Access = new((data.Access ?? new()).Where(e => e.Value != null), StringComparer.OrdinalIgnoreCase);
                 data.Checked = new(data.Checked ?? new(), StringComparer.OrdinalIgnoreCase);
                 return _siteAccess = data;

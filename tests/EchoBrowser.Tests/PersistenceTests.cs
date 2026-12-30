@@ -65,6 +65,7 @@ public sealed class PersistenceTests : IDisposable
         var file = new DataFile(path, keepBackup: true);
         Assert.Equal(new[] { "gut" }, file.LoadJson<List<string>>());
         Assert.True(file.WasLoaded);
+        Assert.True(file.WasRestored); // seitdem Gespeichertes kann fehlen
         Assert.Single(Directory.GetFiles(_folder, "settings.json.corrupt-*"));
         Assert.Contains(new DamagedFile(path, WasRestored: true), DataFile.DamagedFiles);
 
@@ -148,6 +149,31 @@ public sealed class PersistenceTests : IDisposable
         Assert.Equal("alt", File.ReadAllText(path));
         BackgroundFileWriter.Flush();
         Assert.Equal("neu", File.ReadAllText(path));
+    }
+
+    /// <summary>Der aufgegebene ältere Stand darf dem neuen nicht im Weg stehen, egal in welchem Augenblick er kommt.</summary>
+    [Fact]
+    public void Writer_NewContentAfterGivingUp_IsNotLost()
+    {
+        var paths = Enumerable.Range(0, 12).Select(i => PathOf($"again{i}.json")).ToList();
+        foreach (string path in paths) File.WriteAllText(path, "alt");
+        var locks = paths.Select(path => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)).ToList();
+        try
+        {
+            foreach (string path in paths) BackgroundFileWriter.WriteNow(path, "eins");
+            Thread.Sleep(1200);
+            foreach (string path in paths)
+            {
+                Thread.Sleep(80);
+                BackgroundFileWriter.WriteNow(path, "zwei");
+            }
+        }
+        finally
+        {
+            locks.ForEach(stream => stream.Dispose());
+        }
+        BackgroundFileWriter.Flush();
+        Assert.All(paths, path => Assert.Equal("zwei", File.ReadAllText(path)));
     }
 
     [Fact]

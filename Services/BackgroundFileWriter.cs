@@ -65,6 +65,7 @@ namespace EchoBrowser.Services
             {
                 job = NewJob(path, contents);
                 Pending.Remove(path);
+                GivenUp.Remove(path);
                 if (GivenUp.Count > 0)
                 {
                     TryGivenUpAgain();
