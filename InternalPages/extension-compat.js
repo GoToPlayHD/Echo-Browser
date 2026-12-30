@@ -219,8 +219,8 @@
       const isOwn = tab => openedWindows.has(tab.windowId), own = list.filter(isOwn), others = list.filter(tab => !isOwn(tab));
       const active = others.find(tab => tab.windowId === front) || (own.some(tab => tab.windowId === front) ? lastUsed(others) : undefined);
       return [...(others.length > 0 ? [asWindow(others, active, echoId)] : []), ...own.map(tab => asWindow([tab], tab, tab.windowId))]
-        .map(w => ({ ...w, echoId, realId: w.realId ?? front }))
-        .sort((a, b) => (b.realId === front) - (a.realId === front));
+        .map(w => ({ ...w, echoId, realId: w.realId ?? front, isFront: (w.realId ?? front) === front }))
+        .sort((a, b) => b.isFront - a.isFront);
     }
 
     function asWindow(list, active, id) {
@@ -441,16 +441,17 @@
       const listeners = new Set();
       let lastActive = new Map(), wasGuess = false, isWatching = false; // vorderer Tab je Fenster
       const check = async silent => {
-        const list = await echoWindows();
+        // Je Echo-Fenster zählt nur, was wirklich vorne ist – nicht der Tab, der hinter einem eigenen Fenster als aktiv gilt
+        const list = (await echoWindows()).filter(w => w.isFront);
         // Eine geratene Fensternummer sagt nichts darüber, was in dem Fenster vorher vorne war
         const before = wasGuess ? new Map() : lastActive, wasActive = new Set(lastActive.values());
         wasGuess = Boolean(list[0]?.isGuess);
-        lastActive = new Map(list.map(w => [w.id, w.active?.id]));
+        lastActive = new Map(list.map(w => [w.echoId, w.active?.id]));
         if (silent === true) return;
         for (const w of list) {
           // Ein Fenster, von dem hier noch nichts bekannt war (eben aufgewacht, Popup eben geöffnet): Dort ist nichts
           // geschehen, außer es ist das aktuelle
-          if (!w.active || wasActive.has(w.active.id) || (!before.has(w.id) && w !== list[0])) continue;
+          if (!w.active || wasActive.has(w.active.id) || (!before.has(w.echoId) && w !== list[0])) continue;
           for (const listener of [...listeners]) listener({ tabId: w.active.id, windowId: w.id });
         }
       };
