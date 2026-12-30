@@ -66,7 +66,7 @@ namespace EchoBrowser.Views
         /// </summary>
         private void CloseIfLeft()
         {
-            if (IsClosed || IsActive || host.Child == null) return;
+            if (IsClosed || IsActive || host.Child == null || IsLeaving) return;
             IntPtr own = new WindowInteropHelper(this).Handle;
             IntPtr window = GetForegroundWindow();
             for (int depth = 0; window != IntPtr.Zero && depth < 16; depth++)
@@ -76,6 +76,30 @@ namespace EchoBrowser.Views
             }
             Close();
         }
+
+        /// <summary>
+        /// Ein Tab kommt nach vorne: gleich verschwinden, aber erst enden, wenn die Erweiterung eine Weile nichts mehr öffnet.
+        /// Sonst bliebe es bei »Alle öffnen« beim ersten Tab.
+        /// </summary>
+        public void CloseSoon()
+        {
+            if (IsClosed) return;
+            if (_closing == null)
+            {
+                // Eine Seite, die nicht zu sehen ist, bekommt ihre Wartezeiten nur im Sekundentakt
+                _closing = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                _closing.Tick += (s, e) => Close();
+                Closed += (s, e) => _closing.Stop();
+                Hide();
+            }
+            _closing.Stop();
+            _closing.Start();
+        }
+
+        private DispatcherTimer? _closing;
+
+        /// <summary>Schon ausgeblendet, die Seite macht nur noch fertig (<see cref="CloseSoon"/>).</summary>
+        public bool IsLeaving => _closing != null;
 
         /// <summary>Wie Chrome: klein anfangen und auf die Größe des Inhalts wachsen (höchstens 800 × 600).</summary>
         public void StartSmall() => SetContentSize(MinContentWidth, MinContentHeight);

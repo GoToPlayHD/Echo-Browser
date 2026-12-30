@@ -22,8 +22,12 @@ namespace EchoBrowser
         private static readonly ConditionalWeakTable<WebView2, object> ExtensionWindowIds = new();
         private bool _isTabReportQueued;
 
-        /// <summary>Feste Nummer dieses Fensters für Erweiterungen: die seines ersten Tabs, auch wenn es ihn nicht mehr gibt.</summary>
-        private int? _extensionWindowNumber;
+        /// <summary>
+        /// Feste Nummer dieses Fensters für Erweiterungen. Eine eigene, nicht die eines Tabs: Der kann in ein anderes Fenster
+        /// ziehen. Die Nummern von WebView2 beginnen weit darüber.
+        /// </summary>
+        private readonly int _extensionWindowNumber = ++_lastExtensionWindowNumber;
+        private static int _lastExtensionWindowNumber;
 
         /// <summary>Nummer der WebView aus Sicht der Erweiterungen, oder null (noch nicht bereit, schläft).</summary>
         private static async Task<int?> ExtensionWindowIdOf(WebView2? webView)
@@ -50,9 +54,7 @@ namespace EchoBrowser
         /// <summary>Stand aller Tabs als JSON, dieses Fenster zuerst; nur Fenster mit demselben Browser-Profil.</summary>
         private async Task<string> DescribeTabsForExtensionsAsync()
         {
-            var windows = Application.Current.Windows.OfType<MainWindow>()
-                .Where(w => w._isIncognito == _isIncognito && w._incognitoWithExtensions == _incognitoWithExtensions)
-                .OrderByDescending(w => w == this).ToList();
+            var windows = ExtensionWindows();
 
             var described = new List<object>();
             var hidden = new List<int>();
@@ -64,19 +66,27 @@ namespace EchoBrowser
                     if (await ExtensionWindowIdOf(tab.WebView) is { } id) ids.Add(id);
                 }
                 int active = await ExtensionWindowIdOf(window.ActiveTab?.WebView) ?? -1;
-                window._extensionWindowNumber ??= ids.Count > 0 ? ids[0] : null;
-                described.Add(new { id = window._extensionWindowNumber ?? active, active, ids });
+                described.Add(new { id = window._extensionWindowNumber, active, ids });
                 foreach (var view in window.OpenExtensionViews)
                 {
                     if (await ExtensionWindowIdOf(view.WebView) is { } id) hidden.Add(id);
                 }
             }
-            return JsonSerializer.Serialize(new { windows = described, hidden });
+            var focused = LastActive != null && windows.Contains(LastActive) ? LastActive : this;
+            return JsonSerializer.Serialize(new { windows = described, focused = focused._extensionWindowNumber, hidden });
         }
 
+        /// <summary>Fenster, deren Tabs eine Erweiterung aus diesem sieht: dasselbe Browser-Profil, dieses zuerst.</summary>
+        private List<MainWindow> ExtensionWindows() =>
+            Application.Current.Windows.OfType<MainWindow>()
+                .Where(w => w._isIncognito == _isIncognito && w._incognitoWithExtensions == _incognitoWithExtensions)
+                .OrderByDescending(w => w == this).ToList();
+
+        private static int? KnownExtensionWindowId(WebView2 webView) => ExtensionWindowIds.TryGetValue(webView, out var known) ? (int)known : null;
+
         /// <summary>
-        /// Tab gewechselt, geöffnet, geschlossen oder gerade bereit geworden: offenen Erweiterungen melden – in allen Fenstern,
-        /// denn sie sehen auch die Tabs der anderen.
+        /// Tab gewechselt, geöffnet, geschlossen, gerade bereit geworden oder anderes Fenster vorne: offenen Erweiterungen
+        /// melden – in allen Fenstern, denn sie sehen auch die Tabs der anderen.
         /// </summary>
         private static void ReportTabsToExtensions()
         {

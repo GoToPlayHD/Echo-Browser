@@ -137,6 +137,7 @@ namespace EchoBrowser
             Activated += (s, e) =>
             {
                 LastActive = this;
+                ReportTabsToExtensions();
                 // Erst danach: Gerade schließt sich vielleicht der Dialog, der das Fenster noch sperrt
                 if (NativeScreen.IsBlocked(this)) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, ReturnFocusToDialog);
             };

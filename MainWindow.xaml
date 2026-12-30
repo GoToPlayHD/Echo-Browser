@@ -30,7 +30,7 @@
                       CornerRadius="0"/>
     </WindowChrome.WindowChrome>
 
-    <Grid x:Name="rootGrid" Background="{DynamicResource WindowBackgroundBrush}">
+    <Grid x:Name="rootGrid" SizeChanged="RootGrid_SizeChanged" Background="{DynamicResource WindowBackgroundBrush}">
         <Grid.RowDefinitions>
             <!-- Row 0: Custom Window Chrome & Tabs (Edge/Brave Style) -->
             <RowDefinition x:Name="rowTabStrip" Height="42"/>
@@ -989,7 +989,7 @@
         <!-- ============================================================ -->
         <!-- ROW 5: FAVORITEN SIDEBAR + CHROMIUM RENDER CONTAINER         -->
         <!-- ============================================================ -->
-        <Grid Grid.Row="5" x:Name="gridContent" SizeChanged="GridContent_SizeChanged">
+        <Grid Grid.Row="5">
             <Grid.ColumnDefinitions>
                 <!-- Column 0: Vertikale Tabs (optional) -->
                 <ColumnDefinition Width="Auto"/>

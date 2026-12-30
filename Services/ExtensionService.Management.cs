@@ -34,10 +34,21 @@ namespace EchoBrowser.Services
 
         #region Zugriff auf Websites
 
-        public static ExtensionSiteAccess SiteAccessOf(string extensionId) =>
-            AppSettingsService.Instance.Settings.ExtensionSiteAccess.TryGetValue(extensionId, out var access) && access != null
-                ? ExtensionAccess.Normalize(access.Mode, access.Sites)
-                : new ExtensionSiteAccess();
+        private Dictionary<string, ExtensionSiteAccess>? _siteAccess;
+        private DataFile? _siteAccessFile;
+
+        private DataFile SiteAccessFile => _siteAccessFile ??= new DataFile(Path.Combine(_extensionsDirectory, "extension-access.json"), keepBackup: true);
+
+        /// <summary>
+        /// Vom Nutzer festgelegter Zugriff je Erweiterungs-ID; fehlt einer, gilt, was die Erweiterung verlangt. Bewusst eine
+        /// eigene Datei: In settings.json verwürfe eine ältere Version von Echo die Angaben beim Speichern, und im Ordner der
+        /// Erweiterung könnte ein Paket sie selbst mitbringen.
+        /// </summary>
+        private Dictionary<string, ExtensionSiteAccess> SiteAccess => _siteAccess ??= new(
+            (SiteAccessFile.LoadJson<Dictionary<string, ExtensionSiteAccess>>() ?? new()).Where(e => e.Value != null), StringComparer.OrdinalIgnoreCase);
+
+        public ExtensionSiteAccess SiteAccessOf(string extensionId) =>
+            SiteAccess.TryGetValue(extensionId, out var access) ? ExtensionAccess.Normalize(access.Mode, access.Sites) : new ExtensionSiteAccess();
 
         /// <summary>Beim Start: Was auch immer mit einer einzelnen Erweiterung nicht stimmt, darf Echo nicht aufhalten.</summary>
         private void TryApplySiteAccess(string folder)
@@ -45,11 +56,8 @@ namespace EchoBrowser.Services
             try
             {
                 if (IdOfFolder(folder) is not { } id) return;
-                RestoreForgottenChoice(folder, id);
-                var access = SiteAccessOf(id);
-                ExtensionAccess.Apply(folder, access);
-                // Nach einem Update der Erweiterung ist der Ordner neu
-                if (File.Exists(Path.Combine(folder, ExtensionAccess.OriginalFileName))) WriteChoice(folder, access);
+                if (SiteAccess.ContainsKey(id)) ExtensionAccess.Apply(folder, SiteAccessOf(id));
+                else RemoveUnknownState(folder);
             }
             catch (Exception ex)
             {
@@ -57,26 +65,17 @@ namespace EchoBrowser.Services
             }
         }
 
-        private const string ChoiceFileName = "echo-access.json";
-
-        private static void WriteChoice(string folder, ExtensionSiteAccess access)
-        {
-            string path = Path.Combine(folder, ChoiceFileName), json = JsonSerializer.Serialize(access);
-            if (!File.Exists(path) || File.ReadAllText(path) != json) AtomicFile.WriteAllText(path, json);
-        }
-
         /// <summary>
-        /// Eine ältere Version von Echo kennt die Einstellung nicht und wirft sie beim Speichern weg. Dann gilt, was neben dem
-        /// Manifest steht – sonst bekäme die Erweiterung unbemerkt wieder vollen Zugriff.
+        /// Das »unveränderte Manifest« gilt nur, wenn Echo es selbst angelegt hat. Brächte ein Paket eines mit, zeigte die
+        /// Nachfrage bei der Installation die harmlosen Rechte aus manifest.json, und beim nächsten Start gälten die anderen.
+        /// Wirft, wenn sich die Datei nicht entfernen lässt – dann lieber gar nicht installieren.
         /// </summary>
-        private static void RestoreForgottenChoice(string folder, string extensionId)
+        private static void RemoveForgedState(string manifestFolder) => File.Delete(Path.Combine(manifestFolder, ExtensionAccess.OriginalFileName));
+
+        /// <summary>Ohne Festlegung des Nutzers kann die Datei nicht von Echo sein – außer die Festlegungen waren gerade nicht lesbar.</summary>
+        private void RemoveUnknownState(string manifestFolder)
         {
-            string path = Path.Combine(folder, ChoiceFileName);
-            var saved = AppSettingsService.Instance.Settings.ExtensionSiteAccess;
-            if (saved.ContainsKey(extensionId) || !File.Exists(path) || !File.Exists(Path.Combine(folder, ExtensionAccess.OriginalFileName))) return;
-            if (JsonSerializer.Deserialize<ExtensionSiteAccess>(File.ReadAllText(path)) is not { } choice) return;
-            saved[extensionId] = ExtensionAccess.Normalize(choice.Mode, choice.Sites);
-            AppSettingsService.Instance.Save();
+            if (!SiteAccessFile.IsWriteBlocked) RemoveForgedState(manifestFolder);
         }
 
         /// <summary>Virenscanner halten Dateien oft nur für einen Augenblick fest – dann noch einmal versuchen.</summary>
@@ -88,7 +87,7 @@ namespace EchoBrowser.Services
                 {
                     return ExtensionAccess.Apply(folder, access);
                 }
-                catch (IOException) when (attempt < 4)
+                catch (Exception ex) when (attempt < 4 && ex is (IOException or UnauthorizedAccessException))
                 {
                     await Task.Delay(150 * attempt);
                 }
@@ -114,18 +113,21 @@ namespace EchoBrowser.Services
 
             var wanted = ExtensionAccess.Normalize(access.Mode, access.Sites);
             bool isDefault = wanted.Mode == ExtensionSiteAccess.Requested && wanted.Sites.Count == 0;
+            if (!SiteAccess.ContainsKey(extensionId)) RemoveUnknownState(folder);
 
             // Erst anwenden, dann speichern: Klappt es nicht, soll die Einstellung nichts anderes behaupten
-            bool changed = await ApplySiteAccessAsync(folder, wanted);
-            var saved = AppSettingsService.Instance.Settings.ExtensionSiteAccess;
-            if (isDefault) saved.Remove(extensionId);
-            else saved[extensionId] = wanted;
-            AppSettingsService.Instance.Save();
-            if (isDefault) File.Delete(Path.Combine(folder, ChoiceFileName));
-            else WriteChoice(folder, wanted);
+            if (await ApplySiteAccessAsync(folder, wanted)) _awaitingReload.Add(extensionId);
+            if (isDefault) SiteAccess.Remove(extensionId);
+            else SiteAccess[extensionId] = wanted;
+            SaveJson(SiteAccessFile, SiteAccess);
 
-            if (changed) await ReloadAsync(profiles, extensionId);
+            // Erst nach dem Neuladen gilt es. Scheitert das, holt der nächste Versuch es nach, auch wenn die Datei schon stimmt
+            if (!_awaitingReload.Contains(extensionId)) return;
+            await ReloadAsync(profiles, extensionId);
+            _awaitingReload.Remove(extensionId);
         }
+
+        private readonly HashSet<string> _awaitingReload = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Darf die Erweiterung ein Bild dieser Seite bekommen? (<see cref="ExtensionAccess.MayCapture"/>)</summary>
         public bool MayCapture(string extensionId, string? pageUrl) =>
@@ -136,7 +138,7 @@ namespace EchoBrowser.Services
             FindExtensionFolder(extensionId) is { } folder && IsEchoCopy(folder) && ExtensionAccess.NeedsConsent(folder, pageUrl);
 
         /// <summary>Bisheriger Zugriff und zusätzlich diese eine Website; sonst ändert sich nichts.</summary>
-        public static ExtensionSiteAccess WithSite(string extensionId, string site)
+        public ExtensionSiteAccess WithSite(string extensionId, string site)
         {
             var current = SiteAccessOf(extensionId);
             return ExtensionAccess.Normalize(current.Mode, current.Sites.Append(site));
@@ -188,10 +190,12 @@ namespace EchoBrowser.Services
         }
 
         /// <summary>Erweiterung entfernt: was der Nutzer für sie eingestellt hatte, gilt nicht für eine spätere Neuinstallation.</summary>
-        private static void ForgetPreferences(string extensionId)
+        private void ForgetPreferences(string extensionId)
         {
+            if (SiteAccess.Remove(extensionId)) SaveJson(SiteAccessFile, SiteAccess);
+
             var settings = AppSettingsService.Instance.Settings;
-            bool changed = settings.ExtensionSiteAccess.Remove(extensionId);
+            bool changed = false;
             foreach (var list in new[] { settings.ExtensionsBlockedInIncognito, settings.KeepOpenExtensionPopupIds })
             {
                 changed |= list.RemoveAll(id => id.Equals(extensionId, StringComparison.OrdinalIgnoreCase)) > 0;

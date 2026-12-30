@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using EchoBrowser.Services;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -33,6 +34,9 @@ namespace EchoBrowser.Views
         public WebView2 WebView => webView;
         public bool IsDisposed { get; private set; }
 
+        /// <summary>Zeigt die Seitenleiste der Erweiterung, kein Popup: Solche Seiten haben keine eigene Höhe.</summary>
+        public bool IsSidePanel { get; private set; }
+
         /// <summary>Was beim Klick auf die Erweiterung passiert ist.</summary>
         public enum ActionResult { PopupShown, SidePanelShown, ClickDispatched, NoAction }
 
@@ -55,7 +59,8 @@ namespace EchoBrowser.Views
             {
                 _isDocked = value;
                 btnDock.IsChecked = value;
-                btnDock.ToolTip = Tr.Get(value ? "ExtPopup_Undock" : "ExtPopup_Dock");
+                // Gebunden statt gesetzt: So folgt der Text auch einem Sprachwechsel
+                btnDock.SetBinding(ToolTipProperty, new Binding(value ? "[ExtPopup_Undock]" : "[ExtPopup_Dock]") { Source = LocalizationService.Instance });
             }
         }
 
@@ -85,12 +90,13 @@ namespace EchoBrowser.Views
             {
                 // Dasselbe Profil wie das Fenster (Inkognito: temporäres Profil mit Erweiterungen)
                 await webView.EnsureCoreWebView2Async(env, controllerOptions);
+                PageClosing.KeepWindowOpen(webView);
                 var core = webView.CoreWebView2;
                 core.Settings.IsStatusBarEnabled = false;
                 core.Settings.AreDefaultContextMenusEnabled = true;
                 core.Settings.AreDevToolsEnabled = true;
                 core.Settings.AreHostObjectsAllowed = false;
-                core.WebMessageReceived += OnWebMessage; // nur für Bildschirmfotos, siehe dort
+                core.WebMessageReceived += OnWebMessage;
                 KeepInsideExtension(core);
                 await SetTabStateAsync(await tabState());
 
@@ -107,6 +113,7 @@ namespace EchoBrowser.Views
                 string? panel = isReady && Target.SidePanelPage != null ? await ExtensionActions.GetSidePanelAsync(core) ?? Target.SidePanelPage : Target.SidePanelPage;
                 if (!string.IsNullOrWhiteSpace(panel))
                 {
+                    IsSidePanel = true;
                     await ShowPageAsync(core, panel);
                     return ActionResult.SidePanelShown;
                 }
@@ -151,33 +158,58 @@ namespace EchoBrowser.Views
             }
         }
 
-        /// <summary>Liefert ein Bild der geöffneten Seite als data:-Adresse, oder null, wenn die Erweiterung das nicht darf.</summary>
-        public Func<CoreWebView2CapturePreviewImageFormat, Task<string?>>? CaptureTab { get; set; }
+        /// <summary>Liefert ein Bild des Tabs mit dieser Nummer als data:-Adresse, oder null, wenn die Erweiterung das nicht darf.</summary>
+        public Func<CoreWebView2CapturePreviewImageFormat, int?, Task<string?>>? CaptureTab { get; set; }
 
         /// <summary>
-        /// Die einzige Nachricht, die eine Erweiterung an Echo schicken kann: »Mach ein Bild der Seite« – nötig, wenn sie nur
-        /// diese eine Website lesen darf (extension-compat.js). Ob sie darf, prüft das Hauptfenster.
+        /// Öffnet einen Tab für chrome.tabs.create(): Adresse (null = Startseite) und ob er nach vorne kommt. Liefert die Nummer,
+        /// unter der Erweiterungen den Tab finden (<see cref="ExtensionPopupWindow"/> bleibt so lange bestehen).
+        /// </summary>
+        public Func<string?, bool, Task<int?>>? CreateTab { get; set; }
+
+        /// <summary>
+        /// Nachrichten der Kompatibilitätsschicht (extension-compat.js), die einzigen, die eine Erweiterung an Echo schicken
+        /// kann: »Öffne einen Tab« und »Mach ein Bild der Seite«. Ob sie das Bild haben darf, prüft das Hauptfenster.
         /// </summary>
         private async void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
             try
             {
-                if (CaptureTab == null || !e.Source.StartsWith(_origin, StringComparison.OrdinalIgnoreCase) || e.WebMessageAsJson.Length > 200) return;
+                if (!e.Source.StartsWith(_origin, StringComparison.OrdinalIgnoreCase) || e.WebMessageAsJson.Length > 64 * 1024) return;
                 using var message = JsonDocument.Parse(e.WebMessageAsJson);
                 var root = message.RootElement;
-                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String ||
-                    type.GetString() != "capture" || !root.TryGetProperty("id", out var id) || !id.TryGetInt32(out int number)) return;
-                bool isJpeg = root.TryGetProperty("format", out var format) && format.ValueKind == JsonValueKind.String && format.GetString() == "jpeg";
+                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("id", out var id) || !id.TryGetInt32(out int number)) return;
 
-                string? image = await CaptureTab(isJpeg ? CoreWebView2CapturePreviewImageFormat.Jpeg : CoreWebView2CapturePreviewImageFormat.Png);
+                object? answer;
+                switch (Text(root, "type"))
+                {
+                    case "create" when CreateTab != null:
+                        string? url = Text(root, "url");
+                        bool isActive = !root.TryGetProperty("active", out var active) || active.ValueKind != JsonValueKind.False;
+                        // Erst das WebView2-Ereignis verlassen, bevor ein neuer Tab entsteht
+                        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Normal);
+                        answer = url == null || MayOpen(url) ? await CreateTab(url, isActive) : false;
+                        break;
+                    case "capture" when CaptureTab != null:
+                        var format = Text(root, "format") == "png" ? CoreWebView2CapturePreviewImageFormat.Png : CoreWebView2CapturePreviewImageFormat.Jpeg;
+                        answer = await CaptureTab(format, root.TryGetProperty("tab", out var tab) && tab.TryGetInt32(out int tabNumber) ? tabNumber : null);
+                        break;
+                    default:
+                        return;
+                }
                 if (IsDisposed || webView.CoreWebView2 is not { } core) return;
-                await core.ExecuteScriptAsync($"self.__echoCaptured && self.__echoCaptured({number}, {JsonSerializer.Serialize(image)});");
+                await core.ExecuteScriptAsync($"self.__echoAnswer && self.__echoAnswer({number}, {JsonSerializer.Serialize(answer)});");
             }
             catch (Exception ex)
             {
-                if (!IsDisposed) Log.Warn("Bild der Seite konnte nicht erstellt werden", ex);
+                if (!IsDisposed) Log.Warn("Nachricht der Erweiterung konnte nicht verarbeitet werden", ex);
             }
+
+            static string? Text(JsonElement root, string name) =>
+                root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
         }
+
+        private bool MayOpen(string url) => NavigationPolicy.IsWebUrl(url) || url.StartsWith(_origin, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Hier gibt es keine Adressleiste: Zu sehen sind nur Seiten der Erweiterung selbst. Alles andere öffnet das
@@ -208,8 +240,8 @@ namespace EchoBrowser.Views
 
         private void RequestTab(string url)
         {
-            if (!NavigationPolicy.IsWebUrl(url) && !url.StartsWith(_origin, StringComparison.OrdinalIgnoreCase)) return;
-            // Erst nach dem Ereignis: Der neue Tab nimmt dem Popup den Fokus, und es schließt sich
+            if (!MayOpen(url)) return;
+            // Erst nach dem Ereignis: Das Popup schließt sich dabei
             Dispatcher.BeginInvoke(() => OpenInTabRequested?.Invoke(url));
         }
 
@@ -241,7 +273,7 @@ namespace EchoBrowser.Views
             "innerWidth, innerHeight, innerWidth - d.clientWidth, innerHeight - d.clientHeight]; })()";
 
         /// <summary>Dem Fenster melden, wie viel Platz dem Inhalt fehlt (nur wachsen, damit nichts springt).</summary>
-        private async Task FitToContentAsync()
+        public async Task FitToContentAsync()
         {
             try
             {

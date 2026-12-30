@@ -60,6 +60,7 @@ namespace EchoBrowser.Services
 
                 // Chromium lehnt entpackte Erweiterungen mit "_"-Ordnern ab (z.B. _metadata aus dem Web Store)
                 SanitizeUnpackedExtension(manifestFolder);
+                RemoveForgedState(manifestFolder);
 
                 var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
                 using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(manifestFolder, "manifest.json")), options);
@@ -171,6 +172,7 @@ namespace EchoBrowser.Services
                 CopyDirectory(manifestFolder, copy);
                 manifestFolder = copy;
                 SanitizeUnpackedExtension(manifestFolder);
+                RemoveForgedState(manifestFolder);
                 ExtensionCompat.Apply(manifestFolder);
             }
 
@@ -668,11 +670,11 @@ namespace EchoBrowser.Services
 
                 var settings = AppSettingsService.Instance.Settings;
                 if (RenamePinnedIds(settings.PinnedExtensionIds, renamed) | RenamePinnedIds(settings.DisabledExtensionIds, renamed) |
-                    RenamePinnedIds(settings.KeepOpenExtensionPopupIds, renamed) | RenamePinnedIds(settings.ExtensionsBlockedInIncognito, renamed) |
-                    RenameSiteAccess(settings.ExtensionSiteAccess, renamed))
+                    RenamePinnedIds(settings.KeepOpenExtensionPopupIds, renamed) | RenamePinnedIds(settings.ExtensionsBlockedInIncognito, renamed))
                 {
                     AppSettingsService.Instance.Save();
                 }
+                if (RenameSiteAccess(SiteAccess, renamed)) SaveJson(SiteAccessFile, SiteAccess);
                 await RememberDisabledExtensionsAsync(profile);
             }
             catch (Exception ex)

@@ -171,6 +171,7 @@ namespace EchoBrowser
                     core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
                     // Eingefrorene interne Seiten haben geänderte Einstellungen und Kacheln verpasst
                     if (tab.IsSleeping && InternalPages.IsInternalUrl(core.Source)) OnSettingsSaved();
+                    if (tab.IsSleeping && InternalPages.Is(core.Source, InternalPages.Extensions)) _ = RefreshExtensionManagersAsync();
                 }
                 catch (Exception ex)
                 {

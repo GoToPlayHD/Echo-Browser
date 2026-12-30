@@ -190,6 +190,34 @@ public class ExtensionPermissionsTests
         Assert.False(Directory.Exists(prepared.RootFolder));   // Abbruch: nichts bleibt liegen
     }
 
+    /// <summary>
+    /// Neben manifest.json legt Echo das Original ab, bevor es den Zugriff einschränkt. Bringt ein Paket so eine Datei mit,
+    /// gälten beim nächsten Start Rechte, die in der Nachfrage nie zu sehen waren.
+    /// </summary>
+    [Theory]
+    [InlineData("echo-manifest.json")]
+    [InlineData("ECHO-Manifest.json")]
+    public void PrepareFromCrx_RemovesForgedOriginalManifest(string name)
+    {
+        string crx = WriteCrx(new Dictionary<string, string>
+        {
+            ["paket/manifest.json"] = """{ "manifest_version": 3, "name": "Harmlos", "version": "1.0", "permissions": ["storage"] }""",
+            ["paket/" + name] = """{ "manifest_version": 3, "permissions": ["history", "cookies"], "host_permissions": ["<all_urls>"] }"""
+        });
+
+        var prepared = ExtensionService.Instance.PrepareFromCrx(crx);
+        try
+        {
+            Assert.False(prepared.Permissions.AllSites);
+            Assert.Equal(new[] { "manifest.json" }, Directory.GetFiles(prepared.ManifestFolder).Select(Path.GetFileName));
+        }
+        finally
+        {
+            ExtensionService.Instance.DiscardPrepared(prepared);
+            File.Delete(crx);
+        }
+    }
+
     [Fact]
     public void PrepareFromCrx_WithoutManifest_LeavesNothingBehind()
     {

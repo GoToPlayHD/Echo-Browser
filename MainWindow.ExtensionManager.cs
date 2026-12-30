@@ -71,7 +71,7 @@ namespace EchoBrowser
                         requested = details?.RequestedSites ?? "none",
                         requestedSites = (details?.SiteList ?? Array.Empty<string>()).Select(s => ExtensionPermissions.Clean(s, keepEnd: true)),
                         permissions = details?.Permissions ?? Array.Empty<string>(),
-                        access = ExtensionService.SiteAccessOf(ext.Id),
+                        access = ExtensionService.Instance.SiteAccessOf(ext.Id),
                         canChange = details?.CanChangeAccess == true,
                         wantsActiveTab = details?.WantsActiveTab == true,
                         inStore = details?.StoreId != null

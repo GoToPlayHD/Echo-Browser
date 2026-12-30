@@ -83,8 +83,6 @@ namespace EchoBrowser.Models
         public List<string> KeepOpenExtensionPopupIds { get; set; } = new();
         /// <summary>Breite der angedockten Erweiterung; 0 = so breit wie ihr Inhalt.</summary>
         public double ExtensionPanelWidth { get; set; } = 0;
-        /// <summary>Vom Nutzer festgelegter Zugriff auf Websites je Erweiterungs-ID (fehlt = wie die Erweiterung es verlangt).</summary>
-        public Dictionary<string, ExtensionSiteAccess> ExtensionSiteAccess { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         /// <summary>Erweiterungen, die trotz <see cref="AllowExtensionsInIncognito"/> nicht in Inkognito-Fenstern laufen.</summary>
         public List<string> ExtensionsBlockedInIncognito { get; set; } = new();
 
@@ -125,7 +123,6 @@ namespace EchoBrowser.Models
             // Beim Lesen von JSON geht der Vergleich ohne Groß-/Kleinschreibung verloren
             WhitelistedShieldDomains = new(WhitelistedShieldDomains, StringComparer.OrdinalIgnoreCase);
             PopupAllowedDomains = new(PopupAllowedDomains, StringComparer.OrdinalIgnoreCase);
-            ExtensionSiteAccess = new(ExtensionSiteAccess.Where(e => e.Value != null), StringComparer.OrdinalIgnoreCase);
         }
 
         [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, PreserveSig = false)]

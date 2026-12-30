@@ -72,6 +72,7 @@ namespace EchoBrowser
             }
 
             UpdateVerticalTabsForActiveTab();
+            FitExtensionPanelToWindow();
         }
 
         private static void SetToolTipAndName(FrameworkElement element, string text)

@@ -61,7 +61,7 @@ namespace EchoBrowser
             }
             if (_activeExtensionPopup != null)
             {
-                bool isSame = _activeExtensionPopup.View.Target.Id.Equals(ext.Id, StringComparison.OrdinalIgnoreCase);
+                bool isSame = _activeExtensionPopup.IsVisible && _activeExtensionPopup.View.Target.Id.Equals(ext.Id, StringComparison.OrdinalIgnoreCase);
                 _activeExtensionPopup.Close();
                 if (isSame) return;
             }
@@ -83,8 +83,9 @@ namespace EchoBrowser
                     service.GetDetails(ext.Id, ext.Name)?.OptionsPage, service.GetExtensionIconPath(ext.Id, ext.Name)));
                 // Links und fremde Seiten gehören in einen Tab – dort gibt es Adressleiste, Shield und Download-Ablauf
                 view.OpenInTabRequested += url => { LeavePopup(view); AddNewTab(url); };
+                view.CreateTab = (url, activate) => CreateTabForExtensionAsync(view, url, activate);
                 view.ManageRequested += () => { LeavePopup(view); OpenExtensionManager(ext.Id); };
-                view.CaptureTab = format => CaptureTabForExtensionAsync(ext.Id, format);
+                view.CaptureTab = (format, tabNumber) => CaptureTabForExtensionAsync(ext.Id, format, tabNumber);
                 view.DockRequested += dock => { if (dock) DockExtension(view); else UndockExtension(view); };
                 view.CloseRequested += () => CloseExtension(view);
 
@@ -151,7 +152,7 @@ namespace EchoBrowser
             switch (ThemedDialogWindow.ShowSiteAccessPrompt(this, ext.Name, site))
             {
                 case SiteAccessAnswer.ThisSite:
-                    await ChangeSiteAccessAsync(ext.Id, ExtensionService.WithSite(ext.Id, site));
+                    await ChangeSiteAccessAsync(ext.Id, ExtensionService.Instance.WithSite(ext.Id, site));
                     return true;
                 case SiteAccessAnswer.AllSites:
                     await ChangeSiteAccessAsync(ext.Id, new Models.ExtensionSiteAccess { Mode = Models.ExtensionSiteAccess.All });
@@ -168,9 +169,12 @@ namespace EchoBrowser
         /// Bild der geöffneten Seite für eine Erweiterung, die genau diese Website lesen darf. In Chrome genügt der Klick auf ihr
         /// Symbol; Chromium erlaubt es hier sonst nur mit Zugriff auf alle Websites.
         /// </summary>
-        private async System.Threading.Tasks.Task<string?> CaptureTabForExtensionAsync(string extensionId, CoreWebView2CapturePreviewImageFormat format)
+        /// <param name="tabNumber">Welcher Tab gemeint ist; nur der vordere eines Fensters lässt sich aufnehmen.</param>
+        private async System.Threading.Tasks.Task<string?> CaptureTabForExtensionAsync(string extensionId, CoreWebView2CapturePreviewImageFormat format, int? tabNumber)
         {
-            if (ActiveTab?.WebView?.CoreWebView2 is not { } core || !ExtensionService.Instance.MayCapture(extensionId, core.Source)) return null;
+            if (tabNumber == null) return null;
+            var webView = ExtensionWindows().Select(w => w.ActiveTab?.WebView).FirstOrDefault(v => v != null && KnownExtensionWindowId(v) == tabNumber);
+            if (webView?.CoreWebView2 is not { } core || !ExtensionService.Instance.MayCapture(extensionId, core.Source)) return null;
             using var image = new System.IO.MemoryStream();
             await core.CapturePreviewAsync(format, image);
             string type = format == CoreWebView2CapturePreviewImageFormat.Jpeg ? "jpeg" : "png";
@@ -185,6 +189,29 @@ namespace EchoBrowser
             if (_activeExtensionPopup?.View == view) _activeExtensionPopup.Close();
         }
 
+        /// <summary>
+        /// chrome.tabs.create() aus dem Popup. Öffnet es mehrere Tabs nacheinander, darf es sich nicht beim ersten schließen –
+        /// und bei Hintergrund-Tabs gar nicht (wie Chrome).
+        /// </summary>
+        private async System.Threading.Tasks.Task<int?> CreateTabForExtensionAsync(ExtensionView view, string? url, bool activate)
+        {
+            var popup = activate && _activeExtensionPopup?.View == view ? _activeExtensionPopup : null;
+            if (AddNewTab(url, activateTab: activate) is not { } tab) return null;
+            popup?.CloseSoon();
+
+            // Der Tab ist erst nach einem Augenblick bereit. Die Seite wartet darauf, bevor sie weitermacht
+            for (int i = 0; i < 40 && !view.IsDisposed && Tabs.Contains(tab); i++)
+            {
+                if (await ExtensionWindowIdOf(tab.WebView) is { } id)
+                {
+                    popup?.CloseSoon();
+                    return id;
+                }
+                await System.Threading.Tasks.Task.Delay(50);
+            }
+            return null;
+        }
+
         private void ShowExtensionPopup(ExtensionView view, FrameworkElement button, bool isVisible)
         {
             view.IsDocked = false;
@@ -194,13 +221,17 @@ namespace EchoBrowser
             {
                 if (_activeExtensionPopup != popup) return;
                 _activeExtensionPopup = null;
+                if (popup.IsLeaving) return; // längst nicht mehr zu sehen
                 _lastClosedExtensionPopupId = view.Target.Id;
                 _lastClosedExtensionPopupAt = DateTime.UtcNow;
             };
             _activeExtensionPopup = popup;
-            if (isVisible) popup.StartWith(_sizeBeforeDocking.TryGetValue(view, out var size) ? (Size)size : new Size(view.WebView.ActualWidth, MaxHeightWithoutPopup));
+            bool hasSize = _sizeBeforeDocking.TryGetValue(view, out var size);
+            if (isVisible && hasSize) popup.StartWith((Size)size!);
+            else if (isVisible && view.IsSidePanel) popup.StartWith(new Size(view.WebView.ActualWidth, MaxHeightWithoutPopup));
             else popup.StartSmall();
             popup.Show();
+            if (isVisible && !hasSize && !view.IsSidePanel) _ = view.FitToContentAsync(); // war nie ein Popup: Größe erst ermitteln
         }
 
         /// <summary>Knopf der angehefteten Erweiterung, sonst der allgemeine Erweiterungen-Knopf.</summary>
@@ -331,16 +362,20 @@ namespace EchoBrowser
         private void ApplyExtensionPanelWidth()
         {
             bool isVisible = borderExtensionPanel.Visibility == Visibility.Visible;
-            double available = gridContent.ActualWidth - borderSidebar.ActualWidth - borderVerticalTabs.ActualWidth - splitterExtension.Width;
+            // Vom ganzen Fenster aus: Ragt die Spalte schon hinaus, ist auch gridContent breiter als das, was man sieht
+            double available = rootGrid.ActualWidth - borderSidebar.ActualWidth - borderVerticalTabs.ActualWidth - splitterExtension.Width;
             // Reicht es nicht für beide Mindestbreiten, gibt die Seite nach
             colPage.MinWidth = isVisible ? Math.Clamp(available - MinExtensionPanelWidth, 0, MinPageWidth) : 0;
             colExtensionPanel.MinWidth = isVisible ? MinExtensionPanelWidth : 0;
             colExtensionPanel.Width = new GridLength(isVisible ? Math.Clamp(_extensionPanelWidth, MinExtensionPanelWidth, Math.Max(MinExtensionPanelWidth, available - colPage.MinWidth)) : 0);
         }
 
-        private void GridContent_SizeChanged(object sender, SizeChangedEventArgs e)
+        private void RootGrid_SizeChanged(object sender, SizeChangedEventArgs e) => FitExtensionPanelToWindow();
+
+        /// <summary>Fenster, Seitenleiste oder Tabs links haben sich geändert – nach dem Layout, dann stimmen ihre Breiten.</summary>
+        private void FitExtensionPanelToWindow()
         {
-            if (_dockedExtension != null) ApplyExtensionPanelWidth();
+            if (_dockedExtension != null) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, ApplyExtensionPanelWidth);
         }
 
         /// <summary>Solange der Nutzer keine Breite gewählt hat, so breit wie der Inhalt (die Höhe gibt das Fenster vor).</summary>

@@ -120,6 +120,9 @@ namespace EchoBrowser
                     UpdateShieldBadge();
                     if (popupShield.IsOpen) UpdateShieldUi();
                     break;
+                case nameof(settings.AllowExtensionsInIncognito):
+                    _ = RefreshExtensionManagersAsync(); // dort steht, ob der Schalter je Erweiterung etwas bewirkt
+                    break;
                 case nameof(settings.SendDoNotTrack):
                     _ = SyncPrivacySignalsForAllTabsAsync();
                     break;
@@ -143,7 +146,7 @@ namespace EchoBrowser
             bool visible = AppSettingsService.Instance.Settings.IsSidebarVisible;
             borderSidebar.Visibility = visible && !_isFullscreen ? Visibility.Visible : Visibility.Collapsed;
             menuChkSidebar.IsChecked = visible;
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, ApplyExtensionPanelWidth);
+            FitExtensionPanelToWindow();
         }
 
         internal static CoreWebView2TrackingPreventionLevel ToTrackingPreventionLevel(string? level) =>
